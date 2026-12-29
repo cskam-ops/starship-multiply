@@ -229,7 +229,7 @@ body {
   transition: opacity 0.04s ease-in;
 }
 
-/* Luminous emerald-cyan portal dive bloom when entering the correct vortex */
+/* Luminous emerald-cyan-white portal dive shockwave when entering the correct vortex */
 #warpFlash {
   position: fixed;
   inset: 0;
@@ -237,18 +237,20 @@ body {
   z-index: 9;
   opacity: 0;
   background:
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.92) 0%, rgba(110, 231, 183, 0.65) 26%, rgba(56, 189, 248, 0.35) 54%, rgba(14, 165, 233, 0) 82%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.95) 0%, rgba(110, 231, 183, 0.72) 22%, rgba(56, 189, 248, 0.42) 44%, rgba(14, 165, 233, 0) 76%),
     repeating-conic-gradient(
       from 0deg at 50% 50%,
-      rgba(167, 243, 208, 0.24) 0deg 2deg,
-      rgba(255, 255, 255, 0) 2deg 12deg
+      rgba(224, 242, 254, 0.34) 0deg 2.2deg,
+      rgba(255, 255, 255, 0) 2.2deg 11deg
     );
-  transition: opacity 0.56s ease-out;
+  transform: scale(0.92);
+  transition: opacity 0.62s ease-out, transform 0.62s ease-out;
 }
 
 #warpFlash.show {
   opacity: 1;
-  transition: opacity 0.05s ease-in;
+  transform: scale(1.08);
+  transition: opacity 0.05s ease-in, transform 0.05s ease-in;
 }
 
 /* Star Wars Lightspeed radial glow & speed-lines vignette */
