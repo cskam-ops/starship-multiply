@@ -1530,6 +1530,172 @@
       hatchGlow.position.set(0, 2.85, -14.2);
       this.mothershipGroup.add(hatchGlow);
 
+      // Detailed mothership interior architecture & launch bay props!
+      const bayTrim = new THREE.MeshPhongMaterial({
+        color: 0x334155,
+        emissive: 0x0a1628,
+        shininess: 85,
+        specular: 0x94a3b8,
+      });
+      const bayHazardMat = new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const screenMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.82,
+      });
+
+      // Overhead steel ceiling cross-truss grid connecting the structural arches
+      [-6.5, 0, 6.5].forEach((tx) => {
+        const truss = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 18.8), bayTrim);
+        truss.position.set(tx, 7.18, -5.5);
+        this.mothershipGroup.add(truss);
+      });
+
+      // Elevated Flight Control Observation Bridge overlooking the bay (upper far-left/right corners)
+      const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.45, 2.8), bayDark);
+      bridgeDeck.position.set(0, 5.2, -13.1);
+      this.mothershipGroup.add(bridgeDeck);
+
+      const bridgeGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(11.6, 1.35, 0.14),
+        new THREE.MeshBasicMaterial({
+          color: 0x0ea5e9,
+          transparent: true,
+          opacity: 0.16,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      bridgeGlass.position.set(0, 6.0, -11.75);
+      this.mothershipGroup.add(bridgeGlass);
+
+      // Glowing console screens inside the observation bridge
+      [-4.2, -2.1, 0, 2.1, 4.2].forEach((cx, i) => {
+        const consoleScr = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 0.42, 0.12),
+          i === 2 ? bayHazardMat : screenMat
+        );
+        consoleScr.position.set(cx, 5.75, -12.35);
+        this.mothershipGroup.add(consoleScr);
+      });
+
+      // Vertical glowing energy status pylons flanking the launch hatch
+      [-9.2, 9.2].forEach((px) => {
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.65, 7.6, 0.65), bayTrim);
+        pylon.position.set(px, 2.45, -13.6);
+        this.mothershipGroup.add(pylon);
+        for (let b = 0; b < 5; b++) {
+          const bar = new THREE.Mesh(
+            new THREE.BoxGeometry(0.72, 0.22, 0.72),
+            b === 4 ? stripAmber : stripCyan
+          );
+          bar.position.set(px, 0.05 + b * 1.35, -13.6);
+          this.mothershipGroup.add(bar);
+        }
+      });
+
+      // Twin angled gantry crane / fueling arms curving gracefully along side walls toward the bay
+      [-1, 1].forEach((side) => {
+        const mast = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.2, 0.55), bayTrim);
+        mast.position.set(side * 9.8, 1.55, -5.8);
+        this.mothershipGroup.add(mast);
+
+        const boom = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.34, 0.42), baySteel);
+        boom.position.set(side * 8.1, 4.35, -5.8);
+        boom.rotation.z = side * 0.16;
+        this.mothershipGroup.add(boom);
+
+        const tipLamp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.36), stripAmber);
+        tipLamp.position.set(side * 6.3, 4.08, -5.8);
+        this.mothershipGroup.add(tipLamp);
+
+        // Fuel hose/conduit struts down the lower wall
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 22, 10), bayTrim);
+        pipe.rotation.x = Math.PI / 2;
+        pipe.position.set(side * 10.6, 0.3, -3.0);
+        this.mothershipGroup.add(pipe);
+      });
+
+      // Docked cargo crates & pressurized fuel canisters tucked cleanly along outer alcoves
+      const crateGeo = new THREE.BoxGeometry(1.35, 0.95, 1.35);
+      const crateMat = new THREE.MeshPhongMaterial({ color: 0x334155, shininess: 45, specular: 0x94a3b8 });
+      const canisterGeo = new THREE.CylinderGeometry(0.38, 0.38, 1.35, 10);
+      const canisterMat = new THREE.MeshPhongMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.32, shininess: 70 });
+      [
+        { x: -8.6, z: -2.2 },
+        { x: -8.4, z: -9.6 },
+        { x: 8.6, z: -2.6 },
+        { x: 8.3, z: -9.8 },
+      ].forEach((pos, idx) => {
+        const crate = new THREE.Mesh(crateGeo, crateMat);
+        crate.position.set(pos.x, -0.96, pos.z);
+        this.mothershipGroup.add(crate);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.1, 0.14), idx % 2 === 0 ? bayHazardMat : screenMat);
+        cap.position.set(pos.x, -0.45, pos.z);
+        this.mothershipGroup.add(cap);
+
+        const can = new THREE.Mesh(canisterGeo, canisterMat);
+        can.position.set(pos.x + (pos.x < 0 ? 1.15 : -1.15), -0.78, pos.z + 0.55);
+        this.mothershipGroup.add(can);
+      });
+
+      // Caution threshold stripes across the outer lip of the launch bay opening
+      for (let s = -4; s <= 4; s++) {
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 0.05, 0.48),
+          Math.abs(s) % 2 === 0 ? bayHazardMat : bayDark
+        );
+        stripe.position.set(s * 1.45, -1.43, -14.15);
+        this.mothershipGroup.add(stripe);
+      }
+
+      // Glowing BAY 01 illuminated stencil signs on the far left/right bulkheads
+      const makeBaySignTex = (txt) => {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 96;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = 'rgba(6, 16, 36, 0.92)';
+        ctx.fillRect(4, 4, 248, 88);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(6, 6, 244, 84);
+        ctx.font = '900 44px "Arial Black", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(txt, 128, 50);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      };
+      const baySignMat = new THREE.MeshBasicMaterial({ map: makeBaySignTex('BAY 01'), transparent: true });
+      [-1, 1].forEach((side) => {
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.2), baySignMat);
+        sign.position.set(side * 10.65, 3.65, -9.2);
+        sign.rotation.y = side < 0 ? Math.PI / 2 - 0.18 : -Math.PI / 2 + 0.18;
+        this.mothershipGroup.add(sign);
+      });
+
+      // Animated amber hatch warning beacons along the top arch of the open bay door
+      this.hangarBeacons = [];
+      const beaconGeo = new THREE.SphereGeometry(0.2, 10, 8);
+      [-7.2, -3.6, 3.6, 7.2].forEach((bx, idx) => {
+        const bm = new THREE.MeshBasicMaterial({
+          color: 0xfbbf24,
+          transparent: true,
+          opacity: 0.95,
+        });
+        const bMesh = new THREE.Mesh(beaconGeo, bm);
+        bMesh.position.set(bx, 6.45, -14.0);
+        this.mothershipGroup.add(bMesh);
+        this.hangarBeacons.push({ mat: bm, phase: idx * 1.4 });
+      });
+
       this.mothershipGroup.visible = true;
       this.scene.add(this.mothershipGroup);
 
@@ -1963,11 +2129,11 @@
       this._clearLasers();
       this._spawnWave();
 
-      // Extended cinematic launch intro: 2s fixed camera filming ship flying in from far away -> front close-up -> 180° Temple Run orbit!
-      this.intro = { active: true, timer: 0, duration: 4.55, launched: false };
-      this.shipContainer.position.set(this.shipX, 0.2, 28);
-      this.camera.position.set(this.shipX + 2.8, 2.35, -13.5);
-      this.camera.lookAt(this.shipX, 0.25, 16);
+      // Single unbroken one-shot cinematic launch intro (4.0s, zero hard cuts!)
+      this.intro = { active: true, timer: 0, duration: 4.0, launched: false };
+      this.shipContainer.position.set(this.shipX, 0.25, 24);
+      this.camera.position.set(this.shipX + 2.6, 2.3, -12.5);
+      this.camera.lookAt(this.shipX, 0.25, 18);
       this.camera.fov = 50;
       this.camera.updateProjectionMatrix();
 
@@ -2523,7 +2689,7 @@
           this._clearMeteors();
           this._clearLasers();
           this._triggerLightspeedJump(newSector);
-          this.waveDelay = 4.35;
+          this.waveDelay = 3.35;
         } else {
           audio.playWormholeCorrect(this.streak);
           if (this.cb.onFeedback) {
@@ -2590,69 +2756,68 @@
       const baseFov = isFive ? (isNarrow ? 80 : 66) : isFour ? (isNarrow ? 76 : 62) : isNarrow ? 72 : 58;
       const camZ = isFive ? (isNarrow ? 16.0 : 12.2) : isFour ? (isNarrow ? 14.4 : 10.9) : isNarrow ? 12.8 : 9.6;
       const camY = isFive ? (isNarrow ? 7.2 : 5.4) : isFour ? (isNarrow ? 6.5 : 4.95) : isNarrow ? 5.8 : 4.45;
-      const focusX = isFive ? 0 : isFour ? this.shipX * 0.2 : 0;
+      const trackMult = isFive ? 0.42 : isFour ? 0.5 : 0.58;
+      const lookMult = isFive ? 0.3 : isFour ? 0.36 : 0.42;
+      const finalCamX = this.shipX * trackMult;
+      const finalLookX = this.shipX * lookMult;
 
-      // Extended cinematic launch intro:
-      // 0.00-2.00s: Fixed camera filming ship flying in from far away (+28 -> 0)
-      // 2.00-2.85s: Front hero close-up
-      // 2.85-4.05s: 180° Temple Run sweeping orbit to rear chase cam
-      // 4.05-4.55s: Thruster surge & LAUNCH!
+      // Single unbroken one-shot cinematic launch intro (4.0s, zero hard cuts or snaps!)
       if (this.intro && this.intro.active) {
         this.intro.timer += dt;
         const ti = this.intro.timer;
-        const flyInEnd = 2.0;
-        const holdEnd = 2.85;
-        const orbitEnd = 4.05;
+        const dur = this.intro.duration;
+        const u = Math.min(1, ti / dur);
+        const smooth = (t) => {
+          const c = Math.max(0, Math.min(1, t));
+          return c * c * c * (c * (c * 6 - 15) + 10);
+        };
 
-        if (ti < flyInEnd) {
-          const p = ti / flyInEnd;
-          // Fixed dramatic tripod camera ahead & slightly to the side, tracking ship flying toward lens
-          const shipZ = 28 * (1 - p);
-          this.camera.position.set(focusX + 2.8, 2.35, -13.5);
-          this.camera.lookAt(this.shipX, 0.25, shipZ);
-          this.camera.fov = 48 + p * 4;
-        } else if (ti < holdEnd) {
-          const p = (ti - flyInEnd) / (holdEnd - flyInEnd);
-          const ez = -7.2 + p * 1.55;
-          this.camera.position.set(this.shipX + Math.sin(p * 1.2) * 0.45, 1.85 - p * 0.1, ez);
-          this.camera.lookAt(this.shipX, 0.25, 0);
-          this.camera.fov = 52 + p * 3;
-        } else if (ti < orbitEnd) {
-          const t = (ti - holdEnd) / (orbitEnd - holdEnd);
-          const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-          const angle = Math.PI * e; // 0 (front -Z) -> PI (rear +Z)
-          const r = 5.65 + (camZ - 5.65) * e;
-          const cx = this.shipX * (isFive ? 0.42 : isFour ? 0.5 : 0.58) * e + Math.sin(angle) * r * 0.78;
-          const cz = -Math.cos(angle) * r;
-          const cy = 1.75 + (camY - 1.75) * e + Math.sin(e * Math.PI) * 0.9;
-          this.camera.position.set(cx, cy, cz);
-          const lookZ = -22 * e;
-          const lookY = 0.25 + (-0.95 - 0.25) * e;
-          const lookX = this.shipX * (1 - e + (isFive ? 0.3 : isFour ? 0.36 : 0.42) * e);
-          this.camera.lookAt(lookX, lookY, lookZ);
-          this.camera.fov = 55 + (baseFov - 55) * e + Math.sin(e * Math.PI) * 8;
-        } else {
-          if (!this.intro.launched) {
-            this.intro.launched = true;
-            this.warpSurge = 0.72;
-            this.fovPunch = 12.5;
-            audio.playTierUp();
-            if (this.cb.onFeedback) {
-              this.cb.onFeedback({ type: 'correct', scoreText: 'LAUNCH!', subText: 'ENGINES ONLINE!' });
-            }
-          }
-          const s = Math.min(1, (ti - orbitEnd) / (this.intro.duration - orbitEnd));
-          this.camera.position.lerp(
-            new THREE.Vector3(this.shipX * (isFive ? 0.42 : isFour ? 0.5 : 0.58), camY, camZ),
-            Math.min(1, dt * 10)
-          );
-          this.camera.lookAt(this.shipX * (isFive ? 0.3 : isFour ? 0.36 : 0.42), -0.95, -22);
-          this.camera.fov += (baseFov + 6 - this.camera.fov) * Math.min(1, dt * 8);
-          if (s >= 1) {
-            this.intro.active = false;
+        // Ship glides in from +24 -> 0 during first 52% of shot with silky deceleration
+        const flyP = Math.min(1, u / 0.52);
+        const shipZ = 24 * Math.pow(1 - flyP, 3);
+
+        // One continuous sweeping polar arc: starts at front-right (theta0) and orbits cleanly to rear chase view (PI)
+        const s = Math.min(1, u / 0.92);
+        const angE = smooth(Math.max(0, (s - 0.16) / 0.84));
+        const theta0 = Math.atan2(2.6, 12.5);
+        const theta = theta0 + (Math.PI - theta0) * angE;
+
+        // Quadratic Bezier radius pulls in gently as the ship glides past, then settles smoothly at camZ
+        const rStart = Math.hypot(2.6, 12.5);
+        const rMid = 6.2;
+        const r = rStart * Math.pow(1 - s, 2) + 2 * (1 - s) * s * rMid + camZ * s * s;
+
+        const baseArcX = this.shipX * (1 - angE) + finalCamX * angE;
+        const cx = baseArcX + Math.sin(theta) * r;
+        const cz = -Math.cos(theta) * r;
+        const cy = 2.3 * (1 - angE) + camY * angE + Math.sin(angE * Math.PI) * 0.55;
+
+        // Look target smoothly transitions from tracking the incoming ship to gazing far down the galaxy lanes
+        const lookE = smooth(Math.max(0, (u - 0.34) / 0.58));
+        const lookX = this.shipX * (1 - lookE) + finalLookX * lookE;
+        const lookY = 0.25 * (1 - lookE) + -0.95 * lookE;
+        const lookZ = shipZ * (1 - lookE) + -22 * lookE;
+
+        this.camera.position.set(cx, cy, cz);
+        this.camera.lookAt(lookX, lookY, lookZ);
+
+        // Smooth FOV swell into launch surge
+        const launchBoost = u > 0.86 ? Math.sin(((u - 0.86) / 0.14) * Math.PI) * 6 : 0;
+        this.camera.fov = 50 + (baseFov - 50) * angE + Math.sin(angE * Math.PI) * 5 + launchBoost;
+        this.camera.updateProjectionMatrix();
+
+        if (u >= 0.86 && !this.intro.launched) {
+          this.intro.launched = true;
+          this.warpSurge = 0.68;
+          this.fovPunch = 9.5;
+          audio.playTierUp();
+          if (this.cb.onFeedback) {
+            this.cb.onFeedback({ type: 'correct', scoreText: 'LAUNCH!', subText: 'ENGINES ONLINE!' });
           }
         }
-        this.camera.updateProjectionMatrix();
+        if (u >= 1) {
+          this.intro.active = false;
+        }
         return;
       }
 
@@ -2684,14 +2849,12 @@
         sy = (Math.random() - 0.5) * vibe;
       }
 
-      const trackMult = isFive ? 0.42 : isFour ? 0.5 : 0.58;
-      const lookMult = isFive ? 0.3 : isFour ? 0.36 : 0.42;
-      this.camera.position.x += (this.shipX * trackMult - this.camera.position.x) * Math.min(1, dt * 7);
+      this.camera.position.x += (finalCamX - this.camera.position.x) * Math.min(1, dt * 7);
       this.camera.position.y += (camY - this.camera.position.y) * Math.min(1, dt * 6);
       this.camera.position.z += (camZ - this.camera.position.z) * Math.min(1, dt * 6);
       this.camera.position.x += sx;
       this.camera.position.y += sy;
-      this.camera.lookAt(this.shipX * lookMult, -0.95, -22);
+      this.camera.lookAt(finalLookX, -0.95, -22);
       if (ls && ls.active) {
         const t = ls.timer / ls.duration;
         this.camera.rotation.z += Math.sin(this.elapsed * 18) * (t < 0.6 ? 0.032 : 0.012);
@@ -2703,13 +2866,20 @@
       const speedNorm = Math.max(0, (this.speed - (cfg.BASE_SPEED || 20)) / 24);
       const laneXs = this._getLaneXs();
       const inLs = this.lightspeed && this.lightspeed.active;
-      const inFlyIn = this.intro && this.intro.active && this.intro.timer < 2.0;
+      const inIntro = this.intro && this.intro.active;
+      const flyP = inIntro ? Math.min(1, this.intro.timer / (this.intro.duration * 0.52)) : 1;
+      const inFlyIn = inIntro && flyP < 1;
 
       if (this.mode === 'hangar') {
         this.shipContainer.position.set(0, 0.25 + Math.sin(this.elapsed * 2.2) * 0.18, 0);
         this.shipContainer.rotation.y += dt * 0.55;
         this.shipContainer.rotation.z = Math.sin(this.elapsed * 1.4) * 0.06;
         this.hangarRing.rotation.y -= dt * 0.35;
+        if (this.hangarBeacons) {
+          this.hangarBeacons.forEach((b) => {
+            b.mat.opacity = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(this.elapsed * 4.2 + b.phase));
+          });
+        }
         if (this.wingTrailGroup) this.wingTrailGroup.visible = false;
         if (this.engineLight) {
           this.engineLight.position.set(0, -0.35, 1.4);
@@ -2721,8 +2891,8 @@
         this.shipX += dx * Math.min(1, dt * (inLs ? 6.5 : 11.5));
         this.shipBank += (Math.max(-0.55, Math.min(0.55, -dx * 0.2)) - this.shipBank) * Math.min(1, dt * 9);
         this.shipPitch += (Math.sin(this.elapsed * 3.8) * 0.035 - this.shipPitch) * Math.min(1, dt * 8);
-        const shipZ = inFlyIn ? 28 * (1 - Math.min(1, this.intro.timer / 2.0)) : 0;
-        const flyRoll = inFlyIn ? Math.sin((this.intro.timer / 2.0) * Math.PI) * 0.18 : 0;
+        const shipZ = inFlyIn ? 24 * Math.pow(1 - flyP, 3) : 0;
+        const flyRoll = inFlyIn ? Math.sin(flyP * Math.PI) * 0.12 : 0;
         this.shipContainer.position.set(this.shipX, 0.12 + Math.sin(this.elapsed * 3.8) * 0.11, shipZ);
         this.shipContainer.rotation.set(this.shipPitch, -dx * 0.045, this.shipBank + flyRoll);
         if (this.wingTrailGroup) {
@@ -2744,7 +2914,7 @@
       }
 
       const lsBoost = inLs ? 2.1 : 0;
-      const flyBoost = inFlyIn ? 0.65 : 0;
+      const flyBoost = inFlyIn ? 0.65 * (1 - flyP * 0.6) : 0;
       const lengthBoost =
         this.mode === 'playing' ? 1 + speedNorm * 0.9 + this.warpSurge * 0.8 + lsBoost + flyBoost : 0.78;
       this.shipData.flames.forEach((f) => {
@@ -2757,8 +2927,9 @@
         f.core.scale.set(0.95 + Math.sin(this.elapsed * 55 + ph) * 0.06, scLen * 0.98, 0.95);
         if (f.aura) f.aura.scale.set(scWid * 1.04, scLen * 1.08, scWid * 1.04);
         if (f.ribbon) {
-          f.ribbon.scale.set(scWid, scWid, scLen);
-          f.ribbon.rotation.z += dt * 7.5;
+          // Natural longitudinal flame flicker WITHOUT spinning counter-clockwise around the engine!
+          const ribW = scWid * (0.94 + Math.sin(this.elapsed * 48 + ph) * 0.08);
+          f.ribbon.scale.set(ribW, ribW, scLen * (0.96 + Math.cos(this.elapsed * 52 + ph) * 0.06));
         }
         if (f.diamonds) {
           f.diamonds.forEach((dm) => {
@@ -3124,7 +3295,7 @@
       const sObj = SECTORS[Math.max(0, Math.min(3, targetSector - 1))];
       this.lightspeed.active = true;
       this.lightspeed.timer = 0;
-      this.lightspeed.duration = 4.2;
+      this.lightspeed.duration = 3.2;
       this.lightspeed.swapped = false;
       this.lightspeed.targetSector = targetSector;
       this.lightspeedGroup.visible = true;
@@ -3206,7 +3377,7 @@
       }
 
       // Swap galaxy sky, planets, fog, rails & lane layout right at blinding peak flash!
-      if (!ls.swapped && ls.timer >= 1.65) {
+      if (!ls.swapped && ls.timer >= 1.25) {
         ls.swapped = true;
         this.applySectorTheme(ls.targetSector, false);
         this._emitHud();

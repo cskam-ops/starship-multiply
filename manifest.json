@@ -1,6 +1,6 @@
 {
-  "name": "StarWarp: Multiples Run",
-  "short_name": "StarWarp",
+  "name": "Starship Multiply: Galaxy Run",
+  "short_name": "Starship Multiply",
   "description": "3D galaxy spaceship multiplication runner optimized for iPad Safari.",
   "start_url": "./index.html",
   "display": "standalone",

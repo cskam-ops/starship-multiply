@@ -16,6 +16,8 @@
 
   const el = {
     splashScreen: document.getElementById('splashScreen'),
+    posterScreen: document.getElementById('posterScreen'),
+    pressStartBtn: document.getElementById('pressStartBtn'),
     canvas: document.getElementById('gameCanvas'),
     hitFlash: document.getElementById('hitFlash'),
     warpFlash: document.getElementById('warpFlash'),
@@ -148,22 +150,57 @@
   });
 
   function initSplash() {
-    if (!el.splashScreen) return;
-    let dismissed = false;
-    const dismiss = () => {
-      if (dismissed) return;
-      dismissed = true;
+    let splashDismissed = false;
+    let posterDismissed = false;
+
+    const dismissPoster = () => {
+      if (posterDismissed || !el.posterScreen) return;
+      posterDismissed = true;
+      audio.unlock();
+      audio.playTap();
+      audio.startHangarBgm();
+      el.posterScreen.classList.add('fade-out');
+      setTimeout(() => {
+        el.posterScreen.style.display = 'none';
+      }, 560);
+    };
+
+    if (el.posterScreen) {
+      el.posterScreen.addEventListener('click', dismissPoster);
+      el.posterScreen.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          dismissPoster();
+        }
+      });
+    }
+    if (el.pressStartBtn) {
+      el.pressStartBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dismissPoster();
+      });
+    }
+
+    if (!el.splashScreen) {
+      if (el.posterScreen) el.posterScreen.classList.add('revealed');
+      return;
+    }
+
+    const dismissSplash = () => {
+      if (splashDismissed) return;
+      splashDismissed = true;
       el.splashScreen.classList.add('fade-out');
+      if (el.posterScreen) el.posterScreen.classList.add('revealed');
       setTimeout(() => {
         el.splashScreen.style.display = 'none';
       }, 680);
     };
-    const autoTimer = setTimeout(dismiss, 2300);
+    const autoTimer = setTimeout(dismissSplash, 2300);
     const allowSkipAt = performance.now() + 380;
     el.splashScreen.addEventListener('click', () => {
       if (performance.now() >= allowSkipAt) {
         clearTimeout(autoTimer);
-        dismiss();
+        dismissSplash();
       }
     });
   }
