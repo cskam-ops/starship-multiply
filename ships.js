@@ -280,6 +280,99 @@
     if (navLights) navLights.push({ mat: m, phase: Math.random() * Math.PI * 2 });
   }
 
+  let _flameTexCache = null;
+  let _flameRibbonTexCache = null;
+
+  function getFlameTex() {
+    if (_flameTexCache) return _flameTexCache;
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 192;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 64, 192);
+
+    // Base vertical plasma gradient (white-hot nozzle root -> bright mid -> wispy transparent tip)
+    // Note: LatheGeometry UV v=0 at nozzle (bottom of canvas), v=1 at tip (top of canvas)
+    const g = ctx.createLinearGradient(0, 192, 0, 0);
+    g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    g.addColorStop(0.18, 'rgba(255, 255, 255, 0.92)');
+    g.addColorStop(0.45, 'rgba(255, 255, 255, 0.62)');
+    g.addColorStop(0.75, 'rgba(255, 255, 255, 0.24)');
+    g.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 192);
+
+    // Subtle longitudinal streaks to mimic turbulent supersonic plasma flow
+    ctx.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 14; i++) {
+      const x = (i / 14) * 64 + Math.sin(i * 2.1) * 3;
+      const w = 2 + (i % 3) * 1.4;
+      const sg = ctx.createLinearGradient(0, 192, 0, 0);
+      sg.addColorStop(0, 'rgba(255,255,255,0.45)');
+      sg.addColorStop(0.55, 'rgba(255,255,255,0.18)');
+      sg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(x, 0, w, 192);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    _flameTexCache = tex;
+    return tex;
+  }
+
+  function getFlameRibbonTex() {
+    if (_flameRibbonTexCache) return _flameRibbonTexCache;
+    const c = document.createElement('canvas');
+    c.width = 96;
+    c.height = 192;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 96, 192);
+
+    // Organic feathered teardrop flame silhouette (narrow root -> swelling body -> dancing tapered tip)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(48, 190);
+    ctx.bezierCurveTo(16, 168, 6, 134, 22, 88);
+    ctx.bezierCurveTo(32, 56, 38, 30, 48, 6);
+    ctx.bezierCurveTo(58, 30, 64, 56, 74, 88);
+    ctx.bezierCurveTo(90, 134, 80, 168, 48, 190);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(48, 190, 48, 6);
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.16, 'rgba(255, 255, 255, 0.92)');
+    grad.addColorStop(0.42, 'rgba(255, 255, 255, 0.68)');
+    grad.addColorStop(0.76, 'rgba(255, 255, 255, 0.25)');
+    grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.shadowColor = 'rgba(255,255,255,0.85)';
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    _flameRibbonTexCache = tex;
+    return tex;
+  }
+
+  function makePlumeLathe(radius, length, widthMult, segs) {
+    const r0 = radius * widthMult;
+    const pts = [
+      new THREE.Vector2(r0 * 0.72, 0.0),
+      new THREE.Vector2(r0 * 1.06, length * 0.12),
+      new THREE.Vector2(r0 * 0.96, length * 0.28),
+      new THREE.Vector2(r0 * 0.68, length * 0.5),
+      new THREE.Vector2(r0 * 0.36, length * 0.74),
+      new THREE.Vector2(r0 * 0.14, length * 0.9),
+      new THREE.Vector2(0.008, length),
+    ];
+    return new THREE.LatheGeometry(pts, segs || 14);
+  }
+
   function addThruster(parent, flames, x, y, z, radius, length, color) {
     // Stepped armored turbine housing + ribbed heat-sink rings
     const cowling = new THREE.Mesh(
@@ -315,11 +408,11 @@
 
     // Inner incandescent core disc inside nozzle
     const coreDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(radius * 0.62, 14),
+      new THREE.CircleGeometry(radius * 0.64, 16),
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.95,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
@@ -327,49 +420,105 @@
     coreDisc.position.set(x, y, z + 0.23);
     parent.add(coreDisc);
 
-    // Smooth 3-layer flame plume (depthWrite: false prevents ANY line clipping!)
+    // Anchored at the nozzle exit so scaling ALWAYS stretches backward cleanly (never clips into hull!)
+    const flameTex = getFlameTex();
+    const ribbonTex = getFlameRibbonTex();
+
+    // Layer 1: Wide soft sculpted plasma aura
     const aura = new THREE.Mesh(
-      new THREE.ConeGeometry(radius * 1.05, length * 1.15, 12),
+      makePlumeLathe(radius, length * 1.24, 1.12, 14),
       new THREE.MeshBasicMaterial({
         color,
+        map: flameTex,
         transparent: true,
         opacity: 0.34,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        side: THREE.DoubleSide,
       })
     );
     aura.rotation.x = Math.PI / 2;
-    aura.position.set(x, y, z + 0.24 + length * 0.56);
+    aura.position.set(x, y, z + 0.22);
     parent.add(aura);
 
+    // Layer 2: Organic sculpted outer rocket plume
     const outer = new THREE.Mesh(
-      new THREE.ConeGeometry(radius * 0.76, length * 0.95, 12),
+      makePlumeLathe(radius, length * 1.08, 0.82, 14),
       new THREE.MeshBasicMaterial({
         color,
+        map: flameTex,
         transparent: true,
-        opacity: 0.74,
+        opacity: 0.82,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    outer.rotation.x = Math.PI / 2;
+    outer.position.set(x, y, z + 0.22);
+    parent.add(outer);
+
+    // Layer 3: Crossed flickering plasma flame ribbons (adds rich silhouette from every camera angle!)
+    const ribbonGroup = new THREE.Group();
+    ribbonGroup.position.set(x, y, z + 0.22);
+    const rGeo = new THREE.PlaneGeometry(radius * 2.15, length * 1.22);
+    rGeo.translate(0, length * 0.61, 0);
+    const rMat = new THREE.MeshBasicMaterial({
+      color,
+      map: ribbonTex,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const ribA = new THREE.Mesh(rGeo, rMat);
+    ribA.rotation.x = Math.PI / 2;
+    ribbonGroup.add(ribA);
+    const ribB = new THREE.Mesh(rGeo, rMat);
+    ribB.rotation.x = Math.PI / 2;
+    ribB.rotation.z = Math.PI / 2;
+    ribbonGroup.add(ribB);
+    parent.add(ribbonGroup);
+
+    // Layer 4: Incandescent white-hot inner teardrop core
+    const core = new THREE.Mesh(
+      makePlumeLathe(radius, length * 0.68, 0.44, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        map: flameTex,
+        transparent: true,
+        opacity: 0.94,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
-    outer.rotation.x = Math.PI / 2;
-    outer.position.set(x, y, z + 0.24 + length * 0.46);
-    parent.add(outer);
-
-    const core = new THREE.Mesh(
-      new THREE.ConeGeometry(radius * 0.38, length * 0.62, 10),
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.95,
-        depthWrite: false,
-      })
-    );
     core.rotation.x = Math.PI / 2;
-    core.position.set(x, y, z + 0.24 + length * 0.31);
+    core.position.set(x, y, z + 0.22);
     parent.add(core);
 
-    flames.push({ outer, core, aura, baseLength: length });
+    // Layer 5: Supersonic Mach shock-diamond beads pulsing inside the exhaust jet!
+    const diamonds = [];
+    const diamondGeo = new THREE.OctahedronGeometry(radius * 0.3, 0);
+    diamondGeo.scale(0.85, 0.85, 1.85);
+    const diamondMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    for (let d = 0; d < 3; d++) {
+      const dm = new THREE.Mesh(diamondGeo, diamondMat);
+      const baseZ = z + 0.28 + length * (0.2 + d * 0.24);
+      const ds = 1.0 - d * 0.26;
+      dm.position.set(x, y, baseZ);
+      dm.scale.set(ds, ds, ds);
+      parent.add(dm);
+      diamonds.push({ mesh: dm, baseZ, nozzleZ: z + 0.22, offset: length * (0.2 + d * 0.24), baseScale: ds, phase: d * 1.4 });
+    }
+
+    flames.push({ outer, core, aura, ribbon: ribbonGroup, diamonds, baseLength: length, phase: Math.random() * Math.PI * 2 });
   }
 
   function makeBadgeTexture(num, accentHex, glowHex) {
@@ -404,7 +553,7 @@
     return tex;
   }
 
-  function addDorsalBadge(parent, def, y, z, size) {
+  function addDorsalBadge(parent, def, y, z, size, tilt) {
     const badge = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size),
       new THREE.MeshBasicMaterial({
@@ -414,7 +563,7 @@
         side: THREE.DoubleSide,
       })
     );
-    badge.rotation.x = -Math.PI / 2 + 0.32;
+    badge.rotation.x = -Math.PI / 2 + (typeof tilt === 'number' ? tilt : 0.32);
     badge.position.set(0, y, z);
     parent.add(badge);
   }
@@ -783,7 +932,13 @@
       addCockpit(root, def, 0, 0.56, -0.55, 0.96, 0.46, 1.35);
       addThruster(root, flames, -0.52, 0, 1.5, 0.25, 1.58, def.glow);
       addThruster(root, flames, 0.52, 0, 1.5, 0.25, 1.58, def.glow);
-      addDorsalBadge(root, def, 0.85, 0.58, 0.8);
+      const badgeMount = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.41, 0.46, 0.14, 16),
+        darkMat
+      );
+      badgeMount.position.set(0, 0.85, 0.6);
+      root.add(badgeMount);
+      addDorsalBadge(root, def, 0.94, 0.6, 0.78, 0.06);
     } else if (def.num === 7) {
       const lance = new THREE.Mesh(new THREE.ConeGeometry(0.72, 4.6, 8), pMat);
       lance.rotation.x = -Math.PI / 2;

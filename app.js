@@ -23,6 +23,8 @@
     speedUpBanner: document.getElementById('speedUpBanner'),
     speedUpSub: document.getElementById('speedUpSub'),
     feedbackToast: document.getElementById('feedbackToast'),
+    hangarGate: document.getElementById('hangarGate'),
+    gateStatusLabel: document.getElementById('gateStatusLabel'),
     verifyOverlay: document.getElementById('verifyOverlay'),
     verifyCard: document.getElementById('verifyCard'),
     verifySpinner: document.getElementById('verifySpinner'),
@@ -427,7 +429,7 @@
 
   function renderHud(data) {
     el.hudScore.textContent = data.score.toLocaleString();
-    const laneTxt = data.laneCount === 5 ? ' · 5-LANE' : '';
+    const laneTxt = data.laneCount >= 4 ? ` · ${data.laneCount}-LANE` : '';
     el.hudSector.textContent = `G${data.sector} · ${data.sectorName.split(' ')[0].toUpperCase()}${laneTxt}`;
     el.hudModeBadge.textContent =
       data.gradeMode === 'beginner' ? `${data.gradeLabel} · BEG` : `${data.gradeLabel} · STD`;
@@ -492,7 +494,7 @@
         if (el.lightspeedOverlay.className === 'peak') {
           el.lightspeedOverlay.className = 'fade';
         }
-      }, 170);
+      }, 340);
     }
   }
 
@@ -530,12 +532,35 @@
     return (verifiedStudentId || el.studentIdInput.value || '').trim();
   }
 
-  function enterHangar() {
+  function openHangarGate() {
+    if (!el.hangarGate) return;
+    if (el.gateStatusLabel) el.gateStatusLabel.textContent = 'ACCESS GRANTED · OPENING BAY 01';
+    el.hangarGate.classList.add('unlocking');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        el.hangarGate.classList.add('open');
+      });
+    });
+  }
+
+  function closeHangarGate() {
+    if (!el.hangarGate) return;
+    el.hangarGate.classList.remove('open');
+    el.hangarGate.classList.remove('unlocking');
+    if (el.gateStatusLabel) el.gateStatusLabel.textContent = 'LAUNCH BAY 01 · SEALED';
+  }
+
+  function enterHangar(animateGate) {
     hideVerifyOverlay();
     el.gameOverModal.classList.remove('active');
     el.boardModal.classList.remove('active');
     renderPilotProfile();
     showScreen('hangar');
+    if (animateGate) {
+      openHangarGate();
+    } else if (el.hangarGate) {
+      el.hangarGate.classList.add('open');
+    }
     audio.startHangarBgm();
   }
 
@@ -552,6 +577,7 @@
     engine.setMode('hangar');
     updateShipCardRecords();
     updateSelectedShipPb();
+    closeHangarGate();
     showScreen('login');
     setTimeout(() => el.studentIdInput.focus(), 180);
   }
@@ -593,7 +619,7 @@
       hbBand = currentGradeMode;
       updateHomeBoardTabs();
       await refreshScoresCache();
-      enterHangar();
+      enterHangar(true);
       return;
     }
 
@@ -667,7 +693,7 @@
     setVerifyState('granted', 'WELCOME, PILOT ' + verifiedStudentId, `${gLabel}${clsPart} · ${modeName}`);
     audio.playTierUp();
     setTimeout(() => {
-      enterHangar();
+      enterHangar(true);
     }, 680);
   }
 

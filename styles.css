@@ -271,18 +271,18 @@ body {
 }
 
 #lightspeedOverlay.charge {
-  opacity: 0.42;
-  transition: opacity 0.65s ease-in;
+  opacity: 0.62;
+  transition: opacity 1.4s ease-in;
 }
 
 #lightspeedOverlay.peak {
   opacity: 1;
-  transition: opacity 0.1s ease-in;
+  transition: opacity 0.14s ease-in;
 }
 
 #lightspeedOverlay.fade {
   opacity: 0;
-  transition: opacity 0.9s ease-out;
+  transition: opacity 1.9s ease-out;
 }
 
 /* Bold glowing SPEED UP! banner on galaxy level-up */
@@ -290,45 +290,51 @@ body {
   position: fixed;
   top: 40%;
   left: 50%;
-  transform: translate(-50%, -50%) scale(0.75);
+  transform: translate(-50%, -50%) scale(0.7);
   z-index: 26;
   pointer-events: none;
   text-align: center;
   opacity: 0;
-  transition: opacity 0.22s ease, transform 0.32s cubic-bezier(0.22, 1.35, 0.36, 1);
-  padding: 16px 34px;
-  border-radius: 22px;
-  background: rgba(3, 9, 26, 0.62);
-  border: 1.5px solid rgba(186, 230, 253, 0.45);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 0 48px rgba(56, 189, 248, 0.42);
+  transition: opacity 0.25s ease, transform 0.36s cubic-bezier(0.22, 1.35, 0.36, 1);
+  padding: 20px 42px;
+  border-radius: 24px;
+  background: rgba(3, 9, 26, 0.7);
+  border: 2px solid rgba(186, 230, 253, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 0 64px rgba(56, 189, 248, 0.58), inset 0 0 28px rgba(251, 191, 36, 0.18);
 }
 
 #speedUpBanner.show {
   opacity: 1;
-  transform: translate(-50%, -50%) scale(1);
+  transform: translate(-50%, -50%) scale(1.06);
+  animation: speedPulse 0.55s ease-in-out infinite alternate;
+}
+
+@keyframes speedPulse {
+  from { transform: translate(-50%, -50%) scale(1.02); }
+  to { transform: translate(-50%, -50%) scale(1.1); }
 }
 
 #speedUpBanner .su-kicker {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.32em;
   color: #7dd3fc;
   text-transform: uppercase;
 }
 
 #speedUpBanner .su-main {
-  font-size: clamp(38px, 8vw, 68px);
+  font-size: clamp(44px, 9.5vw, 78px);
   font-weight: 900;
   font-style: italic;
   letter-spacing: 0.08em;
   line-height: 1.05;
   color: #fef08a;
   text-shadow:
-    0 0 18px rgba(251, 191, 36, 0.85),
-    0 0 42px rgba(56, 189, 248, 0.65),
-    0 5px 0 rgba(120, 53, 15, 0.85);
+    0 0 24px rgba(251, 191, 36, 0.95),
+    0 0 54px rgba(56, 189, 248, 0.8),
+    0 6px 0 rgba(120, 53, 15, 0.9);
 }
 
 #speedUpBanner .su-sub {
@@ -1678,4 +1684,131 @@ body {
     width: 100%;
   }
 }
+
+/* ================= v7.0: MOTHERSHIP BLAST DOOR (bottom-to-top reveal!) ================= */
+#loginScreen {
+  z-index: 12;
+}
+
+.hangar-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(20, 40, 74, 0.34) 0%, rgba(5, 11, 24, 0.88) 70%),
+    linear-gradient(180deg, #0b162b 0%, #0d1d38 58%, #071022 100%);
+  transform: translateY(0%);
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+}
+
+.hangar-gate.open {
+  transform: translateY(-106%);
+}
+
+/* Subtle paneled bulkhead steel grid behind the login card */
+.gate-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(90deg, rgba(125, 211, 252, 0.05) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(125, 211, 252, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, transparent 49.4%, rgba(56, 189, 248, 0.14) 50%, transparent 50.6%);
+  background-size: 96px 96px, 96px 96px, 100% 100%;
+  opacity: 0.9;
+}
+
+/* Heavy armored vertical steel ribs flanking the docking bay door */
+.gate-rib {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: clamp(22px, 5vw, 68px);
+  background: linear-gradient(90deg, #050c1a 0%, #1c2e4a 48%, #0a1426 100%);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.7), 0 0 20px rgba(0, 0, 0, 0.55);
+}
+
+.gate-rib.rib-l {
+  left: 0;
+  border-right: 2px solid rgba(56, 189, 248, 0.32);
+}
+
+.gate-rib.rib-r {
+  right: 0;
+  border-left: 2px solid rgba(56, 189, 248, 0.32);
+}
+
+.gate-status-strip {
+  position: absolute;
+  bottom: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(3, 10, 24, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+
+.gate-status-strip .gate-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 10px #fbbf24;
+}
+
+.hangar-gate.unlocking .gate-status-strip .gate-dot {
+  background: #34d399;
+  box-shadow: 0 0 12px #34d399;
+}
+
+.hangar-gate.unlocking .gate-status-strip {
+  border-color: rgba(52, 211, 153, 0.75);
+  color: #a7f3d0;
+}
+
+/* Bottom armored threshold seal + hazard bar + luminous cyan opening edge */
+.gate-bottom-seal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28px;
+  background: #0a1426;
+  border-top: 2px solid rgba(125, 211, 252, 0.35);
+}
+
+.gate-hazard {
+  position: absolute;
+  inset: 5px 0 6px 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(251, 191, 36, 0.65) 0px,
+    rgba(251, 191, 36, 0.65) 14px,
+    rgba(15, 23, 42, 0.88) 14px,
+    rgba(15, 23, 42, 0.88) 28px
+  );
+  opacity: 0.75;
+}
+
+.gate-glow-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, transparent 0%, #38bdf8 25%, #e0f2fe 50%, #38bdf8 75%, transparent 100%);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.95);
+}
+
 
