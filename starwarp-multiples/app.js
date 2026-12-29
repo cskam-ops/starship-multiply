@@ -137,7 +137,7 @@
         el.splashScreen.style.display = 'none';
       }, 680);
     };
-    const autoTimer = setTimeout(dismiss, 2200);
+    const autoTimer = setTimeout(dismiss, 2300);
     const allowSkipAt = performance.now() + 380;
     el.splashScreen.addEventListener('click', () => {
       if (performance.now() >= allowSkipAt) {

@@ -24,7 +24,7 @@
 var SHEET_ID = '1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY';
 var SCORES_SHEET_NAME = 'Scores';
 var ROSTER_SHEET_NAME = ''; // Empty = first tab that isn't "Scores"
-var CURRENT_ACADEMIC_YEAR = '26-27';
+var CURRENT_ACADEMIC_YEAR = '2627';
 var GRADE_COL_1BASED = 5; // Column E!
 
 var HEADERS = [
@@ -75,9 +75,15 @@ function getRosterSheet_() {
 }
 
 function normalizeYear_(val) {
-  var s = String(val || '').trim().replace(/\s+/g, '').replace(/\//g, '-');
-  s = s.replace(/^20(\d{2})-20(\d{2})$/, '$1-$2').replace(/^20(\d{2})-(\d{2})$/, '$1-$2');
-  return s;
+  var digits = String(val || '').replace(/\D+/g, '');
+  // Convert 20262027 -> 2627, 202627 -> 2627, keep 2627 as 2627
+  if (digits.length === 8 && digits.indexOf('20') === 0) {
+    return digits.slice(2, 4) + digits.slice(6, 8);
+  }
+  if (digits.length === 6 && digits.indexOf('20') === 0) {
+    return digits.slice(2, 6);
+  }
+  return digits;
 }
 
 /**

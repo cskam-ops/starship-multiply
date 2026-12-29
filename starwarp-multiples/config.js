@@ -7,7 +7,7 @@ window.STARWARP_CONFIG = {
     'https://docs.google.com/spreadsheets/d/1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY/edit?gid=0#gid=0',
   SHEET_WEB_APP_URL:
     'https://script.google.com/macros/s/AKfycby0n_Wt4kdvA-hD7KNrdGgWJiLuP-RoSXYKvlJeRtF9xGljX4jPT8WK3vlUwnGsuPBodg/exec',
-  CURRENT_ACADEMIC_YEAR: '26-27',
+  CURRENT_ACADEMIC_YEAR: '2627',
   MAX_LIVES: 3,
   MAX_PIXEL_RATIO: 1.5,
   LANE_WIDTH: 3.3,

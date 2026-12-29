@@ -48,17 +48,17 @@ body {
   touch-action: none;
 }
 
-/* Entering developer logo splash screen (matches logo navy #191454 seamlessly) */
+/* Entering developer logo splash screen (seamless pure black fade-in / fade-out) */
 .splash-screen {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: #191454;
+  background: #000000;
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 1;
-  transition: opacity 0.65s ease;
+  transition: opacity 0.7s ease;
   cursor: pointer;
 }
 
@@ -73,13 +73,15 @@ body {
   width: auto;
   height: auto;
   object-fit: contain;
-  animation: splashZoomIn 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  opacity: 0;
+  animation: splashFadeInOut 2.2s ease forwards;
 }
 
-@keyframes splashZoomIn {
-  0% { opacity: 0; transform: scale(0.9); }
-  22% { opacity: 1; transform: scale(0.97); }
-  100% { opacity: 1; transform: scale(1.03); }
+@keyframes splashFadeInOut {
+  0% { opacity: 0; }
+  32% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0.92; }
 }
 
 /* Student ID Verification / Access Denied Card */
