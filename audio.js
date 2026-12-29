@@ -260,14 +260,45 @@
       });
     }
 
-    /* ---------------- BACKGROUND MUSIC (Energetic Space Synthwave) ---------------- */
+    /* ---------------- BACKGROUND MUSIC (Ambient Hangar + Energetic Gameplay) ---------------- */
+    startHangarBgm() {
+      this._startBgmLoop('hangar');
+    }
+
     startBgm() {
+      this._startBgmLoop('game');
+    }
+
+    _startBgmLoop(mode) {
       this.unlock();
+      this.bgmMode = mode === 'hangar' ? 'hangar' : 'game';
+      if (this.bgmGain && this.ctx) {
+        const target = this.bgmMuted ? 0 : this.bgmMode === 'hangar' ? 0.16 : 0.22;
+        this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
+      }
       if (this.bgmPlaying) return;
       this.bgmPlaying = true;
       this.bgmStep = 0;
 
-      // Sector chord progressions (Am-F-C-G / Fm-Db-Ab-Eb / Em-C-G-D)
+      // Dreamy ambient cosmic chords for homepage Hangar
+      const hangarProg = {
+        bpm: 84,
+        bass: [110, 87.31, 130.81, 98.0],
+        pads: [
+          [220, 261.63, 329.63, 392.0],
+          [174.61, 220, 261.63, 329.63],
+          [261.63, 329.63, 392.0, 493.88],
+          [196.0, 246.94, 293.66, 392.0],
+        ],
+        sparkle: [
+          [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25],
+          [440.0, 523.25, 659.25, 880.0, 659.25, 523.25],
+          [659.25, 783.99, 987.77, 1318.5, 987.77, 783.99],
+          [587.33, 739.99, 880.0, 1174.66, 880.0, 739.99],
+        ],
+      };
+
+      // Sector chord progressions (energetic space synthwave for gameplay)
       const progressions = {
         1: {
           bpm: 122,
@@ -313,31 +344,53 @@
 
       const scheduleNext = () => {
         if (!this.bgmPlaying) return;
+
+        if (this.bgmMode === 'hangar') {
+          const stepMs = (60 / hangarProg.bpm / 2) * 1000; // calm 8th-note drift
+          const barIdx = Math.floor(this.bgmStep / 8) % 4;
+          const beat = this.bgmStep % 8;
+          if (this.ctx && this.ctx.state === 'running' && !this.bgmMuted && !this.muted) {
+            // Warm floating cosmic chord pad at start of each bar
+            if (beat === 0) {
+              const pad = hangarProg.pads[barIdx];
+              const bass = hangarProg.bass[barIdx];
+              this._osc(bass, bass, 2.7, 'sine', 0.22, 0, this.bgmGain, true);
+              pad.forEach((n, k) => {
+                this._osc(n * 0.5, n * 0.503, 2.6, 'sine', k === 0 ? 0.1 : 0.065, k * 0.04, this.bgmGain, true);
+              });
+            }
+            // Delicate twinkling starlight arpeggio chime
+            if (beat % 2 === 1 || beat === 6) {
+              const sp = hangarProg.sparkle[barIdx];
+              const note = sp[this.bgmStep % sp.length];
+              this._osc(note, note * 1.002, 0.52, 'triangle', 0.085, 0, this.bgmGain, true);
+            }
+          }
+          this.bgmStep++;
+          this.bgmTimer = setTimeout(scheduleNext, stepMs);
+          return;
+        }
+
         const prog = progressions[this.bgmSector] || progressions[1];
-        const stepMs = (60 / prog.bpm / 4) * 1000; // 16th-note pulse feel at 8th ticks
+        const stepMs = (60 / prog.bpm / 4) * 1000;
         const beat = this.bgmStep % 16;
         const barIdx = Math.floor(this.bgmStep / 8) % 4;
         const bassNote = prog.bass[Math.floor(this.bgmStep / 2) % prog.bass.length];
         const arpChord = prog.arp[barIdx];
 
         if (this.ctx && this.ctx.state === 'running' && !this.bgmMuted && !this.muted) {
-          // Soft punchy kick on beats 0, 4, 8, 12
           if (beat % 4 === 0) {
             this._osc(135, 42, 0.14, 'sine', 0.55, 0, this.bgmGain, false);
           }
-          // Crisp light hi-hat tick on off-beats
           if (beat % 2 === 1) {
             this._noise(6200, 3200, 0.04, 3.0, 0.12, 0, this.bgmGain);
           }
-          // Rolling synthwave bassline (8th notes)
           if (beat % 2 === 0) {
             this._osc(bassNote, bassNote * 0.99, 0.19, 'sawtooth', 0.16, 0, this.bgmGain, false);
           }
-          // Shimmering space arpeggio
           const arpNote = arpChord[this.bgmStep % arpChord.length];
           this._osc(arpNote, arpNote, 0.15, 'triangle', 0.11, 0, this.bgmGain, true);
 
-          // Airy pad swell at the start of every bar
           if (beat === 0) {
             this._osc(arpChord[0] * 0.5, arpChord[0] * 0.5, 1.3, 'sine', 0.09, 0, this.bgmGain, true);
             this._osc(arpChord[2] * 0.5, arpChord[2] * 0.5, 1.3, 'sine', 0.07, 0, this.bgmGain, true);

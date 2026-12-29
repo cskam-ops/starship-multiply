@@ -210,34 +210,45 @@ body {
   pointer-events: auto;
 }
 
-/* Red edge flash on wrong gate */
+/* Dramatic crimson shock vignette on damage */
 #hitFlash {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 8;
   opacity: 0;
-  background: radial-gradient(circle, rgba(244, 63, 94, 0) 45%, rgba(244, 63, 94, 0.45) 100%);
-  transition: opacity 0.16s ease-out;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(244, 63, 94, 0.16) 0%, rgba(225, 29, 72, 0.08) 38%, rgba(225, 29, 72, 0.72) 100%),
+    inset 0 0 0 0 transparent;
+  box-shadow: inset 0 0 90px rgba(244, 63, 94, 0.85);
+  transition: opacity 0.42s ease-out;
 }
 
 #hitFlash.show {
   opacity: 1;
+  transition: opacity 0.04s ease-in;
 }
 
+/* Luminous emerald-cyan portal dive bloom when entering the correct vortex */
 #warpFlash {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 9;
   opacity: 0;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(52, 211, 153, 0.45) 38%, rgba(14, 165, 233, 0) 76%);
-  transition: opacity 0.42s ease-out;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.92) 0%, rgba(110, 231, 183, 0.65) 26%, rgba(56, 189, 248, 0.35) 54%, rgba(14, 165, 233, 0) 82%),
+    repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      rgba(167, 243, 208, 0.24) 0deg 2deg,
+      rgba(255, 255, 255, 0) 2deg 12deg
+    );
+  transition: opacity 0.56s ease-out;
 }
 
 #warpFlash.show {
   opacity: 1;
-  transition: opacity 0.06s ease-in;
+  transition: opacity 0.05s ease-in;
 }
 
 /* Star Wars Lightspeed radial glow & speed-lines vignette */

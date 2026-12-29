@@ -246,15 +246,15 @@
     const opts = {
       color,
       emissive: emissive || 0x000000,
-      emissiveIntensity: emissiveIntensity || 0,
-      shininess: shininess !== undefined ? Math.min(shininess, 85) : 62,
-      specular: 0xdbeafe,
+      emissiveIntensity: emissiveIntensity ? Math.min(emissiveIntensity, 0.14) : 0,
+      shininess: shininess !== undefined ? Math.min(shininess, 48) : 40,
+      specular: 0x93c5fd,
       flatShading: !useHull,
     };
     if (useHull) {
       opts.map = getHullTexture();
       opts.bumpMap = getHullBumpTexture();
-      opts.bumpScale = 0.032;
+      opts.bumpScale = 0.026;
     }
     return new THREE.MeshPhongMaterial(opts);
   }

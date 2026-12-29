@@ -915,6 +915,19 @@
 
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
+  // Unlock & start dreamy ambient Hangar BGM on first interaction (iPad Safari autoplay safe)
+  const startHangarAudioOnce = () => {
+    if (engine.mode === 'hangar') {
+      audio.startHangarBgm();
+    }
+    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
+      window.removeEventListener(evt, startHangarAudioOnce);
+    });
+  };
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
+    window.addEventListener(evt, startHangarAudioOnce, { passive: true });
+  });
+
   initSplash();
   buildShipGrid();
   buildBoardFilters();
@@ -924,4 +937,6 @@
   updateAudioIcons();
   bindControls();
   refreshScoresCache();
+  // Attempt gentle start immediately (works on browsers that permit autoplay)
+  audio.startHangarBgm();
 })();
