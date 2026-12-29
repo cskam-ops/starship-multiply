@@ -863,15 +863,42 @@
       addDorsalBadge(root, def, 0.72, 0.2, 0.82);
     }
 
-    // IMPORTANT: Keep shield hidden (visible = false) and depthWrite: false so it NEVER punches
-    // wireframe line artifacts through the ship or thrusters!
+    // Smooth translucent energy shield bubble (zero wireframe lines!)
+    const shieldCanvas = document.createElement('canvas');
+    shieldCanvas.width = 128;
+    shieldCanvas.height = 128;
+    const sctx = shieldCanvas.getContext('2d');
+    const sg = sctx.createRadialGradient(64, 64, 18, 64, 64, 62);
+    sg.addColorStop(0, 'rgba(255,255,255,0.06)');
+    sg.addColorStop(0.7, 'rgba(255,255,255,0.28)');
+    sg.addColorStop(1, 'rgba(255,255,255,0.65)');
+    sctx.fillStyle = sg;
+    sctx.fillRect(0, 0, 128, 128);
+    sctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    sctx.lineWidth = 1.5;
+    for (let gx = 0; gx <= 128; gx += 16) {
+      sctx.beginPath();
+      sctx.moveTo(gx, 0);
+      sctx.lineTo(gx, 128);
+      sctx.stroke();
+    }
+    for (let gy = 0; gy <= 128; gy += 16) {
+      sctx.beginPath();
+      sctx.moveTo(0, gy);
+      sctx.lineTo(128, gy);
+      sctx.stroke();
+    }
+    const shieldTex = new THREE.CanvasTexture(shieldCanvas);
+    shieldTex.needsUpdate = true;
+
     const shield = new THREE.Mesh(
-      new THREE.SphereGeometry(2.65, 18, 12),
+      new THREE.SphereGeometry(2.45, 22, 16),
       new THREE.MeshBasicMaterial({
+        map: shieldTex,
         color: def.glow,
         transparent: true,
         opacity: 0,
-        wireframe: true,
+        blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );

@@ -113,23 +113,62 @@
 
   function makeNebulaSkyTexture(sector) {
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 256;
+    c.width = 1024;
+    c.height = 512;
     const ctx = c.getContext('2d');
     ctx.fillStyle = sector.skyBg;
-    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillRect(0, 0, 1024, 512);
 
+    // Rich layered nebula clouds (scaled cleanly for 1024x512 sky dome)
     sector.clouds.forEach((cl) => {
-      const g = ctx.createRadialGradient(cl.x, cl.y, 10, cl.x, cl.y, cl.r);
+      const cx = cl.x * 2;
+      const cy = cl.y * 2;
+      const cr = cl.r * 2;
+      const g = ctx.createRadialGradient(cx, cy, 18, cx, cy, cr);
       g.addColorStop(0, cl.col);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 512, 256);
+      ctx.fillRect(0, 0, 1024, 512);
     });
-    for (let i = 0; i < 140; i++) {
-      ctx.fillStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.55})`;
-      ctx.fillRect(Math.random() * 512, Math.random() * 256, 1.5, 1.5);
+
+    // Subtle diagonal Milky Way dust ribbon
+    const mw = ctx.createLinearGradient(0, 100, 1024, 420);
+    mw.addColorStop(0, 'rgba(255,255,255,0)');
+    mw.addColorStop(0.5, 'rgba(186,230,253,0.065)');
+    mw.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = mw;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // 700 crisp round pinpoint stars (100% circular, zero WebGL point squares!)
+    const tints = ['#ffffff', '#e0f2fe', '#fef3c7', '#bae6fd', '#fce7f3'];
+    for (let i = 0; i < 700; i++) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 512;
+      const r = 0.45 + Math.pow(Math.random(), 2.2) * 1.15;
+      ctx.globalAlpha = 0.35 + Math.random() * 0.65;
+      ctx.fillStyle = tints[i % tints.length];
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
     }
+
+    // 48 soft glowing hero stars with delicate circular halos
+    for (let i = 0; i < 48; i++) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 512;
+      const hr = 2.6 + Math.random() * 3.6;
+      const hg = ctx.createRadialGradient(x, y, 0.2, x, y, hr);
+      hg.addColorStop(0, 'rgba(255,255,255,0.95)');
+      hg.addColorStop(0.35, 'rgba(186,230,253,0.42)');
+      hg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(x, y, hr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
     return tex;
@@ -577,25 +616,44 @@
 
       let armorRing = null;
       if (isArmored) {
-        // Distinct tilted second shield ring + crystal nodes so kids clearly spot 2-hit armored meteors!
+        // Distinct cyan crystal aura + tilted shield ring + 4 glowing crystal spikes for 2-HP armored meteors!
+        const aura = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.55, 3.55),
+          new THREE.MeshBasicMaterial({
+            map: this.glowHaloTex,
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.48,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        aura.position.z = 0.25;
+
         armorRing = new THREE.Group();
+        armorRing.add(aura);
         const r2 = new THREE.Mesh(
-          new THREE.TorusGeometry(1.36, 0.055, 6, 18),
+          new THREE.TorusGeometry(1.38, 0.075, 8, 22),
           new THREE.MeshBasicMaterial({
             color: 0x67e8f9,
             transparent: true,
-            opacity: 0.88,
+            opacity: 0.92,
             depthWrite: false,
           })
         );
         r2.rotation.x = Math.PI / 2.6;
         armorRing.add(r2);
-        [0, Math.PI].forEach((ang) => {
+        [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((ang) => {
           const gem = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.18, 0),
+            new THREE.OctahedronGeometry(0.22, 0),
             new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
           );
-          gem.position.set(Math.cos(ang) * 1.36, 0, Math.sin(ang) * 0.55);
+          gem.position.set(
+            Math.cos(ang) * 1.38,
+            Math.sin(ang) * 0.48,
+            Math.sin(ang) * 1.25
+          );
           armorRing.add(gem);
         });
         group.add(armorRing);
@@ -671,7 +729,7 @@
       this.vortexTex = makeFallbackVortexTexture();
       const loader = new THREE.TextureLoader();
       loader.load(
-        './assets/wormhole.jpg?v=4.3',
+        './assets/wormhole.jpg?v=4.5',
         (tex) => {
           this.vortexTex = tex;
           if (this.activeWave) {
@@ -700,6 +758,7 @@
         fog: false,
       });
       this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(190, 20, 14), this.skyMat);
+      this.skyDome.renderOrder = -10;
       this.scene.add(this.skyDome);
 
       // 4 Distinct planetary backdrops
@@ -898,19 +957,8 @@
       this.scene.add(pSet4);
       this.planetSets.push(pSet4);
 
-      // Stars
-      const starCount = 480;
-      const starPos = new Float32Array(starCount * 3);
-      for (let i = 0; i < starCount; i++) {
-        starPos[i * 3] = (Math.random() - 0.5) * 165;
-        starPos[i * 3 + 1] = Math.random() * 76 - 16;
-        starPos[i * 3 + 2] = -Math.random() * 175 + 15;
-      }
-      const starGeo = new THREE.BufferGeometry();
-      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-      this.starMat = new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.58, transparent: true, opacity: 0.92, fog: false });
-      this.stars = new THREE.Points(starGeo, this.starMat);
-      this.scene.add(this.stars);
+      // Deep-space stars are now rendered as crisp round circles inside the 1024x512 skyDome
+      // (eliminates ALL WebGL gl.POINTS square star artifacts on iPad Safari & desktop GPUs!)
 
       // Warp speed streaks
       this.streaks = [];
@@ -1195,7 +1243,6 @@
       this.chevMat.map = tex.chevron;
       this.chevMat.needsUpdate = true;
       this.streakMat.color.setHex(s.streakColor);
-      this.starMat.color.setHex(s.starColor);
       this.floorMat.color.setHex(s.floorColor);
       this.astMat.color.setHex(s.astColor);
 
@@ -1445,7 +1492,7 @@
       for (let i = 0; i < normalCount; i++) {
         const laneIdx =
           i === 0 && Math.random() < 0.5 ? correctLane : Math.floor(Math.random() * numLanes);
-        const hp = this.step >= 11 && Math.random() < 0.4 ? 2 : 1;
+        const hp = this.step >= 11 && (i === 0 || Math.random() < 0.4) ? 2 : 1;
         const m = this._createMeteorMesh(hp, false);
         const mz = -46 - i * 8.5 - Math.random() * 3.5;
         m.group.position.set(laneXs[laneIdx], 0.35, mz);
