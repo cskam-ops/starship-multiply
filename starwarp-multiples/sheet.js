@@ -88,6 +88,7 @@
         found: Boolean(data && data.found),
         source: 'sheet',
         studentId: data.studentId || cleanId,
+        classValue: data.classValue || '',
         grade: data.grade ? Number(data.grade) : null,
         mode: data.mode === 'standard' ? 'standard' : 'beginner',
         academicYear: data.academicYear || cfg.CURRENT_ACADEMIC_YEAR,

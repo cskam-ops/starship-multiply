@@ -1,15 +1,12 @@
 /**
- * StarWarp: Multiples Run — Configuration (v2)
- *
- * 1) Deploy apps-script/Code.gs inside your Google Sheet as a Web App
- *    (Execute as: Me | Who has access: Anyone).
- * 2) Paste the generated /exec URL into SHEET_WEB_APP_URL below.
+ * StarWarp: Multiples Run — Configuration (v4)
  */
 window.STARWARP_CONFIG = {
   GOOGLE_SHEET_ID: '1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY',
   GOOGLE_SHEET_URL:
     'https://docs.google.com/spreadsheets/d/1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY/edit?gid=0#gid=0',
-  SHEET_WEB_APP_URL: 'https://script.google.com/macros/s/AKfycby0n_Wt4kdvA-hD7KNrdGgWJiLuP-RoSXYKvlJeRtF9xGljX4jPT8WK3vlUwnGsuPBodg/exec',
+  SHEET_WEB_APP_URL:
+    'https://script.google.com/macros/s/AKfycby0n_Wt4kdvA-hD7KNrdGgWJiLuP-RoSXYKvlJeRtF9xGljX4jPT8WK3vlUwnGsuPBodg/exec',
   CURRENT_ACADEMIC_YEAR: '26-27',
   MAX_LIVES: 3,
   MAX_PIXEL_RATIO: 1.5,
@@ -19,7 +16,7 @@ window.STARWARP_CONFIG = {
   MAX_BASE_SPEED: 38,
   BEGINNER_SPEED_FACTOR: 0.8, // Primary 1-3: 20% slower
   STANDARD_SPEED_FACTOR: 1.0, // Primary 4-6: normal speed
-  SECTOR_SPEED_FACTORS: [1.0, 1.1, 1.21], // Multiples 1-10, 11-20 (+10%), 21+ (+10% more)
+  SECTOR_SPEED_FACTORS: [1.0, 1.1, 1.21, 1.3], // G1(1-10): 1x, G2(11-20): +10%, G3(21-30): +21%, G4(31+): +30%
   GATE_SPAWN_Z: -118,
   LOCAL_STORAGE_KEYS: {
     STUDENT_ID: 'starwarp_student_id_v1',

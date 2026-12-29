@@ -48,6 +48,144 @@ body {
   touch-action: none;
 }
 
+/* Entering developer logo splash screen (matches logo navy #191454 seamlessly) */
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #191454;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.65s ease;
+  cursor: pointer;
+}
+
+.splash-screen.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.splash-logo {
+  max-width: min(88vw, 760px);
+  max-height: 82dvh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  animation: splashZoomIn 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes splashZoomIn {
+  0% { opacity: 0; transform: scale(0.9); }
+  22% { opacity: 1; transform: scale(0.97); }
+  100% { opacity: 1; transform: scale(1.03); }
+}
+
+/* Student ID Verification / Access Denied Card */
+.verify-card {
+  width: 100%;
+  max-width: 410px;
+  background: var(--surface-strong);
+  border: 1.5px solid rgba(125, 211, 252, 0.42);
+  border-radius: 26px;
+  padding: 30px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+}
+
+.verify-card.denied {
+  border-color: rgba(251, 113, 133, 0.8);
+}
+
+.verify-card.granted {
+  border-color: rgba(52, 211, 153, 0.85);
+}
+
+.verify-card h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+}
+
+.verify-card.denied h2 {
+  color: #fda4af;
+}
+
+.verify-card.granted h2 {
+  color: #6ee7b7;
+}
+
+.verify-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.verify-card.denied p {
+  color: #fecdd3;
+}
+
+.verify-spinner {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  margin-bottom: 4px;
+}
+
+.verify-spinner .ring-outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 4px solid rgba(56, 189, 248, 0.18);
+  border-top-color: #38bdf8;
+  animation: verifySpin 0.85s linear infinite;
+}
+
+.verify-spinner .ring-inner {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  border: 3px solid rgba(251, 191, 36, 0.18);
+  border-bottom-color: #fbbf24;
+  animation: verifySpin 1.15s linear infinite reverse;
+}
+
+@keyframes verifySpin {
+  to { transform: rotate(360deg); }
+}
+
+.verify-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  font-weight: 900;
+  margin-bottom: 2px;
+}
+
+.verify-icon.denied {
+  background: rgba(244, 63, 94, 0.22);
+  border: 2px solid rgba(251, 113, 133, 0.85);
+  color: #fda4af;
+}
+
+.verify-icon.granted {
+  background: rgba(16, 185, 129, 0.22);
+  border: 2px solid rgba(52, 211, 153, 0.85);
+  color: #6ee7b7;
+}
+
 .screen {
   position: fixed;
   inset: 0;
@@ -482,6 +620,7 @@ body {
   letter-spacing: 0.08em;
   padding: 4px 10px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 /* Floating feedback banner */
@@ -649,6 +788,7 @@ body {
   letter-spacing: 0.08em;
   padding: 4px 10px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 #feedbackToast.sector {

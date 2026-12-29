@@ -1,26 +1,30 @@
 /**
- * StarWarp: Multiples Run — Three.js 3D Space Runner Engine (v3)
+ * StarWarp: Multiples Run — Three.js 3D Space Runner Engine (v4)
  * Features:
  * - Realistic dual-layer swirling vortex wormholes (assets/wormhole.jpg)
- * - 3 distinct Galaxy Sectors with COMPLETELY DIFFERENT planets & dynamic orbits
- * - More meteors: 1-10 -> 1-2 meteors | 11-20 -> 1-4 meteors | 21+ -> 2-4 + fireproof comets
- * - Fireproof shooting meteors (undestructible, laser ricochet sparks, must dodge!)
- * - Clean horizontal hangar turntable & hidden track on homepage
- * - Grade speed scaling (P1-P3: 20% slower, P4-P6: normal) + Sector scaling (+10%, +21%)
+ * - 4 distinct Galaxy Sectors with unique planets & dynamic orbits:
+ *     G1 (1-10):  Azure Nebula    | 3 lanes | 1.0x speed | 1-2 meteors
+ *     G2 (11-20): Solar Frontier  | 3 lanes | 1.1x speed | 1-4 meteors
+ *     G3 (21-30): Aurora Core     | 3 lanes | 1.21x spd  | 2-4 meteors + 1 Bulletproof Fireball
+ *     G4 (31+):   Hypernova Abyss | 5 LANES | 1.3x speed | 5-6 meteors + 3-4 Bulletproof Fireballs
+ * - Blazing Fireball Bulletproof Meteors (white-gold bow shock + orange-pink plasma tails)
+ * - Correct popup: "Correct!" (row 1) / "2 × 2 = 4" (row 2)
  */
 (function () {
   const cfg = window.STARWARP_CONFIG;
   const shipsApi = window.STARWARP_SHIPS;
   const audio = window.STARWARP_AUDIO;
 
-  const LANE_W = cfg.LANE_WIDTH;
-  const LANE_X = [-LANE_W, 0, LANE_W];
-  const SPAWN_Z = cfg.GATE_SPAWN_Z;
+  const LANE_W = cfg.LANE_WIDTH || 3.3;
+  const LANE_X_3 = [-LANE_W, 0, LANE_W];
+  const LANE_X_5 = [-LANE_W * 2, -LANE_W, 0, LANE_W, LANE_W * 2];
+  const SPAWN_Z = cfg.GATE_SPAWN_Z || -118;
 
   const SECTORS = [
     {
       id: 1,
       name: 'Azure Nebula',
+      lanes: 3,
       fog: 0x04091b,
       skyBg: '#030714',
       clouds: [
@@ -42,6 +46,7 @@
     {
       id: 2,
       name: 'Solar Frontier',
+      lanes: 3,
       fog: 0x1a0714,
       skyBg: '#12040d',
       clouds: [
@@ -63,6 +68,7 @@
     {
       id: 3,
       name: 'Aurora Core',
+      lanes: 3,
       fog: 0x031719,
       skyBg: '#020e12',
       clouds: [
@@ -80,6 +86,28 @@
       floorColor: 0x031c1b,
       astColor: 0x527572,
       vortexOuterTint: 0x6ee7b7,
+    },
+    {
+      id: 4,
+      name: 'Hypernova Abyss',
+      lanes: 5,
+      fog: 0x180620,
+      skyBg: '#0d0314',
+      clouds: [
+        { x: 256, y: 95, r: 190, col: 'rgba(245, 158, 11, 0.30)' },
+        { x: 110, y: 145, r: 165, col: 'rgba(225, 29, 72, 0.32)' },
+        { x: 400, y: 135, r: 165, col: 'rgba(234, 88, 12, 0.30)' },
+        { x: 256, y: 185, r: 150, col: 'rgba(251, 191, 36, 0.18)' },
+        { x: 70, y: 75, r: 125, col: 'rgba(190, 24, 93, 0.25)' },
+      ],
+      railColor: 0xfbbf24,
+      outerRailColor: 0xf43f5e,
+      chevronColor: 'rgba(253, 224, 71, 0.66)',
+      streakColor: 0xfde68a,
+      starColor: 0xfffbeb,
+      floorColor: 0x1a071b,
+      astColor: 0x705868,
+      vortexOuterTint: 0xfde047,
     },
   ];
 
@@ -136,8 +164,6 @@
     g.addColorStop(1, '#1c050a');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 128);
-
-    // Glowing molten magma rivers
     for (let i = 0; i < 18; i++) {
       ctx.beginPath();
       let x = Math.random() * 256;
@@ -170,8 +196,6 @@
     g.addColorStop(1, '#082f49');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 128);
-
-    // Luminous aurora latitude ribbons
     for (let i = 0; i < 9; i++) {
       ctx.beginPath();
       const baseY = 12 + i * 13;
@@ -248,6 +272,24 @@
     return tex;
   }
 
+  function makeFireballGlowTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 126);
+    g.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
+    g.addColorStop(0.26, 'rgba(254, 240, 138, 0.92)');
+    g.addColorStop(0.52, 'rgba(251, 146, 60, 0.65)');
+    g.addColorStop(0.76, 'rgba(244, 114, 182, 0.28)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   function makeNumberTexture(value) {
     const c = document.createElement('canvas');
     c.width = 256;
@@ -255,10 +297,9 @@
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 256, 256);
 
-    // Subtle dark eye halo so white digits pop over the luminous vortex
     const bg = ctx.createRadialGradient(128, 128, 14, 128, 128, 78);
-    bg.addColorStop(0, 'rgba(2, 8, 22, 0.9)');
-    bg.addColorStop(0.62, 'rgba(4, 18, 42, 0.6)');
+    bg.addColorStop(0, 'rgba(2, 8, 22, 0.92)');
+    bg.addColorStop(0.62, 'rgba(4, 18, 42, 0.62)');
     bg.addColorStop(1, 'rgba(4, 18, 42, 0)');
     ctx.fillStyle = bg;
     ctx.beginPath();
@@ -283,96 +324,6 @@
     return tex;
   }
 
-  function createMeteorMesh(hp, isFireproof) {
-    const group = new THREE.Group();
-    const isArmored = hp >= 2 && !isFireproof;
-
-    if (isFireproof) {
-      // Unmistakable FIREPROOF shooting comet: metallic dark obsidian-violet + glowing magenta shield + blazing tail!
-      const coreGeo = new THREE.OctahedronGeometry(0.96, 0);
-      const rockMat = new THREE.MeshPhongMaterial({
-        color: 0x3b0764,
-        emissive: 0xe11d48,
-        emissiveIntensity: 0.68,
-        flatShading: true,
-        shininess: 90,
-        specular: 0xf0abfc,
-      });
-      const rock = new THREE.Mesh(coreGeo, rockMat);
-      group.add(rock);
-
-      // Rotating armored hazard cage ring
-      const warnRing = new THREE.Mesh(
-        new THREE.TorusGeometry(1.22, 0.085, 6, 6),
-        new THREE.MeshBasicMaterial({
-          color: 0xf43f5e,
-          transparent: true,
-          opacity: 0.92,
-        })
-      );
-      group.add(warnRing);
-
-      const shieldAura = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(1.16, 0),
-        new THREE.MeshBasicMaterial({
-          color: 0xe879f9,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.45,
-        })
-      );
-      group.add(shieldAura);
-
-      // Blazing comet plasma tail trailing behind (-Z)
-      const tail = new THREE.Mesh(
-        new THREE.ConeGeometry(0.85, 4.6, 8),
-        new THREE.MeshBasicMaterial({
-          color: 0xf43f5e,
-          transparent: true,
-          opacity: 0.52,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
-      );
-      tail.rotation.x = -Math.PI / 2;
-      tail.position.z = -2.5;
-      group.add(tail);
-
-      return { group, rock, rockMat, warnRing, shieldAura, isFireproof: true };
-    }
-
-    // Standard blastable rocky meteor
-    const geo = new THREE.DodecahedronGeometry(isArmored ? 1.02 : 0.86, 0);
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const f = 0.84 + ((i * 17) % 11) * 0.032;
-      pos.setXYZ(i, pos.getX(i) * f, pos.getY(i) * f, pos.getZ(i) * f);
-    }
-    geo.computeVertexNormals();
-
-    const rockMat = new THREE.MeshPhongMaterial({
-      color: isArmored ? 0x7c2d12 : 0x57534e,
-      emissive: isArmored ? 0xd97706 : 0x9a3412,
-      emissiveIntensity: isArmored ? 0.45 : 0.3,
-      flatShading: true,
-      shininess: 22,
-    });
-    const rock = new THREE.Mesh(geo, rockMat);
-    group.add(rock);
-
-    const warnRing = new THREE.Mesh(
-      new THREE.TorusGeometry(isArmored ? 1.24 : 1.08, 0.055, 6, 18),
-      new THREE.MeshBasicMaterial({
-        color: isArmored ? 0xfbbf24 : 0xfb923c,
-        transparent: true,
-        opacity: 0.72,
-      })
-    );
-    group.add(warnRing);
-
-    return { group, rock, rockMat, warnRing, isFireproof: false };
-  }
-
   class StarWarpEngine {
     constructor(canvas, callbacks) {
       this.canvas = canvas;
@@ -382,11 +333,12 @@
       this.gradeMode = 'beginner';
       this.gradeLabel = 'P1–P3';
       this.sector = 1;
+      this.laneCount = 3;
       this.lane = 1;
       this.shipX = 0;
       this.shipBank = 0;
       this.shipPitch = 0;
-      this.lives = cfg.MAX_LIVES;
+      this.lives = cfg.MAX_LIVES || 3;
       this.score = 0;
       this.step = 1;
       this.correctCount = 0;
@@ -426,6 +378,10 @@
       this._startLoop();
     }
 
+    _getLaneXs() {
+      return this.laneCount === 5 ? LANE_X_5 : LANE_X_3;
+    }
+
     _initRenderer() {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
@@ -439,9 +395,179 @@
       this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     }
 
+    _createMeteorMesh(hp, isBulletproof) {
+      const group = new THREE.Group();
+
+      if (isBulletproof) {
+        // Blazing FIREBALL Bulletproof Meteor inspired by attached image_2.png!
+        const geo = new THREE.DodecahedronGeometry(0.92, 1);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const f = 0.82 + ((i * 23) % 13) * 0.028;
+          pos.setXYZ(i, pos.getX(i) * f, pos.getY(i) * f, pos.getZ(i) * f);
+        }
+        geo.computeVertexNormals();
+
+        const rockMat = new THREE.MeshPhongMaterial({
+          color: 0xd97706,
+          emissive: 0xff5a1f,
+          emissiveIntensity: 0.78,
+          flatShading: true,
+          shininess: 35,
+          specular: 0xfef08a,
+        });
+        const rock = new THREE.Mesh(geo, rockMat);
+        group.add(rock);
+
+        // White-gold blazing bow shock facing directly at player (+Z)
+        const bowGlow = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.8, 3.8),
+          new THREE.MeshBasicMaterial({
+            map: this.fireballGlowTex,
+            transparent: true,
+            opacity: 0.96,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        bowGlow.position.set(0, 0, 0.72);
+        group.add(bowGlow);
+
+        // Outer streaming pink-orange fiery comet tail
+        const tailOuter = new THREE.Mesh(
+          new THREE.ConeGeometry(1.18, 6.4, 10, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: 0xfb7185,
+            transparent: true,
+            opacity: 0.42,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        tailOuter.rotation.x = -Math.PI / 2;
+        tailOuter.position.set(0, 0, -3.2);
+        group.add(tailOuter);
+
+        // Middle fiery amber-orange flame plume
+        const tailMid = new THREE.Mesh(
+          new THREE.ConeGeometry(0.9, 5.1, 10),
+          new THREE.MeshBasicMaterial({
+            color: 0xfb923c,
+            transparent: true,
+            opacity: 0.58,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        tailMid.rotation.x = -Math.PI / 2;
+        tailMid.position.set(0, 0, -2.55);
+        group.add(tailMid);
+
+        // Bright white-yellow incandescent core jet
+        const tailCore = new THREE.Mesh(
+          new THREE.ConeGeometry(0.48, 3.6, 8),
+          new THREE.MeshBasicMaterial({
+            color: 0xfef9c3,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        tailCore.rotation.x = -Math.PI / 2;
+        tailCore.position.set(0, 0, -1.85);
+        group.add(tailCore);
+
+        return {
+          group,
+          rock,
+          rockMat,
+          bowGlow,
+          tailOuter,
+          tailMid,
+          tailCore,
+          isBulletproof: true,
+        };
+      }
+
+      // Standard blastable dull rocky meteor (visually distinct from blazing fireballs!)
+      const isArmored = hp >= 2;
+      const geo = new THREE.DodecahedronGeometry(isArmored ? 1.0 : 0.84, 0);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const f = 0.84 + ((i * 17) % 11) * 0.032;
+        pos.setXYZ(i, pos.getX(i) * f, pos.getY(i) * f, pos.getZ(i) * f);
+      }
+      geo.computeVertexNormals();
+
+      const rockMat = new THREE.MeshPhongMaterial({
+        color: isArmored ? 0x475569 : 0x57534e,
+        emissive: isArmored ? 0x0ea5e9 : 0x334155,
+        emissiveIntensity: isArmored ? 0.35 : 0.2,
+        flatShading: true,
+        shininess: 18,
+      });
+      const rock = new THREE.Mesh(geo, rockMat);
+      group.add(rock);
+
+      const warnRing = new THREE.Mesh(
+        new THREE.TorusGeometry(isArmored ? 1.2 : 1.05, 0.055, 6, 18),
+        new THREE.MeshBasicMaterial({
+          color: isArmored ? 0x38bdf8 : 0x94a3b8,
+          transparent: true,
+          opacity: 0.72,
+        })
+      );
+      group.add(warnRing);
+
+      return { group, rock, rockMat, warnRing, isBulletproof: false };
+    }
+
+    _buildTrackGroup(laneXs) {
+      const group = new THREE.Group();
+      const count = laneXs.length;
+      const halfSpan = (count * LANE_W) / 2;
+      const railGeo = new THREE.BoxGeometry(0.11, 0.08, 160);
+
+      for (let i = 0; i <= count; i++) {
+        const rx = -halfSpan + i * LANE_W;
+        const isOuter = i === 0 || i === count;
+        const rail = new THREE.Mesh(railGeo, isOuter ? this.outerRailMat : this.railMat);
+        rail.position.set(rx, -1.65, -62);
+        group.add(rail);
+      }
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(count * LANE_W + 0.4, 160),
+        this.floorMat
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(0, -1.7, -62);
+      group.add(floor);
+
+      const chevs = [];
+      const chevGeo = new THREE.PlaneGeometry(2.05, 2.05);
+      for (let z = -125; z <= 12; z += 13) {
+        const row = new THREE.Group();
+        laneXs.forEach((lx) => {
+          const ch = new THREE.Mesh(chevGeo, this.chevMat);
+          ch.rotation.x = -Math.PI / 2;
+          ch.position.set(lx, -1.62, 0);
+          row.add(ch);
+        });
+        row.position.z = z;
+        group.add(row);
+        chevs.push(row);
+      }
+      group.userData = { chevrons: chevs };
+      return group;
+    }
+
     _initScene() {
       this.scene = new THREE.Scene();
-      this.scene.fog = new THREE.FogExp2(0x04091b, 0.0082);
+      this.scene.fog = new THREE.FogExp2(0x04091b, 0.008);
 
       this.camera = new THREE.PerspectiveCamera(
         60,
@@ -463,11 +589,10 @@
         chevron: makeChevronTexture(s.chevronColor),
       }));
 
-      // Load user's gorgeous realistic vortex wormhole image (19 KB JPEG!) with safe fallback
       this.vortexTex = makeFallbackVortexTexture();
       const loader = new THREE.TextureLoader();
       loader.load(
-        './assets/wormhole.jpg?v=3.1',
+        './assets/wormhole.jpg?v=4.0',
         (tex) => {
           this.vortexTex = tex;
           if (this.activeWave) {
@@ -484,6 +609,7 @@
       );
 
       this.glowHaloTex = makeGlowHaloTexture();
+      this.fireballGlowTex = makeFireballGlowTexture();
 
       // Sky dome
       this.skyMat = new THREE.MeshBasicMaterial({
@@ -491,26 +617,27 @@
         side: THREE.BackSide,
         fog: false,
       });
-      this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(185, 20, 14), this.skyMat);
+      this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(190, 20, 14), this.skyMat);
       this.scene.add(this.skyDome);
 
-      // Build 3 COMPLETELY DIFFERENT planetary backdrops (one per Galaxy Sector!)
+      // 4 Distinct planetary backdrops
       this.planetSets = [];
 
-      // --- Sector 1: Ringed blue-amber Gas Giant (upper-right) + icy moon (upper-left) ---
+      // Sector 1: Ringed blue-amber Gas Giant + icy moon
       const pSet1 = new THREE.Group();
       const s1Giant = new THREE.Group();
-      const s1Body = new THREE.Mesh(
-        new THREE.SphereGeometry(13.5, 22, 16),
-        new THREE.MeshPhongMaterial({
-          map: makeBandedPlanetTexture([
-            '#0f3d5e', '#1d6f8a', '#e2b07e', '#0e7490', '#fb923c', '#1e3a5f', '#091529',
-          ]),
-          shininess: 18,
-          fog: false,
-        })
+      s1Giant.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(13.5, 22, 16),
+          new THREE.MeshPhongMaterial({
+            map: makeBandedPlanetTexture([
+              '#0f3d5e', '#1d6f8a', '#e2b07e', '#0e7490', '#fb923c', '#1e3a5f', '#091529',
+            ]),
+            shininess: 18,
+            fog: false,
+          })
+        )
       );
-      s1Giant.add(s1Body);
       const s1Ring = new THREE.Mesh(
         new THREE.RingGeometry(17.5, 27, 42),
         new THREE.MeshBasicMaterial({
@@ -526,15 +653,9 @@
       s1Giant.add(s1Ring);
       s1Giant.position.set(42, 26, -142);
       pSet1.add(s1Giant);
-
       const s1Moon = new THREE.Mesh(
         new THREE.SphereGeometry(6.2, 16, 12),
-        new THREE.MeshPhongMaterial({
-          color: 0xe2e8f0,
-          emissive: 0x0c4a6e,
-          emissiveIntensity: 0.35,
-          fog: false,
-        })
+        new THREE.MeshPhongMaterial({ color: 0xe2e8f0, emissive: 0x0c4a6e, emissiveIntensity: 0.35, fog: false })
       );
       s1Moon.position.set(-46, 22, -134);
       pSet1.add(s1Moon);
@@ -542,7 +663,7 @@
       this.scene.add(pSet1);
       this.planetSets.push(pSet1);
 
-      // --- Sector 2: Ringless Blazing Lava Planet (lower-left) + Golden Binary Sun (upper-right) ---
+      // Sector 2: Ringless Blazing Lava Planet + Binary Golden Sun
       const pSet2 = new THREE.Group();
       const s2Lava = new THREE.Mesh(
         new THREE.SphereGeometry(20, 24, 18),
@@ -556,37 +677,28 @@
       );
       s2Lava.position.set(-44, 10, -132);
       pSet2.add(s2Lava);
-
       const s2SunGroup = new THREE.Group();
-      const s2Sun = new THREE.Mesh(
-        new THREE.SphereGeometry(10.5, 20, 16),
-        new THREE.MeshBasicMaterial({ color: 0xfde047, fog: false })
+      s2SunGroup.add(new THREE.Mesh(new THREE.SphereGeometry(10.5, 20, 16), new THREE.MeshBasicMaterial({ color: 0xfde047, fog: false })));
+      s2SunGroup.add(
+        new THREE.Mesh(
+          new THREE.PlaneGeometry(52, 52),
+          new THREE.MeshBasicMaterial({
+            map: this.glowHaloTex,
+            color: 0xf97316,
+            transparent: true,
+            opacity: 0.78,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false,
+          })
+        )
       );
-      s2SunGroup.add(s2Sun);
-      const s2Corona = new THREE.Mesh(
-        new THREE.PlaneGeometry(52, 52),
-        new THREE.MeshBasicMaterial({
-          map: this.glowHaloTex,
-          color: 0xf97316,
-          transparent: true,
-          opacity: 0.78,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          fog: false,
-        })
-      );
-      s2SunGroup.add(s2Corona);
-      const s2OrbitMoon = new THREE.Mesh(
+      const s2Sat = new THREE.Mesh(
         new THREE.SphereGeometry(3.8, 14, 12),
-        new THREE.MeshPhongMaterial({
-          color: 0xfdba74,
-          emissive: 0x7c2d12,
-          emissiveIntensity: 0.3,
-          fog: false,
-        })
+        new THREE.MeshPhongMaterial({ color: 0xfdba74, emissive: 0x7c2d12, emissiveIntensity: 0.3, fog: false })
       );
-      s2OrbitMoon.position.set(-18, -5, 10);
-      s2SunGroup.add(s2OrbitMoon);
+      s2Sat.position.set(-18, -5, 10);
+      s2SunGroup.add(s2Sat);
       s2SunGroup.position.set(48, 34, -148);
       pSet2.add(s2SunGroup);
       pSet2.visible = false;
@@ -594,74 +706,58 @@
       this.scene.add(pSet2);
       this.planetSets.push(pSet2);
 
-      // --- Sector 3: Vertical Split-Ring Emerald Exoplanet (upper-left) + Cyan Crystal Moon (right) ---
+      // Sector 3: Vertical Split-Ring Emerald Exoplanet + Cyan Crystal Moon
       const pSet3 = new THREE.Group();
       const s3Exo = new THREE.Group();
-      const s3Core = new THREE.Mesh(
-        new THREE.SphereGeometry(15, 24, 18),
-        new THREE.MeshPhongMaterial({
-          map: makeCrystalPlanetTexture(),
-          emissive: 0x065f46,
-          emissiveIntensity: 0.38,
-          shininess: 35,
-          fog: false,
-        })
+      s3Exo.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(15, 24, 18),
+          new THREE.MeshPhongMaterial({
+            map: makeCrystalPlanetTexture(),
+            emissive: 0x065f46,
+            emissiveIntensity: 0.38,
+            shininess: 35,
+            fog: false,
+          })
+        )
       );
-      s3Exo.add(s3Core);
-      const s3Ring1 = new THREE.Mesh(
+      const s3R1 = new THREE.Mesh(
         new THREE.RingGeometry(19, 23.5, 42),
-        new THREE.MeshBasicMaterial({
-          color: 0x6ee7b7,
-          transparent: true,
-          opacity: 0.42,
-          side: THREE.DoubleSide,
-          fog: false,
-        })
+        new THREE.MeshBasicMaterial({ color: 0x6ee7b7, transparent: true, opacity: 0.42, side: THREE.DoubleSide, fog: false })
       );
-      s3Ring1.rotation.x = Math.PI / 3.2;
-      s3Ring1.rotation.y = -0.65;
-      s3Exo.add(s3Ring1);
-      const s3Ring2 = new THREE.Mesh(
+      s3R1.rotation.x = Math.PI / 3.2;
+      s3R1.rotation.y = -0.65;
+      s3Exo.add(s3R1);
+      const s3R2 = new THREE.Mesh(
         new THREE.RingGeometry(25.5, 29, 42),
-        new THREE.MeshBasicMaterial({
-          color: 0x22d3ee,
-          transparent: true,
-          opacity: 0.28,
-          side: THREE.DoubleSide,
-          fog: false,
-        })
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.28, side: THREE.DoubleSide, fog: false })
       );
-      s3Ring2.rotation.x = Math.PI / 3.2;
-      s3Ring2.rotation.y = -0.65;
-      s3Exo.add(s3Ring2);
+      s3R2.rotation.x = Math.PI / 3.2;
+      s3R2.rotation.y = -0.65;
+      s3Exo.add(s3R2);
       s3Exo.position.set(-40, 29, -142);
       pSet3.add(s3Exo);
-
       const s3MoonGroup = new THREE.Group();
-      const s3Moon = new THREE.Mesh(
-        new THREE.OctahedronGeometry(7.2, 1),
-        new THREE.MeshPhongMaterial({
-          color: 0xa7f3d0,
-          emissive: 0x0891b2,
-          emissiveIntensity: 0.55,
-          flatShading: true,
-          fog: false,
-        })
+      s3MoonGroup.add(
+        new THREE.Mesh(
+          new THREE.OctahedronGeometry(7.2, 1),
+          new THREE.MeshPhongMaterial({ color: 0xa7f3d0, emissive: 0x0891b2, emissiveIntensity: 0.55, flatShading: true, fog: false })
+        )
       );
-      s3MoonGroup.add(s3Moon);
-      const s3Aura = new THREE.Mesh(
-        new THREE.PlaneGeometry(26, 26),
-        new THREE.MeshBasicMaterial({
-          map: this.glowHaloTex,
-          color: 0x34d399,
-          transparent: true,
-          opacity: 0.5,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          fog: false,
-        })
+      s3MoonGroup.add(
+        new THREE.Mesh(
+          new THREE.PlaneGeometry(26, 26),
+          new THREE.MeshBasicMaterial({
+            map: this.glowHaloTex,
+            color: 0x34d399,
+            transparent: true,
+            opacity: 0.5,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false,
+          })
+        )
       );
-      s3MoonGroup.add(s3Aura);
       s3MoonGroup.position.set(52, 18, -135);
       pSet3.add(s3MoonGroup);
       pSet3.visible = false;
@@ -669,117 +765,110 @@
       this.scene.add(pSet3);
       this.planetSets.push(pSet3);
 
+      // Sector 4 (31+ · 5 Lanes!): Supermassive Black Hole Accretion Pulsar + Shattered Crimson Moons
+      const pSet4 = new THREE.Group();
+      const bhGroup = new THREE.Group();
+      bhGroup.add(new THREE.Mesh(new THREE.SphereGeometry(12.5, 24, 18), new THREE.MeshBasicMaterial({ color: 0x020206, fog: false })));
+      const bhDisk = new THREE.Mesh(
+        new THREE.RingGeometry(13.8, 34, 48),
+        new THREE.MeshBasicMaterial({
+          color: 0xfbbf24,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          fog: false,
+        })
+      );
+      bhDisk.rotation.x = Math.PI / 2.25;
+      bhGroup.add(bhDisk);
+      const bhHalo = new THREE.Mesh(
+        new THREE.PlaneGeometry(76, 76),
+        new THREE.MeshBasicMaterial({
+          map: this.fireballGlowTex,
+          color: 0xf43f5e,
+          transparent: true,
+          opacity: 0.65,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        })
+      );
+      bhGroup.add(bhHalo);
+      bhGroup.position.set(0, 32, -155);
+      pSet4.add(bhGroup);
+      const s4Twin = new THREE.Group();
+      const sm1 = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(6.5, 1),
+        new THREE.MeshPhongMaterial({ color: 0xfca5a5, emissive: 0xbe123c, emissiveIntensity: 0.5, flatShading: true, fog: false })
+      );
+      sm1.position.set(-56, 16, -135);
+      s4Twin.add(sm1);
+      const sm2 = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(5.5, 1),
+        new THREE.MeshPhongMaterial({ color: 0xfde68a, emissive: 0xb45309, emissiveIntensity: 0.5, flatShading: true, fog: false })
+      );
+      sm2.position.set(56, 20, -135);
+      s4Twin.add(sm2);
+      pSet4.add(s4Twin);
+      pSet4.visible = false;
+      pSet4.userData = { bodyA: bhGroup, bodyB: s4Twin, baseAx: 0, baseAy: 32, baseBx: 0, baseBy: 0 };
+      this.scene.add(pSet4);
+      this.planetSets.push(pSet4);
+
       // Stars
-      const starCount = 460;
+      const starCount = 480;
       const starPos = new Float32Array(starCount * 3);
       for (let i = 0; i < starCount; i++) {
-        starPos[i * 3] = (Math.random() - 0.5) * 145;
-        starPos[i * 3 + 1] = Math.random() * 72 - 16;
-        starPos[i * 3 + 2] = -Math.random() * 170 + 15;
+        starPos[i * 3] = (Math.random() - 0.5) * 165;
+        starPos[i * 3 + 1] = Math.random() * 76 - 16;
+        starPos[i * 3 + 2] = -Math.random() * 175 + 15;
       }
       const starGeo = new THREE.BufferGeometry();
       starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-      this.starMat = new THREE.PointsMaterial({
-        color: 0xe0f2fe,
-        size: 0.58,
-        transparent: true,
-        opacity: 0.92,
-        fog: false,
-      });
+      this.starMat = new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.58, transparent: true, opacity: 0.92, fog: false });
       this.stars = new THREE.Points(starGeo, this.starMat);
       this.scene.add(this.stars);
 
       // Warp speed streaks
       this.streaks = [];
       const streakGeo = new THREE.BoxGeometry(0.065, 0.065, 4.8);
-      this.streakMat = new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc,
-        transparent: true,
-        opacity: 0.55,
-      });
-      for (let i = 0; i < 52; i++) {
+      this.streakMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55 });
+      for (let i = 0; i < 56; i++) {
         const m = new THREE.Mesh(streakGeo, this.streakMat);
         const side = i % 2 === 0 ? -1 : 1;
-        m.position.set(
-          side * (8 + Math.random() * 22),
-          (Math.random() - 0.25) * 20,
-          -Math.random() * 140 + 10
-        );
+        m.position.set(side * (11 + Math.random() * 22), (Math.random() - 0.25) * 20, -Math.random() * 140 + 10);
         this.scene.add(m);
         this.streaks.push(m);
       }
 
-      // 3-Lane highway
-      this.trackGroup = new THREE.Group();
-      const railGeo = new THREE.BoxGeometry(0.11, 0.08, 160);
-      this.railMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.52,
-      });
-      this.outerRailMat = new THREE.MeshBasicMaterial({
-        color: 0xf59e0b,
-        transparent: true,
-        opacity: 0.45,
-      });
-      [-LANE_W * 1.5, -LANE_W * 0.5, LANE_W * 0.5, LANE_W * 1.5].forEach((rx, idx) => {
-        const isOuter = idx === 0 || idx === 3;
-        const rail = new THREE.Mesh(railGeo, isOuter ? this.outerRailMat : this.railMat);
-        rail.position.set(rx, -1.65, -62);
-        this.trackGroup.add(rail);
-      });
-
-      this.floorMat = new THREE.MeshBasicMaterial({
-        color: 0x06142e,
-        transparent: true,
-        opacity: 0.45,
-        side: THREE.DoubleSide,
-      });
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(LANE_W * 3.15, 160), this.floorMat);
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.set(0, -1.7, -62);
-      this.trackGroup.add(floor);
-
-      this.chevrons = [];
-      const chevGeo = new THREE.PlaneGeometry(2.1, 2.1);
+      // Shared highway materials & both 3-lane and 5-lane tracks!
+      this.railMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.52 });
+      this.outerRailMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.45 });
+      this.floorMat = new THREE.MeshBasicMaterial({ color: 0x06142e, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
       this.chevMat = new THREE.MeshBasicMaterial({
         map: this.sectorTextures[0].chevron,
         transparent: true,
         opacity: 0.42,
         depthWrite: false,
       });
-      for (let z = -125; z <= 12; z += 13) {
-        const row = new THREE.Group();
-        LANE_X.forEach((lx) => {
-          const ch = new THREE.Mesh(chevGeo, this.chevMat);
-          ch.rotation.x = -Math.PI / 2;
-          ch.position.set(lx, -1.62, 0);
-          row.add(ch);
-        });
-        row.position.z = z;
-        this.trackGroup.add(row);
-        this.chevrons.push(row);
-      }
-      this.scene.add(this.trackGroup);
 
-      // Decorative drifting asteroids
+      this.track3 = this._buildTrackGroup(LANE_X_3);
+      this.track5 = this._buildTrackGroup(LANE_X_5);
+      this.track5.visible = false;
+      this.scene.add(this.track3);
+      this.scene.add(this.track5);
+
+      // Decorative drifting asteroids outside 5-lane margins
       this.asteroids = [];
       const astGeo = new THREE.DodecahedronGeometry(1.1, 0);
-      this.astMat = new THREE.MeshPhongMaterial({
-        color: 0x64748b,
-        flatShading: true,
-        shininess: 14,
-      });
+      this.astMat = new THREE.MeshPhongMaterial({ color: 0x64748b, flatShading: true, shininess: 14 });
       for (let i = 0; i < 16; i++) {
         const m = new THREE.Mesh(astGeo, this.astMat);
         const s = 0.7 + Math.random() * 1.9;
         m.scale.set(s, s * 0.85, s);
         const side = i % 2 === 0 ? -1 : 1;
-        m.position.set(
-          side * (11.5 + Math.random() * 19),
-          (Math.random() - 0.35) * 14,
-          -Math.random() * 135 - 5
-        );
+        m.position.set(side * (13.5 + Math.random() * 19), (Math.random() - 0.35) * 14, -Math.random() * 135 - 5);
         m.userData = { rx: (Math.random() - 0.5) * 0.9, ry: (Math.random() - 0.5) * 0.9 };
         this.scene.add(m);
         this.asteroids.push(m);
@@ -802,7 +891,6 @@
       this.hangarRing.position.set(0, -1.25, 0);
       this.scene.add(this.hangarRing);
 
-      // Ship container & muzzle flash
       this.shipContainer = new THREE.Group();
       this.muzzleSprite = new THREE.Mesh(
         new THREE.PlaneGeometry(1.9, 1.9),
@@ -826,13 +914,10 @@
       this.laserGroup = new THREE.Group();
       this.scene.add(this.laserGroup);
 
-      // Particle burst pool
+      // Particle pool
       const pGeo = new THREE.OctahedronGeometry(0.24, 0);
-      for (let i = 0; i < 68; i++) {
-        const p = new THREE.Mesh(
-          pGeo,
-          new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0 })
-        );
+      for (let i = 0; i < 72; i++) {
+        const p = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0 }));
         p.visible = false;
         this.scene.add(p);
         this.burstParticles.push({ mesh: p, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.72 });
@@ -849,7 +934,7 @@
         this.shockwaves.push({ mesh: ring, life: 0, maxLife: 0.55 });
       }
 
-      // Hyperspace wormhole entry tunnel rings
+      // Hyperspace tunnel rings
       for (let i = 0; i < 4; i++) {
         const tr = new THREE.Mesh(
           new THREE.TorusGeometry(3.2, 0.18, 10, 36),
@@ -887,7 +972,7 @@
     }
 
     _recalcSpeed() {
-      const maxBase = cfg.MAX_BASE_SPEED || cfg.MAX_SPEED || 38;
+      const maxBase = cfg.MAX_BASE_SPEED || 38;
       const base = cfg.BASE_SPEED || 20;
       const step = cfg.SPEED_STEP || 0.75;
       const raw = Math.min(maxBase, base + this.correctCount * step);
@@ -895,23 +980,36 @@
         this.gradeMode === 'beginner'
           ? cfg.BEGINNER_SPEED_FACTOR || 0.8
           : cfg.STANDARD_SPEED_FACTOR || 1.0;
-      const sectorFactors = cfg.SECTOR_SPEED_FACTORS || [1.0, 1.1, 1.21];
+      const sectorFactors = cfg.SECTOR_SPEED_FACTORS || [1.0, 1.1, 1.21, 1.3];
       const sectorFactor = sectorFactors[this.sector - 1] || 1.0;
       this.speed = raw * gradeFactor * sectorFactor;
     }
 
     applySectorTheme(sectorNum, announce) {
-      const idx = Math.max(0, Math.min(2, sectorNum - 1));
+      const idx = Math.max(0, Math.min(3, sectorNum - 1));
       const s = SECTORS[idx];
       const tex = this.sectorTextures[idx];
+      const prevLanes = this.laneCount;
       this.sector = s.id;
+      this.laneCount = s.lanes;
+
+      // Expand from 3 lanes to 5 lanes smoothly when entering Sector 4!
+      if (this.laneCount === 5 && prevLanes === 3) {
+        this.lane += 1; // keep ship in the same physical lane!
+      } else if (this.laneCount === 3 && prevLanes === 5) {
+        this.lane = Math.max(0, Math.min(2, this.lane - 1));
+      }
+
+      if (this.mode === 'playing') {
+        this.track3.visible = this.laneCount === 3;
+        this.track5.visible = this.laneCount === 5;
+      }
 
       this.scene.fog.color.setHex(s.fog);
       this.renderer.setClearColor(s.fog, 1);
       this.skyMat.map = tex.sky;
       this.skyMat.needsUpdate = true;
 
-      // Switch ENTIRE planetary backdrop!
       this.planetSets.forEach((ps, i) => {
         ps.visible = i === idx;
       });
@@ -930,11 +1028,14 @@
         audio.playSectorWarp();
         this._triggerWormholeTunnel(s.railColor);
         if (this.cb.onFeedback) {
-          const msg =
-            s.id === 2
-              ? `NEW GALAXY · ${s.name.toUpperCase()} (+10% SPEED)`
-              : `NEW GALAXY · ${s.name.toUpperCase()} · DODGE FIREPROOF COMETS!`;
-          this.cb.onFeedback({ type: 'sector', text: msg });
+          let sub = '+10% SPEED';
+          if (s.id === 3) sub = 'DODGE BULLETPROOF METEORS!';
+          if (s.id === 4) sub = '5 LANES OPEN · +30% SPEED!';
+          this.cb.onFeedback({
+            type: 'sector',
+            scoreText: `GALAXY ${s.id}: ${s.name.toUpperCase()}`,
+            subText: sub,
+          });
         }
       }
     }
@@ -961,34 +1062,40 @@
         this.shipContainer.position.set(0, 0.25, 0);
         this.shipContainer.rotation.set(0.08, 0.35, 0);
         this.hangarRing.visible = true;
-        this.trackGroup.visible = false;
+        this.track3.visible = false;
+        this.track5.visible = false;
         this.applySectorTheme(1, false);
         audio.stopBgm();
       } else {
         this.hangarRing.visible = false;
-        this.trackGroup.visible = true;
+        this.track3.visible = this.laneCount === 3;
+        this.track5.visible = this.laneCount === 5;
       }
     }
 
-    startGame() {
-      this.lane = 1;
-      this.shipX = 0;
-      this.shipBank = 0;
-      this.shipPitch = 0;
+    startGame(startStepOverride) {
+      const startStep = Math.max(1, Number(startStepOverride) || 1);
+      const startSector =
+        startStep >= 31 ? 4 : startStep >= 21 ? 3 : startStep >= 11 ? 2 : 1;
+
       this.lives = cfg.MAX_LIVES || 3;
       this.score = 0;
-      this.step = 1;
-      this.correctCount = 0;
+      this.step = startStep;
+      this.correctCount = startStep - 1;
       this.meteorsBlasted = 0;
-      this.attempts = 0;
+      this.attempts = startStep - 1;
       this.streak = 0;
       this.bestStreak = 0;
-      this.tier = 1;
-      this.sector = 1;
+      this.tier = 1 + Math.floor(this.correctCount / 5);
       this.lastCorrectLane = -1;
       this.warpSurge = 0;
       this.startTimeMs = performance.now();
-      this.applySectorTheme(1, false);
+
+      this.applySectorTheme(startSector, false);
+      this.lane = this.laneCount === 5 ? 2 : 1;
+      this.shipX = 0;
+      this.shipBank = 0;
+      this.shipPitch = 0;
       this._recalcSpeed();
       this.setMode('playing');
       this._clearWave();
@@ -1001,21 +1108,11 @@
 
     moveLane(dir) {
       if (this.mode !== 'playing') return;
-      const next = Math.max(0, Math.min(2, this.lane + dir));
+      const maxIdx = this.laneCount - 1;
+      const next = Math.max(0, Math.min(maxIdx, this.lane + dir));
       if (next !== this.lane) {
         this.lane = next;
         this.shipBank += dir * -0.22;
-        audio.playShift(dir);
-      }
-    }
-
-    setLaneDirect(laneIdx) {
-      if (this.mode !== 'playing') return;
-      const clamped = Math.max(0, Math.min(2, laneIdx));
-      if (clamped !== this.lane) {
-        const dir = clamped > this.lane ? 1 : -1;
-        this.lane = clamped;
-        this.shipBank += dir * -0.2;
         audio.playShift(dir);
       }
     }
@@ -1041,7 +1138,7 @@
       });
       boltPair.position.set(this.shipX, 0.12, -2.0);
       this.laserGroup.add(boltPair);
-      this.lasers.push({ mesh: boltPair, lane: this.lane, speed: 98 });
+      this.lasers.push({ mesh: boltPair, lane: this.lane, speed: 102 });
     }
 
     _clearLasers() {
@@ -1064,11 +1161,13 @@
       this.activeWave = null;
     }
 
-    _generateChoices(base, target) {
+    _generateChoices(base, target, count) {
       const wrongs = new Set();
       const candidates = [
         target + base, target - base, target + 1, target - 1,
         target + 2, target - 2, target + 10, target - 10,
+        target + base * 2, target - base * 2,
+        target + 3, target - 3, target + 5, target - 5,
         target + Math.max(2, Math.floor(base / 2)),
         target - Math.max(2, Math.floor(base / 2)),
       ];
@@ -1084,57 +1183,54 @@
         candidates[j] = tmp;
       }
       for (const c of candidates) {
-        if (wrongs.size >= 2) break;
+        if (wrongs.size >= count - 1) break;
         if (c > 0 && c !== target && c % 1 === 0) wrongs.add(c);
       }
-      let offset = 3;
-      while (wrongs.size < 2) {
+      let offset = 4;
+      while (wrongs.size < count - 1) {
         const val = target + offset;
         if (val !== target) wrongs.add(val);
         offset += 2;
       }
-      let correctLane = Math.floor(Math.random() * 3);
+      let correctLane = Math.floor(Math.random() * count);
       if (correctLane === this.lastCorrectLane && Math.random() < 0.7) {
-        correctLane = (correctLane + 1 + Math.floor(Math.random() * 2)) % 3;
+        correctLane = (correctLane + 1 + Math.floor(Math.random() * (count - 1))) % count;
       }
       this.lastCorrectLane = correctLane;
       const wrongArr = Array.from(wrongs);
-      const values = [0, 0, 0];
+      const values = new Array(count);
       let wi = 0;
-      for (let i = 0; i < 3; i++) values[i] = i === correctLane ? target : wrongArr[wi++];
+      for (let i = 0; i < count; i++) values[i] = i === correctLane ? target : wrongArr[wi++];
       return { values, correctLane };
     }
 
     _spawnMeteorsForWave(correctLane) {
-      // Multiples 1-10: 1 to 2 meteors (wave 1 stays friendly with 1 meteor)
-      // Multiples 11-20: 1 to 4 meteors
-      // Multiples 21+: 2 to 4 meteors + fireproof shooting comets that must be dodged!
+      const laneXs = this._getLaneXs();
+      const numLanes = laneXs.length;
       let normalCount = 1;
-      let fireproofCount = 0;
+      let bulletproofCount = 0;
 
       if (this.step <= 10) {
         normalCount = this.step === 1 ? 1 : 1 + Math.floor(Math.random() * 2); // 1-2
       } else if (this.step <= 20) {
         normalCount = 1 + Math.floor(Math.random() * 4); // 1-4
-      } else {
+      } else if (this.step <= 30) {
         normalCount = 2 + Math.floor(Math.random() * 3); // 2-4
-        fireproofCount = this.step >= 31 && Math.random() < 0.45 ? 2 : 1;
+        bulletproofCount = 1; // 1 fireball on 21-30
+      } else {
+        normalCount = 5 + Math.floor(Math.random() * 2); // 5-6 on 31+!
+        bulletproofCount = 3 + Math.floor(Math.random() * 2); // 3-4 bulletproof fireballs on 31+!
       }
 
-      // Spawn blastable rocky meteors staggered cleanly in front of the wormholes
-      const poolLanes = [0, 1, 2];
+      // Blastable rocky meteors staggered cleanly ahead of the wormholes
       for (let i = 0; i < normalCount; i++) {
-        let laneIdx;
-        if (i === 0 && Math.random() < 0.55) {
-          laneIdx = correctLane;
-        } else {
-          laneIdx = poolLanes[Math.floor(Math.random() * poolLanes.length)];
-        }
+        const laneIdx =
+          i === 0 && Math.random() < 0.5 ? correctLane : Math.floor(Math.random() * numLanes);
         const hp =
           this.gradeMode === 'standard' && this.step >= 11 && Math.random() < 0.35 ? 2 : 1;
-        const m = createMeteorMesh(hp, false);
-        const mz = -52 - i * 11 - Math.random() * 5;
-        m.group.position.set(LANE_X[laneIdx], 0.35, mz);
+        const m = this._createMeteorMesh(hp, false);
+        const mz = -46 - i * 8.5 - Math.random() * 3.5;
+        m.group.position.set(laneXs[laneIdx], 0.35, mz);
         this.meteorGroup.add(m.group);
         this.meteors.push({
           ...m,
@@ -1148,26 +1244,33 @@
         });
       }
 
-      // Spawn fireproof shooting comets (MUST dodge — NEVER blocks all 3 lanes at the same depth!)
+      // Bulletproof Fireball Meteors (guaranteed safe lane left open!)
+      const maxSimultaneous = numLanes - 1;
       const usedFireLanes = [];
-      for (let f = 0; f < fireproofCount; f++) {
-        const available = [0, 1, 2].filter((l) => !usedFireLanes.includes(l));
-        if (!available.length) break;
+      for (let f = 0; f < bulletproofCount; f++) {
+        let available = [];
+        for (let l = 0; l < numLanes; l++) {
+          if (!usedFireLanes.includes(l)) available.push(l);
+        }
+        if (usedFireLanes.length >= maxSimultaneous || available.length === 0) {
+          usedFireLanes.length = 0; // start a fresh staggered row leaving safe lanes!
+          for (let l = 0; l < numLanes; l++) available.push(l);
+        }
         const fLane = available[Math.floor(Math.random() * available.length)];
         usedFireLanes.push(fLane);
-        const fm = createMeteorMesh(999, true);
-        const fz = -92 - f * 20;
-        fm.group.position.set(LANE_X[fLane], 0.35, fz);
+        const fm = this._createMeteorMesh(999, true);
+        const fz = -82 - f * 15;
+        fm.group.position.set(laneXs[fLane], 0.35, fz);
         this.meteorGroup.add(fm.group);
         this.meteors.push({
           ...fm,
           lane: fLane,
           hp: 999,
           maxHp: 999,
-          speedMult: 1.35, // Shoots faster toward the player!
+          speedMult: this.sector >= 4 ? 1.42 : 1.32,
           hitFlash: 0,
-          rx: 3.1,
-          ry: 2.2,
+          rx: 3.4,
+          ry: 2.5,
         });
       }
     }
@@ -1176,18 +1279,22 @@
       this._clearWave();
       const base = this.selectedShipNum;
       const target = base * this.step;
-      const { values, correctLane } = this._generateChoices(base, target);
+      const laneXs = this._getLaneXs();
+      const count = laneXs.length;
+      const { values, correctLane } = this._generateChoices(base, target, count);
 
       const sectorObj = SECTORS[this.sector - 1] || SECTORS[0];
       const waveHolder = new THREE.Group();
       waveHolder.position.set(0, 0.35, SPAWN_Z);
 
       const portals = [];
-      for (let i = 0; i < 3; i++) {
-        const pGroup = new THREE.Group();
-        pGroup.position.set(LANE_X[i], 0, 0);
+      const portalScale = count === 5 ? 0.92 : 1.0;
 
-        // Soft glowing backdrop aura (subtle depth)
+      for (let i = 0; i < count; i++) {
+        const pGroup = new THREE.Group();
+        pGroup.position.set(laneXs[i], 0, 0);
+        pGroup.scale.set(portalScale, portalScale, portalScale);
+
         const halo = new THREE.Mesh(
           new THREE.PlaneGeometry(4.45, 4.45),
           new THREE.MeshBasicMaterial({
@@ -1202,7 +1309,6 @@
         halo.position.z = -0.2;
         pGroup.add(halo);
 
-        // Secondary outer counter-rotating vortex layer (creates deep hypnotic motion!)
         const vortexOuter = new THREE.Mesh(
           new THREE.PlaneGeometry(3.85, 3.85),
           new THREE.MeshBasicMaterial({
@@ -1219,7 +1325,6 @@
         vortexOuter.position.z = -0.08;
         pGroup.add(vortexOuter);
 
-        // Primary realistic blue-white swirling vortex portal
         const vortex = new THREE.Mesh(
           new THREE.PlaneGeometry(3.45, 3.45),
           new THREE.MeshBasicMaterial({
@@ -1234,7 +1339,6 @@
         vortex.rotation.z = Math.random() * Math.PI * 2;
         pGroup.add(vortex);
 
-        // Crisp readable floating number right over the dark singularity eye
         const labelTex = makeNumberTexture(values[i]);
         const labelMat = new THREE.MeshBasicMaterial({
           map: labelTex,
@@ -1247,16 +1351,7 @@
         pGroup.add(label);
 
         waveHolder.add(pGroup);
-        portals.push({
-          group: pGroup,
-          vortex,
-          vortexOuter,
-          halo,
-          labelTex,
-          labelMat,
-          value: values[i],
-          isCorrect: i === correctLane,
-        });
+        portals.push({ group: pGroup, vortex, vortexOuter, halo, labelTex, labelMat, value: values[i], isCorrect: i === correctLane });
       }
 
       this.waveGroup.add(waveHolder);
@@ -1366,7 +1461,7 @@
       const target = wave.target;
       this.attempts += 1;
 
-      if (chosen.isCorrect) {
+      if (chosen && chosen.isCorrect) {
         this.correctCount += 1;
         this.streak += 1;
         if (this.streak > this.bestStreak) this.bestStreak = this.streak;
@@ -1375,10 +1470,11 @@
         this.score += gained;
         this.step += 1;
 
-        const newSector = this.step >= 21 ? 3 : this.step >= 11 ? 2 : 1;
+        const newSector =
+          this.step >= 31 ? 4 : this.step >= 21 ? 3 : this.step >= 11 ? 2 : 1;
         const sectorChanged = newSector !== this.sector;
         this.sector = newSector;
-        this.tier = Math.min(8, 1 + Math.floor(this.correctCount / 5));
+        this.tier = Math.min(10, 1 + Math.floor(this.correctCount / 5));
         this._recalcSpeed();
 
         this.shieldFlash = 0.55;
@@ -1393,7 +1489,7 @@
           if (this.cb.onFeedback) {
             this.cb.onFeedback({
               type: 'correct',
-              scoreText: `+${gained}`,
+              scoreText: 'Correct!',
               subText:
                 this.gradeMode === 'beginner'
                   ? `${base} × ${this.step - 1} = ${target}`
@@ -1429,6 +1525,7 @@
         tier: this.tier,
         sector: this.sector,
         sectorName: sObj.name,
+        laneCount: this.laneCount,
         gradeMode: this.gradeMode,
         gradeLabel: this.gradeLabel,
       });
@@ -1439,11 +1536,7 @@
       if (this.mode === 'hangar') {
         const isNarrow = aspect < 1.05;
         const dist = isNarrow ? 9.8 : 7.8;
-        const targetPos = new THREE.Vector3(
-          Math.sin(this.elapsed * 0.25) * 0.7,
-          isNarrow ? 3.2 : 2.35,
-          dist
-        );
+        const targetPos = new THREE.Vector3(Math.sin(this.elapsed * 0.25) * 0.7, isNarrow ? 3.2 : 2.35, dist);
         this.camera.position.lerp(targetPos, Math.min(1, dt * 4));
         this.camera.lookAt(0, -0.35, 0);
         this.camera.fov += (50 - this.camera.fov) * Math.min(1, dt * 5);
@@ -1452,9 +1545,10 @@
       }
 
       const isNarrow = aspect < 1.05;
-      const baseFov = isNarrow ? 72 : 58;
+      const isFive = this.laneCount === 5;
+      const baseFov = isFive ? (isNarrow ? 80 : 66) : isNarrow ? 72 : 58;
       this.fovPunch = Math.max(0, this.fovPunch - dt * 16);
-      const speedBoost = Math.max(0, (this.speed - (cfg.BASE_SPEED || 20)) / 20) * 6;
+      const speedBoost = Math.max(0, (this.speed - (cfg.BASE_SPEED || 20)) / 20) * 5;
       const targetFov = baseFov + speedBoost + this.fovPunch;
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6);
       this.camera.updateProjectionMatrix();
@@ -1467,19 +1561,20 @@
         sy = (Math.random() - 0.5) * this.shakeMag;
       }
 
-      const camZ = isNarrow ? 12.8 : 9.6;
-      const camY = isNarrow ? 5.8 : 4.45;
-      this.camera.position.x += (this.shipX * 0.58 - this.camera.position.x) * Math.min(1, dt * 7);
+      const camZ = isFive ? (isNarrow ? 16.0 : 12.2) : isNarrow ? 12.8 : 9.6;
+      const camY = isFive ? (isNarrow ? 7.2 : 5.4) : isNarrow ? 5.8 : 4.45;
+      this.camera.position.x += (this.shipX * (isFive ? 0.42 : 0.58) - this.camera.position.x) * Math.min(1, dt * 7);
       this.camera.position.y += (camY - this.camera.position.y) * Math.min(1, dt * 6);
       this.camera.position.z += (camZ - this.camera.position.z) * Math.min(1, dt * 6);
       this.camera.position.x += sx;
       this.camera.position.y += sy;
-      this.camera.lookAt(this.shipX * 0.42, -0.95, -22);
+      this.camera.lookAt(this.shipX * (isFive ? 0.3 : 0.42), -0.95, -22);
     }
 
     _updateShip(dt) {
       if (!this.shipData) return;
       const speedNorm = Math.max(0, (this.speed - (cfg.BASE_SPEED || 20)) / 24);
+      const laneXs = this._getLaneXs();
 
       if (this.mode === 'hangar') {
         this.shipContainer.position.y = 0.25 + Math.sin(this.elapsed * 2.2) * 0.18;
@@ -1487,16 +1582,12 @@
         this.shipContainer.rotation.z = Math.sin(this.elapsed * 1.4) * 0.06;
         this.hangarRing.rotation.y -= dt * 0.35;
       } else {
-        const targetX = LANE_X[this.lane];
+        const targetX = laneXs[Math.max(0, Math.min(laneXs.length - 1, this.lane))];
         const dx = targetX - this.shipX;
         this.shipX += dx * Math.min(1, dt * 11.5);
         this.shipBank += (Math.max(-0.55, Math.min(0.55, -dx * 0.2)) - this.shipBank) * Math.min(1, dt * 9);
         this.shipPitch += (Math.sin(this.elapsed * 3.8) * 0.035 - this.shipPitch) * Math.min(1, dt * 8);
-        this.shipContainer.position.set(
-          this.shipX,
-          0.12 + Math.sin(this.elapsed * 3.8) * 0.11,
-          0
-        );
+        this.shipContainer.position.set(this.shipX, 0.12 + Math.sin(this.elapsed * 3.8) * 0.11, 0);
         this.shipContainer.rotation.set(this.shipPitch, -dx * 0.045, this.shipBank);
       }
 
@@ -1543,15 +1634,14 @@
           const m = this.meteors[j];
           const dz = Math.abs(l.mesh.position.z - m.group.position.z);
           const dx = Math.abs(l.mesh.position.x - m.group.position.x);
-          if (dz < 2.25 && dx < 1.55) {
+          if (dz < 2.3 && dx < 1.55) {
             hit = true;
-            if (m.isFireproof) {
-              // Fireproof comet! Deflect laser with sparks & metallic ping!
+            if (m.isBulletproof) {
               m.hitFlash = 0.25;
-              this._spawnBurst(m.group.position.x, m.group.position.y, m.group.position.z + 0.9, 0xf0abfc, 10);
+              this._spawnBurst(m.group.position.x, m.group.position.y, m.group.position.z + 0.9, 0xfef08a, 10);
               audio.playRicochet();
               if (this.cb.onFeedback) {
-                this.cb.onFeedback({ type: 'immune', text: 'FIREPROOF! DODGE!' });
+                this.cb.onFeedback({ type: 'immune', text: 'BULLETPROOF! DODGE!' });
               }
               break;
             }
@@ -1567,14 +1657,10 @@
               this.meteors.splice(j, 1);
               this._emitHud();
               if (this.cb.onFeedback) {
-                this.cb.onFeedback({
-                  type: 'blast',
-                  scoreText: '+25',
-                  subText: 'METEOR BLAST!',
-                });
+                this.cb.onFeedback({ type: 'blast', scoreText: '+25', subText: 'METEOR BLAST!' });
               }
             } else {
-              this._spawnBurst(m.group.position.x, m.group.position.y, m.group.position.z, 0xfef08a, 8);
+              this._spawnBurst(m.group.position.x, m.group.position.y, m.group.position.z, 0x38bdf8, 8);
               audio.playTap();
             }
             break;
@@ -1592,36 +1678,44 @@
         m.group.position.z += this.speed * (m.speedMult || 1.0) * dt;
         m.rock.rotation.x += m.rx * dt;
         m.rock.rotation.y += m.ry * dt;
-        m.warnRing.rotation.z += dt * (m.isFireproof ? 3.5 : 2.2);
-        if (m.shieldAura) m.shieldAura.rotation.y -= dt * 2.5;
+
+        if (m.isBulletproof) {
+          const fl = 0.9 + Math.sin(this.elapsed * 32 + i) * 0.16;
+          m.bowGlow.scale.set(fl, fl, 1);
+          m.tailOuter.scale.set(1, fl * 1.05, 1);
+          m.tailMid.scale.set(1, fl, 1);
+          m.tailCore.scale.set(1, fl * 0.98, 1);
+        } else if (m.warnRing) {
+          m.warnRing.rotation.z += dt * 2.2;
+        }
 
         if (m.hitFlash > 0) {
           m.hitFlash = Math.max(0, m.hitFlash - dt);
-          m.rockMat.emissive.setHex(m.isFireproof ? 0xf0abfc : 0xffffff);
-          m.rockMat.emissiveIntensity = 0.95;
-        } else if (m.isFireproof) {
-          m.rockMat.emissive.setHex(0xe11d48);
-          m.rockMat.emissiveIntensity = 0.68;
+          m.rockMat.emissive.setHex(0xffffff);
+          m.rockMat.emissiveIntensity = 1.0;
+        } else if (m.isBulletproof) {
+          m.rockMat.emissive.setHex(0xff5a1f);
+          m.rockMat.emissiveIntensity = 0.78;
         } else {
-          m.rockMat.emissive.setHex(m.maxHp >= 2 ? 0xd97706 : 0x9a3412);
-          m.rockMat.emissiveIntensity = m.maxHp >= 2 ? 0.45 : 0.3;
+          m.rockMat.emissive.setHex(m.maxHp >= 2 ? 0x0ea5e9 : 0x334155);
+          m.rockMat.emissiveIntensity = m.maxHp >= 2 ? 0.35 : 0.2;
         }
 
         if (m.group.position.z >= -1.2 && m.group.position.z <= 1.2) {
           if (Math.abs(m.group.position.x - this.shipX) < 1.65) {
-            const wasFireproof = m.isFireproof;
+            const wasBp = m.isBulletproof;
             this.meteorGroup.remove(m.group);
             this.meteors.splice(i, 1);
             audio.playMeteorBoom(true);
-            const msg = wasFireproof
-              ? 'Fireproof Comet! Dodge left or right!'
+            const msg = wasBp
+              ? 'Bulletproof Meteor! Dodge left or right!'
               : 'Meteor Hit! Tap screen to blast!';
             if (this._handleShieldLoss(msg)) return;
             continue;
           }
         }
 
-        if (m.group.position.z > 6) {
+        if (m.group.position.z > 7) {
           this.meteorGroup.remove(m.group);
           this.meteors.splice(i, 1);
         }
@@ -1632,7 +1726,6 @@
       this.warpSurge = Math.max(0, this.warpSurge - dt * 1.15);
       const moveSpeed = (this.mode === 'playing' ? this.speed : 8) * (1 + this.warpSurge * 1.25);
 
-      // Dynamic rotating & gently drifting planetary backdrop per sector
       const ps = this.planetSets[this.sector - 1];
       if (ps) {
         const ud = ps.userData;
@@ -1644,8 +1737,9 @@
         ud.bodyB.position.y = ud.baseBy + Math.sin(this.elapsed * 0.22) * 2.4;
       }
 
-      if (this.trackGroup.visible) {
-        for (const row of this.chevrons) {
+      const activeTrack = this.laneCount === 5 ? this.track5 : this.track3;
+      if (activeTrack.visible) {
+        for (const row of activeTrack.userData.chevrons) {
           row.position.z += moveSpeed * dt;
           if (row.position.z > 16) row.position.z -= 143;
         }

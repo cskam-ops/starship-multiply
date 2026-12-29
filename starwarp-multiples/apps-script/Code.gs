@@ -1,34 +1,31 @@
 /**
- * StarWarp: Multiples Run — Google Apps Script Backend (v2)
+ * StarWarp: Multiples Run — Google Apps Script Backend (v4)
  *
  * Connected Google Sheet ID:
  *   1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY
  *
- * Roster Lookup Rules:
+ * Roster Verification Rules:
  *   - Column A: Academic Year (e.g. "26-27" or "2026-2027")
- *   - Column B: Student ID (e.g. "s26007")
- *   - Grade Column: auto-detected from headers (Grade/Level/Class/Form/年級/班別)
- *     or by scanning the row for P1-P6, Primary 1-6, G1-G6, or 1A-6Z.
- *     (You can also hardcode GRADE_COL_1BASED below if desired.)
+ *   - Column B: Student ID (e.g. "s26007", "s27001")
+ *   - Column E: Class / Grade (checks LEFT character: 1, 2, 3 -> Beginner | 4, 5, 6 -> Standard)
  *
  * Score Storage Tab ("Scores"):
- *   Column A: Timestamp | Column B: StudentID | C: Ship | D: Score | E: MaxMultiple |
- *   F: CorrectCount | G: BestStreak | H: Accuracy | I: DurationSec | J: MeteorsBlasted |
- *   K: Sector | L: GradeMode
+ *   A: Timestamp | B: StudentID | C: Ship | D: Score | E: MaxMultiple |
+ *   F: CorrectCount | G: BestStreak | H: Accuracy | I: DurationSec |
+ *   J: MeteorsBlasted | K: Sector | L: GradeMode
  *
  * Deployment steps:
  *   1. Open your Google Sheet -> Extensions -> Apps Script.
  *   2. Replace Code.gs with this script and Save.
- *   3. Deploy -> Manage deployments -> Edit -> New version (or New deployment -> Web app:
- *      Execute as: Me | Who has access: Anyone).
- *   4. Paste the /exec URL into config.js -> SHEET_WEB_APP_URL.
+ *   3. Deploy -> Manage deployments -> Edit -> New version -> Deploy
+ *      (Execute as: Me | Who has access: Anyone).
  */
 
 var SHEET_ID = '1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY';
 var SCORES_SHEET_NAME = 'Scores';
-var ROSTER_SHEET_NAME = ''; // Leave empty to use the first tab in the spreadsheet
+var ROSTER_SHEET_NAME = ''; // Empty = first tab that isn't "Scores"
 var CURRENT_ACADEMIC_YEAR = '26-27';
-var GRADE_COL_1BASED = 0; // 0 = auto-detect; or set e.g. 3 for Column C, 4 for Column D
+var GRADE_COL_1BASED = 5; // Column E!
 
 var HEADERS = [
   'Timestamp',
@@ -55,7 +52,6 @@ function getScoresSheet_() {
     sheet.appendRow(HEADERS);
     sheet.setFrozenRows(1);
   } else if (sheet.getLastColumn() < HEADERS.length) {
-    // Safely append any new v2 column headers without overwriting existing data
     for (var i = sheet.getLastColumn(); i < HEADERS.length; i++) {
       sheet.getRange(1, i + 1).setValue(HEADERS[i]);
     }
@@ -69,7 +65,6 @@ function getRosterSheet_() {
     var named = ss.getSheetByName(ROSTER_SHEET_NAME);
     if (named) return named;
   }
-  // Use the first tab that isn't the Scores tab
   var sheets = ss.getSheets();
   for (var i = 0; i < sheets.length; i++) {
     if (sheets[i].getName() !== SCORES_SHEET_NAME) {
@@ -81,45 +76,31 @@ function getRosterSheet_() {
 
 function normalizeYear_(val) {
   var s = String(val || '').trim().replace(/\s+/g, '').replace(/\//g, '-');
-  // Normalize 2026-2027 or 2026-27 -> 26-27
   s = s.replace(/^20(\d{2})-20(\d{2})$/, '$1-$2').replace(/^20(\d{2})-(\d{2})$/, '$1-$2');
   return s;
 }
 
-function parseGradeNumber_(val) {
+/**
+ * Checks LEFT character of Column E for 1,2,3,4,5,6.
+ * Also tolerates "P1".."P6" if a cell ever has a leading P/G.
+ */
+function parseGradeFromColE_(val) {
   if (val === null || val === undefined) return null;
   var s = String(val).trim().toUpperCase();
   if (!s) return null;
 
-  // Match "P1".."P6", "P.2", "PRIMARY 3", "GRADE 4", "G5", "小六" (Chinese numerals optional)
-  var m = s.match(/(?:PRIMARY|GRADE|LEVEL|YEAR|P|G)\.?\s*([1-6])\b/);
+  var first = s.charAt(0);
+  if (first >= '1' && first <= '6') {
+    return Number(first);
+  }
+  var m = s.match(/^[PG]\.?\s*([1-6])/);
   if (m) return Number(m[1]);
 
-  // Match Hong Kong class codes like "1A", "2B", "3C", "4D", "5E", "6F"
-  var cls = s.match(/^([1-6])\s*[A-Z]$/);
-  if (cls) return Number(cls[1]);
-
-  // Pure digit 1-6
-  if (/^[1-6]$/.test(s)) return Number(s);
-
-  // Chinese primary grades 小一..小六
   var zh = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
   var zm = s.match(/小([一二三四五六])/);
   if (zm) return zh[zm[1]];
 
   return null;
-}
-
-function findGradeColIndex_(headers) {
-  if (GRADE_COL_1BASED >= 1) return GRADE_COL_1BASED - 1;
-  var kw = ['grade', 'level', 'class', 'form', 'primary', 'yr', '年級', '級別', '班別'];
-  for (var c = 2; c < headers.length; c++) {
-    var h = String(headers[c] || '').trim().toLowerCase();
-    for (var k = 0; k < kw.length; k++) {
-      if (h.indexOf(kw[k]) !== -1) return c;
-    }
-  }
-  return -1;
 }
 
 function lookupStudent_(studentId, academicYear) {
@@ -129,41 +110,29 @@ function lookupStudent_(studentId, academicYear) {
 
   var sheet = getRosterSheet_();
   var lastRow = sheet.getLastRow();
-  var lastCol = Math.max(2, sheet.getLastColumn());
+  var lastCol = Math.max(GRADE_COL_1BASED, sheet.getLastColumn());
   if (lastRow < 1) return { ok: true, found: false };
 
   var data = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-  var headers = data[0] || [];
-  var gradeCol = findGradeColIndex_(headers);
+  var colEIdx = GRADE_COL_1BASED - 1; // index 4
 
   for (var r = 0; r < data.length; r++) {
     var row = data[r];
-    var rowYear = normalizeYear_(row[0]);
-    var rowId = String(row[1] || '').trim().toLowerCase();
+    var rowYear = normalizeYear_(row[0]); // Column A
+    var rowId = String(row[1] || '').trim().toLowerCase(); // Column B
 
-    if (rowId === targetId && (!targetYear || !rowYear || rowYear === targetYear)) {
-      var grade = null;
-      if (gradeCol >= 0 && gradeCol < row.length) {
-        grade = parseGradeNumber_(row[gradeCol]);
-      }
-      if (!grade) {
-        // Fallback: scan remaining columns (C..end) for grade/class token
-        for (var c = 2; c < row.length; c++) {
-          var parsed = parseGradeNumber_(row[c]);
-          if (parsed) {
-            grade = parsed;
-            break;
-          }
-        }
-      }
+    if (rowId === targetId && (!targetYear || rowYear === targetYear)) {
+      var colEVal = colEIdx < row.length ? row[colEIdx] : '';
+      var grade = parseGradeFromColE_(colEVal);
       var mode = grade && grade >= 4 ? 'standard' : 'beginner';
       return {
         ok: true,
         found: true,
         studentId: String(row[1] || '').trim(),
         academicYear: rowYear || targetYear,
+        classValue: String(colEVal || '').trim(),
         grade: grade,
-        mode: grade ? mode : 'beginner',
+        mode: mode,
       };
     }
   }
@@ -177,9 +146,6 @@ function jsonResponse_(obj) {
   );
 }
 
-/**
- * Handles score submission (Column B = StudentID).
- */
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
@@ -229,11 +195,6 @@ function doPost(e) {
   }
 }
 
-/**
- * Supports:
- *   GET ?action=lookup&studentId=s26007&year=26-27  -> Roster grade lookup
- *   GET ?ship=7                                     -> Top 50 leaderboard
- */
 function doGet(e) {
   try {
     var params = (e && e.parameter) || {};
