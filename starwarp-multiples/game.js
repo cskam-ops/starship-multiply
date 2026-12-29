@@ -367,6 +367,14 @@
       this.burstParticles = [];
       this.shockwaves = [];
       this.tunnelRings = [];
+      this.lightspeedBeams = [];
+      this.lightspeed = {
+        active: false,
+        timer: 0,
+        duration: 2.55,
+        swapped: false,
+        targetSector: 1,
+      };
       this.rafId = null;
 
       this._initRenderer();
@@ -592,7 +600,7 @@
       this.vortexTex = makeFallbackVortexTexture();
       const loader = new THREE.TextureLoader();
       loader.load(
-        './assets/wormhole.jpg?v=4.0',
+        './assets/wormhole.jpg?v=4.2',
         (tex) => {
           this.vortexTex = tex;
           if (this.activeWave) {
@@ -861,7 +869,7 @@
 
       // Decorative drifting asteroids outside 5-lane margins
       this.asteroids = [];
-      const astGeo = new THREE.DodecahedronGeometry(1.1, 0);
+      const astGeo = new THREE.DodecahedronGeometry(1.1, 1);
       this.astMat = new THREE.MeshPhongMaterial({ color: 0x64748b, flatShading: true, shininess: 14 });
       for (let i = 0; i < 16; i++) {
         const m = new THREE.Mesh(astGeo, this.astMat);
@@ -950,6 +958,39 @@
         this.scene.add(tr);
         this.tunnelRings.push({ mesh: tr, life: 0, maxLife: 0.6, delay: 0 });
       }
+
+      // Star Wars Lightspeed radial long straight beams (shown on galaxy level-up 10->11, 20->21, 30->31)
+      this.lightspeedGroup = new THREE.Group();
+      this.lightspeedGroup.visible = false;
+      const beamGeo = new THREE.BoxGeometry(0.06, 0.06, 1.0);
+      const beamColors = [0xffffff, 0xe0f2fe, 0x7dd3fc, 0x38bdf8, 0xfef08a];
+      const beamMats = beamColors.map(
+        (col) =>
+          new THREE.MeshBasicMaterial({
+            color: col,
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false,
+          })
+      );
+      for (let i = 0; i < 190; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 3.8 + Math.random() * 28;
+        const bm = new THREE.Mesh(beamGeo, beamMats[i % beamMats.length]);
+        const z = -Math.random() * 190 + 18;
+        bm.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius + 1.8, z);
+        this.lightspeedGroup.add(bm);
+        this.lightspeedBeams.push({
+          mesh: bm,
+          angle,
+          radius,
+          speed: 145 + Math.random() * 120,
+          lenFactor: 0.7 + Math.random() * 0.9,
+        });
+      }
+      this.scene.add(this.lightspeedGroup);
     }
 
     _bindResize() {
@@ -1059,6 +1100,8 @@
         this._clearWave();
         this._clearMeteors();
         this._clearLasers();
+        if (this.lightspeed) this.lightspeed.active = false;
+        if (this.lightspeedGroup) this.lightspeedGroup.visible = false;
         this.shipContainer.position.set(0, 0.25, 0);
         this.shipContainer.rotation.set(0.08, 0.35, 0);
         this.hangarRing.visible = true;
@@ -1066,6 +1109,7 @@
         this.track5.visible = false;
         this.applySectorTheme(1, false);
         audio.stopBgm();
+        if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
       } else {
         this.hangarRing.visible = false;
         this.track3.visible = this.laneCount === 3;
@@ -1077,6 +1121,10 @@
       const startStep = Math.max(1, Number(startStepOverride) || 1);
       const startSector =
         startStep >= 31 ? 4 : startStep >= 21 ? 3 : startStep >= 11 ? 2 : 1;
+
+      if (this.lightspeed) this.lightspeed.active = false;
+      if (this.lightspeedGroup) this.lightspeedGroup.visible = false;
+      if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
 
       this.lives = cfg.MAX_LIVES || 3;
       this.score = 0;
@@ -1483,7 +1531,10 @@
         this._triggerWormholeTunnel(0x34d399);
 
         if (sectorChanged) {
-          this.applySectorTheme(newSector, true);
+          this._clearMeteors();
+          this._clearLasers();
+          this._triggerLightspeedJump(newSector);
+          this.waveDelay = 2.7;
         } else {
           audio.playWormholeCorrect(this.streak);
           if (this.cb.onFeedback) {
@@ -1496,8 +1547,8 @@
                   : `Multiple ${target}!`,
             });
           }
+          this.waveDelay = 0.25;
         }
-        this.waveDelay = 0.25;
       } else {
         const msg =
           this.gradeMode === 'beginner'
@@ -1549,7 +1600,15 @@
       const baseFov = isFive ? (isNarrow ? 80 : 66) : isNarrow ? 72 : 58;
       this.fovPunch = Math.max(0, this.fovPunch - dt * 16);
       const speedBoost = Math.max(0, (this.speed - (cfg.BASE_SPEED || 20)) / 20) * 5;
-      const targetFov = baseFov + speedBoost + this.fovPunch;
+      const ls = this.lightspeed;
+      let lsFovBoost = 0;
+      if (ls && ls.active) {
+        const t = ls.timer / ls.duration;
+        // Dramatic rocket stretch up to peak flash (~0.36), then smooth drop back
+        lsFovBoost = t < 0.38 ? (t / 0.38) * 26 : Math.max(0, (1 - (t - 0.38) / 0.62) * 26);
+      }
+
+      const targetFov = baseFov + speedBoost + this.fovPunch + lsFovBoost;
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6);
       this.camera.updateProjectionMatrix();
 
@@ -1559,6 +1618,10 @@
         this.shakeTime = Math.max(0, this.shakeTime - dt);
         sx = (Math.random() - 0.5) * this.shakeMag;
         sy = (Math.random() - 0.5) * this.shakeMag;
+      } else if (ls && ls.active) {
+        const vibe = ls.timer / ls.duration < 0.65 ? 0.14 : 0.05;
+        sx = (Math.random() - 0.5) * vibe;
+        sy = (Math.random() - 0.5) * vibe;
       }
 
       const camZ = isFive ? (isNarrow ? 16.0 : 12.2) : isNarrow ? 12.8 : 9.6;
@@ -1575,6 +1638,7 @@
       if (!this.shipData) return;
       const speedNorm = Math.max(0, (this.speed - (cfg.BASE_SPEED || 20)) / 24);
       const laneXs = this._getLaneXs();
+      const inLs = this.lightspeed && this.lightspeed.active;
 
       if (this.mode === 'hangar') {
         this.shipContainer.position.y = 0.25 + Math.sin(this.elapsed * 2.2) * 0.18;
@@ -1582,9 +1646,9 @@
         this.shipContainer.rotation.z = Math.sin(this.elapsed * 1.4) * 0.06;
         this.hangarRing.rotation.y -= dt * 0.35;
       } else {
-        const targetX = laneXs[Math.max(0, Math.min(laneXs.length - 1, this.lane))];
+        const targetX = inLs ? 0 : laneXs[Math.max(0, Math.min(laneXs.length - 1, this.lane))];
         const dx = targetX - this.shipX;
-        this.shipX += dx * Math.min(1, dt * 11.5);
+        this.shipX += dx * Math.min(1, dt * (inLs ? 6.5 : 11.5));
         this.shipBank += (Math.max(-0.55, Math.min(0.55, -dx * 0.2)) - this.shipBank) * Math.min(1, dt * 9);
         this.shipPitch += (Math.sin(this.elapsed * 3.8) * 0.035 - this.shipPitch) * Math.min(1, dt * 8);
         this.shipContainer.position.set(this.shipX, 0.12 + Math.sin(this.elapsed * 3.8) * 0.11, 0);
@@ -1592,7 +1656,8 @@
       }
 
       const flicker = 0.85 + Math.sin(this.elapsed * 38) * 0.18;
-      const lengthBoost = this.mode === 'playing' ? 1 + speedNorm * 0.9 + this.warpSurge * 0.8 : 0.72;
+      const lsBoost = inLs ? 1.4 : 0;
+      const lengthBoost = this.mode === 'playing' ? 1 + speedNorm * 0.9 + this.warpSurge * 0.8 + lsBoost : 0.72;
       this.shipData.flames.forEach((f) => {
         const sc = flicker * lengthBoost;
         f.outer.scale.set(1, sc, 1);
@@ -1600,8 +1665,14 @@
       });
 
       this.shipData.spinners.forEach((sp) => {
-        sp.mesh.rotation[sp.axis] += dt * sp.speed * (1 + speedNorm);
+        sp.mesh.rotation[sp.axis] += dt * sp.speed * (1 + speedNorm + lsBoost);
       });
+
+      if (this.shipData.navLights) {
+        this.shipData.navLights.forEach((nl) => {
+          nl.mat.opacity = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.elapsed * 6.5 + nl.phase));
+        });
+      }
 
       if (this.muzzleFlash > 0) {
         this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 1.8);
@@ -1834,6 +1905,67 @@
       }
     }
 
+    _triggerLightspeedJump(targetSector) {
+      const sObj = SECTORS[Math.max(0, Math.min(3, targetSector - 1))];
+      this.lightspeed.active = true;
+      this.lightspeed.timer = 0;
+      this.lightspeed.duration = 2.55;
+      this.lightspeed.swapped = false;
+      this.lightspeed.targetSector = targetSector;
+      this.lightspeedGroup.visible = true;
+
+      // Initialize long radial Star Wars light-speed beams
+      for (const b of this.lightspeedBeams) {
+        b.mesh.position.z = -Math.random() * 195 + 18;
+        b.mesh.scale.set(1, 1, 6);
+      }
+
+      audio.playLightspeedJump();
+
+      let sub = `GALAXY ${sObj.id} · ${sObj.name.toUpperCase()} · +10% SPEED`;
+      if (sObj.id === 3) sub = `GALAXY 3 · ${sObj.name.toUpperCase()} · BULLETPROOF METEORS!`;
+      if (sObj.id === 4) sub = `GALAXY 4 · ${sObj.name.toUpperCase()} · 5 LANES · +30% SPEED!`;
+
+      if (this.cb.onLightspeedStart) {
+        this.cb.onLightspeedStart({ sector: sObj.id, sub });
+      }
+    }
+
+    _updateLightspeed(dt) {
+      const ls = this.lightspeed;
+      if (!ls || !ls.active) return;
+
+      ls.timer += dt;
+      const t = Math.min(1, ls.timer / ls.duration);
+
+      // Speed & streak length curve: rapidly rocket up to peak flash (~0.36), then ease out
+      const curve = t < 0.36 ? t / 0.36 : Math.max(0, 1 - (t - 0.36) / 0.64);
+      const streakMult = 0.8 + Math.pow(curve, 0.75) * 1.6;
+      const beamLength = 8 + Math.pow(curve, 0.7) * 66;
+
+      for (const b of this.lightspeedBeams) {
+        b.mesh.position.z += b.speed * streakMult * dt;
+        b.mesh.scale.z = beamLength * b.lenFactor;
+        if (b.mesh.position.z > 28) {
+          b.mesh.position.z = -185 - Math.random() * 35;
+        }
+      }
+
+      // Swap galaxy sky, planets, fog, rails & 5-lane highway right at blinding peak flash!
+      if (!ls.swapped && ls.timer >= 0.88) {
+        ls.swapped = true;
+        this.applySectorTheme(ls.targetSector, false);
+        this._emitHud();
+        if (this.cb.onLightspeedFlash) this.cb.onLightspeedFlash();
+      }
+
+      if (ls.timer >= ls.duration) {
+        ls.active = false;
+        this.lightspeedGroup.visible = false;
+        if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
+      }
+    }
+
     _startLoop() {
       const tick = (now) => {
         this.rafId = requestAnimationFrame(tick);
@@ -1842,6 +1974,7 @@
         this.elapsed += dt;
 
         this._updateShip(dt);
+        this._updateLightspeed(dt);
         this._updateLasersAndMeteors(dt);
         this._updateEnvironment(dt);
         this._updateWave(dt);

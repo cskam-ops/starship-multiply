@@ -19,6 +19,9 @@
     canvas: document.getElementById('gameCanvas'),
     hitFlash: document.getElementById('hitFlash'),
     warpFlash: document.getElementById('warpFlash'),
+    lightspeedOverlay: document.getElementById('lightspeedOverlay'),
+    speedUpBanner: document.getElementById('speedUpBanner'),
+    speedUpSub: document.getElementById('speedUpSub'),
     feedbackToast: document.getElementById('feedbackToast'),
     verifyOverlay: document.getElementById('verifyOverlay'),
     verifyCard: document.getElementById('verifyCard'),
@@ -123,6 +126,9 @@
     onHudUpdate: renderHud,
     onFeedback: showFeedback,
     onWarpFlash: triggerWarpFlash,
+    onLightspeedStart: handleLightspeedStart,
+    onLightspeedFlash: handleLightspeedFlash,
+    onLightspeedEnd: handleLightspeedEnd,
     onGameOver: handleGameOver,
   });
 
@@ -429,6 +435,33 @@
     }
     el.warpFlash.classList.add('show');
     setTimeout(() => el.warpFlash.classList.remove('show'), 95);
+  }
+
+  function handleLightspeedStart(info) {
+    if (el.feedbackToast) el.feedbackToast.classList.remove('show');
+    if (el.speedUpSub && info && info.sub) el.speedUpSub.textContent = info.sub;
+    if (el.lightspeedOverlay) {
+      el.lightspeedOverlay.className = 'charge';
+    }
+    if (el.speedUpBanner) {
+      el.speedUpBanner.classList.add('show');
+    }
+  }
+
+  function handleLightspeedFlash() {
+    if (el.lightspeedOverlay) {
+      el.lightspeedOverlay.className = 'peak';
+      setTimeout(() => {
+        if (el.lightspeedOverlay.className === 'peak') {
+          el.lightspeedOverlay.className = 'fade';
+        }
+      }, 170);
+    }
+  }
+
+  function handleLightspeedEnd() {
+    if (el.lightspeedOverlay) el.lightspeedOverlay.className = '';
+    if (el.speedUpBanner) el.speedUpBanner.classList.remove('show');
   }
 
   function showFeedback(fb) {

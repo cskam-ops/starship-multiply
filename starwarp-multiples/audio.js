@@ -221,11 +221,20 @@
     }
 
     playSectorWarp() {
-      // Dramatic new-galaxy transition fanfare
-      this._noise(180, 3200, 0.68, 2.0, 0.32, 0);
-      const notes = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((n, idx) => {
-        this._osc(n, n * 1.015, 0.5, 'triangle', 0.13, idx * 0.065, this.sfxGain, true);
+      this.playLightspeedJump();
+    }
+
+    playLightspeedJump() {
+      // Rising hyperdrive turbine charge
+      this._osc(140, 880, 0.72, 'sawtooth', 0.14, 0, this.sfxGain, true);
+      this._noise(260, 4200, 0.78, 2.2, 0.3, 0);
+      // Punch into lightspeed sub-bass boom!
+      this._osc(130, 28, 0.55, 'sine', 0.42, 0.74, this.sfxGain, false);
+      this._noise(3600, 320, 0.9, 1.0, 0.36, 0.74);
+      // Triumphant arrival fanfare chord
+      const chord = [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+      chord.forEach((n, idx) => {
+        this._osc(n, n * 1.01, 0.75, 'triangle', 0.12, 0.84 + idx * 0.05, this.sfxGain, true);
       });
     }
 
