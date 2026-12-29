@@ -1,0 +1,927 @@
+/**
+ * StarWarp: Multiples Run — UI Controller & Input Binding (v4)
+ * - C.M.S. Arcade entering logo splash screen on load
+ * - Strict Google Sheet verification (Year 26-27 Col A, Student ID Col B, Grade Col E)
+ *   with orbital loading spinner and ACCESS DENIED screen for unknown IDs
+ * - Correct popup: "Correct!" / "2 × 2 = 4"
+ * - Tap ANY empty area of screen to fire lasers; ◀ ▶ buttons to steer (3 or 5 lanes)
+ * - Homepage Top 10 Honor Roll separated into P1-P3 and P4-P6 per multiple
+ */
+(function () {
+  const cfg = window.STARWARP_CONFIG;
+  const KEYS = cfg.LOCAL_STORAGE_KEYS;
+  const ships = window.STARWARP_SHIPS.DEFS;
+  const audio = window.STARWARP_AUDIO;
+  const sheet = window.STARWARP_SHEET;
+
+  const el = {
+    splashScreen: document.getElementById('splashScreen'),
+    canvas: document.getElementById('gameCanvas'),
+    hitFlash: document.getElementById('hitFlash'),
+    warpFlash: document.getElementById('warpFlash'),
+    lightspeedOverlay: document.getElementById('lightspeedOverlay'),
+    speedUpBanner: document.getElementById('speedUpBanner'),
+    speedUpSub: document.getElementById('speedUpSub'),
+    feedbackToast: document.getElementById('feedbackToast'),
+    verifyOverlay: document.getElementById('verifyOverlay'),
+    verifyCard: document.getElementById('verifyCard'),
+    verifySpinner: document.getElementById('verifySpinner'),
+    verifyIcon: document.getElementById('verifyIcon'),
+    verifyTitle: document.getElementById('verifyTitle'),
+    verifySub: document.getElementById('verifySub'),
+    verifyActions: document.getElementById('verifyActions'),
+    verifyRetryBtn: document.getElementById('verifyRetryBtn'),
+    verifyCloseBtn: document.getElementById('verifyCloseBtn'),
+    hangarScreen: document.getElementById('hangarScreen'),
+    hudScreen: document.getElementById('hudScreen'),
+    shipGrid: document.getElementById('shipGrid'),
+    shipDot: document.getElementById('shipDot'),
+    shipTitle: document.getElementById('shipTitle'),
+    shipRole: document.getElementById('shipRole'),
+    gradeCheckBadge: document.getElementById('gradeCheckBadge'),
+    studentIdInput: document.getElementById('studentIdInput'),
+    loginError: document.getElementById('loginError'),
+    launchBtn: document.getElementById('launchBtn'),
+    openBoardBtn: document.getElementById('openBoardBtn'),
+    bgmBtnHangar: document.getElementById('bgmBtnHangar'),
+    bgmBtnHud: document.getElementById('bgmBtnHud'),
+    muteBtnHangar: document.getElementById('muteBtnHangar'),
+    muteBtnHud: document.getElementById('muteBtnHud'),
+    exitBtn: document.getElementById('exitBtn'),
+    shieldBar: document.getElementById('shieldBar'),
+    hudScore: document.getElementById('hudScore'),
+    streakPill: document.getElementById('streakPill'),
+    hudStreak: document.getElementById('hudStreak'),
+    hudMissionLabel: document.getElementById('hudMissionLabel'),
+    hudEquation: document.getElementById('hudEquation'),
+    hudPrev: document.getElementById('hudPrev'),
+    hudSector: document.getElementById('hudSector'),
+    hudModeBadge: document.getElementById('hudModeBadge'),
+    leftBtn: document.getElementById('leftBtn'),
+    rightBtn: document.getElementById('rightBtn'),
+    controlHint: document.getElementById('controlHint'),
+    hbTitle: document.getElementById('hbTitle'),
+    hbRefreshBtn: document.getElementById('hbRefreshBtn'),
+    hbTabBeg: document.getElementById('hbTabBeg'),
+    hbTabStd: document.getElementById('hbTabStd'),
+    hbList: document.getElementById('hbList'),
+    gameOverModal: document.getElementById('gameOverModal'),
+    goShipBadge: document.getElementById('goShipBadge'),
+    goPlayerLabel: document.getElementById('goPlayerLabel'),
+    goScore: document.getElementById('goScore'),
+    goMaxMult: document.getElementById('goMaxMult'),
+    goCorrect: document.getElementById('goCorrect'),
+    goMeteors: document.getElementById('goMeteors'),
+    goStreak: document.getElementById('goStreak'),
+    goAccuracy: document.getElementById('goAccuracy'),
+    goSector: document.getElementById('goSector'),
+    syncStatusPill: document.getElementById('syncStatusPill'),
+    playAgainBtn: document.getElementById('playAgainBtn'),
+    changeShipBtn: document.getElementById('changeShipBtn'),
+    goBoardBtn: document.getElementById('goBoardBtn'),
+    boardModal: document.getElementById('boardModal'),
+    boardSourceBadge: document.getElementById('boardSourceBadge'),
+    boardFilters: document.getElementById('boardFilters'),
+    pbBanner: document.getElementById('pbBanner'),
+    pbId: document.getElementById('pbId'),
+    pbScore: document.getElementById('pbScore'),
+    pbDetail: document.getElementById('pbDetail'),
+    boardBody: document.getElementById('boardBody'),
+    refreshBoardBtn: document.getElementById('refreshBoardBtn'),
+    closeBoardBtn: document.getElementById('closeBoardBtn'),
+    sheetUrlInput: document.getElementById('sheetUrlInput'),
+    saveSheetUrlBtn: document.getElementById('saveSheetUrlBtn'),
+  };
+
+  let currentShipNum = 2;
+  let currentGradeMode = 'beginner';
+  let currentGradeLabel = 'P1–P3';
+  let verifiedStudentId = '';
+  let hbBand = 'beginner';
+  let modalBand = 'beginner';
+  let boardFilter = 'all';
+  let cachedScores = [];
+  let toastTimer = null;
+  let lookupSeq = 0;
+
+  try {
+    const savedShip = Number(localStorage.getItem(KEYS.SELECTED_SHIP));
+    if (savedShip >= 2 && savedShip <= 9) currentShipNum = savedShip;
+    const savedMode = localStorage.getItem(KEYS.GRADE_MODE);
+    if (savedMode === 'standard' || savedMode === 'beginner') currentGradeMode = savedMode;
+  } catch (e) {}
+
+  // Optional teacher/dev preview flags: ?mode=standard & ?step=31
+  const params = new URLSearchParams(window.location.search);
+  const urlMode = params.get('mode');
+  const urlStep = Number(params.get('step')) || 1;
+  if (urlMode === 'standard' || urlMode === 'beginner') {
+    currentGradeMode = urlMode;
+    currentGradeLabel = urlMode === 'standard' ? 'P4–P6' : 'P1–P3';
+  }
+
+  el.sheetUrlInput.value = sheet.getEndpointUrl();
+
+  const engine = new window.StarWarpEngine(el.canvas, {
+    onHudUpdate: renderHud,
+    onFeedback: showFeedback,
+    onWarpFlash: triggerWarpFlash,
+    onLightspeedStart: handleLightspeedStart,
+    onLightspeedFlash: handleLightspeedFlash,
+    onLightspeedEnd: handleLightspeedEnd,
+    onGameOver: handleGameOver,
+  });
+
+  function initSplash() {
+    if (!el.splashScreen) return;
+    let dismissed = false;
+    const dismiss = () => {
+      if (dismissed) return;
+      dismissed = true;
+      el.splashScreen.classList.add('fade-out');
+      setTimeout(() => {
+        el.splashScreen.style.display = 'none';
+      }, 680);
+    };
+    const autoTimer = setTimeout(dismiss, 2300);
+    const allowSkipAt = performance.now() + 380;
+    el.splashScreen.addEventListener('click', () => {
+      if (performance.now() >= allowSkipAt) {
+        clearTimeout(autoTimer);
+        dismiss();
+      }
+    });
+  }
+
+  function ordinal(n) {
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+    const mod10 = n % 10;
+    if (mod10 === 1) return `${n}st`;
+    if (mod10 === 2) return `${n}nd`;
+    if (mod10 === 3) return `${n}rd`;
+    return `${n}th`;
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (ch) => {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function rowMatchesBand(row, band) {
+    const m = String(row.gradeMode || '').toLowerCase();
+    if (band === 'standard') {
+      if (m === 'standard') return true;
+      if (m === 'beginner') return false;
+      return /^([4-6])[A-Z]/i.test(String(row.studentId || ''));
+    } else {
+      if (m === 'beginner') return true;
+      if (m === 'standard') return false;
+      return !/^([4-6])[A-Z]/i.test(String(row.studentId || ''));
+    }
+  }
+
+  function updateAudioIcons() {
+    const sfxIcon = audio.muted ? '🔇' : '🔊';
+    el.muteBtnHangar.textContent = sfxIcon;
+    el.muteBtnHud.textContent = sfxIcon;
+    el.muteBtnHangar.classList.toggle('muted-off', audio.muted);
+    el.muteBtnHud.classList.toggle('muted-off', audio.muted);
+
+    const bgmIcon = audio.bgmMuted ? '🎵' : '🎶';
+    el.bgmBtnHangar.textContent = bgmIcon;
+    el.bgmBtnHud.textContent = bgmIcon;
+    el.bgmBtnHangar.classList.toggle('muted-off', audio.bgmMuted);
+    el.bgmBtnHud.classList.toggle('muted-off', audio.bgmMuted);
+  }
+
+  function showScreen(name) {
+    el.hangarScreen.classList.toggle('active', name === 'hangar');
+    el.hudScreen.classList.toggle('active', name === 'playing');
+  }
+
+  function setVerifyState(state, title, sub) {
+    el.verifyOverlay.classList.add('active');
+    el.verifyCard.className = 'verify-card' + (state === 'denied' ? ' denied' : state === 'granted' ? ' granted' : '');
+    el.verifyTitle.textContent = title;
+    el.verifySub.textContent = sub;
+
+    if (state === 'loading') {
+      el.verifySpinner.style.display = 'block';
+      el.verifyIcon.style.display = 'none';
+      el.verifyActions.style.display = 'none';
+    } else if (state === 'granted') {
+      el.verifySpinner.style.display = 'none';
+      el.verifyIcon.style.display = 'flex';
+      el.verifyIcon.className = 'verify-icon granted';
+      el.verifyIcon.textContent = '✓';
+      el.verifyActions.style.display = 'none';
+    } else {
+      el.verifySpinner.style.display = 'none';
+      el.verifyIcon.style.display = 'flex';
+      el.verifyIcon.className = 'verify-icon denied';
+      el.verifyIcon.textContent = '✕';
+      el.verifyActions.style.display = 'flex';
+    }
+  }
+
+  function hideVerifyOverlay() {
+    el.verifyOverlay.classList.remove('active');
+  }
+
+  function setGradeMode(mode, label, badgeText, foundInSheet) {
+    currentGradeMode = mode === 'standard' ? 'standard' : 'beginner';
+    currentGradeLabel = label || (currentGradeMode === 'beginner' ? 'P1–P3' : 'P4–P6');
+    engine.setGradeMode(currentGradeMode, currentGradeLabel);
+    try {
+      localStorage.setItem(KEYS.GRADE_MODE, currentGradeMode);
+    } catch (e) {}
+
+    if (badgeText) {
+      el.gradeCheckBadge.textContent = badgeText;
+      el.gradeCheckBadge.classList.toggle('found', Boolean(foundInSheet));
+    }
+  }
+
+  // Soft preview lookup on blur (non-blocking badge update)
+  async function previewRosterLookup(studentId) {
+    if (urlMode) {
+      el.gradeCheckBadge.textContent = `Preview: ${urlMode === 'standard' ? 'P4–P6 Standard' : 'P1–P3 Beginner'}`;
+      el.gradeCheckBadge.classList.add('found');
+      return;
+    }
+    const clean = (studentId || '').trim();
+    if (!clean) {
+      el.gradeCheckBadge.textContent = 'Enter Student ID';
+      el.gradeCheckBadge.classList.remove('found');
+      return;
+    }
+    if (!sheet.isLiveSheetConnected()) {
+      el.gradeCheckBadge.textContent = 'Sheet URL not set';
+      el.gradeCheckBadge.classList.remove('found');
+      return;
+    }
+    const seq = ++lookupSeq;
+    el.gradeCheckBadge.textContent = 'Checking roster...';
+    el.gradeCheckBadge.classList.remove('found');
+    const res = await sheet.lookupStudent(clean);
+    if (seq !== lookupSeq) return;
+    if (res.found) {
+      const modeName = res.mode === 'standard' ? 'Standard' : 'Beginner';
+      const clsTxt = res.classValue ? ` (${res.classValue})` : '';
+      const gTxt = res.grade ? `P${res.grade}${clsTxt}` : modeName;
+      setGradeMode(res.mode, res.grade ? `P${res.grade}` : currentGradeLabel, `${gTxt} · ${modeName}`, true);
+      hbBand = res.mode;
+      updateHomeBoardTabs();
+      renderHomeBoard();
+    } else if (res.source === 'sheet' && res.ok) {
+      el.gradeCheckBadge.textContent = 'ID not found in 26–27 roster';
+      el.gradeCheckBadge.classList.remove('found');
+    } else {
+      el.gradeCheckBadge.textContent = 'Check connection';
+      el.gradeCheckBadge.classList.remove('found');
+    }
+  }
+
+  function updateHomeBoardTabs() {
+    el.hbTabBeg.classList.toggle('active', hbBand === 'beginner');
+    el.hbTabStd.classList.toggle('active', hbBand === 'standard');
+  }
+
+  function renderHomeBoard() {
+    el.hbTitle.textContent = `Multiples of ${currentShipNum}`;
+    const filtered = cachedScores
+      .filter((r) => Number(r.ship) === currentShipNum && rowMatchesBand(r, hbBand))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+
+    if (!filtered.length) {
+      const lbl = hbBand === 'beginner' ? 'P1–P3' : 'P4–P6';
+      el.hbList.innerHTML = `<li class="hb-empty">No ${lbl} scores yet for ×${currentShipNum}. Be #1!</li>`;
+      return;
+    }
+
+    el.hbList.innerHTML = filtered
+      .map((r, i) => {
+        const rank = i + 1;
+        const cls = rank <= 3 ? ` top${rank}` : '';
+        return `
+          <li class="hb-item${cls}">
+            <span class="hb-rank">${rank}</span>
+            <span class="hb-id">${escapeHtml(r.studentId)}</span>
+            <span class="hb-score">${Number(r.score).toLocaleString()}</span>
+          </li>
+        `;
+      })
+      .join('');
+  }
+
+  async function refreshScoresCache() {
+    const res = await sheet.fetchScores('all');
+    cachedScores = res.scores || [];
+    renderHomeBoard();
+    return res;
+  }
+
+  function selectShip(num) {
+    currentShipNum = num;
+    engine.setShip(num);
+    try {
+      localStorage.setItem(KEYS.SELECTED_SHIP, String(num));
+    } catch (e) {}
+
+    const def = ships.find((s) => s.num === num) || ships[0];
+    el.shipDot.style.background = def.glow;
+    el.shipDot.style.boxShadow = `0 0 10px ${def.glow}`;
+    el.shipTitle.textContent = `#${def.num} ${def.name}`;
+    el.shipRole.textContent = `${def.role} · Multiples of ${def.num}`;
+
+    el.shipGrid.querySelectorAll('.ship-chip').forEach((btn) => {
+      btn.classList.toggle('selected', Number(btn.dataset.ship) === num);
+    });
+    renderHomeBoard();
+  }
+
+  function buildShipGrid() {
+    el.shipGrid.innerHTML = '';
+    ships.forEach((s) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ship-chip';
+      btn.dataset.ship = String(s.num);
+      btn.style.setProperty('--ship-color', s.glow);
+      btn.innerHTML = `
+        <span class="num" style="color:${s.glow};">${s.num}</span>
+        <span class="mini-name">${s.name}</span>
+      `;
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        audio.playTap();
+        selectShip(s.num);
+      });
+      el.shipGrid.appendChild(btn);
+    });
+  }
+
+  function buildBoardFilters() {
+    el.boardFilters.innerHTML = '';
+    const items = [{ value: 'all', label: 'All Ships' }].concat(
+      ships.map((s) => ({ value: String(s.num), label: `#${s.num} ${s.name}` }))
+    );
+    items.forEach((item) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'filter-chip' + (boardFilter === item.value ? ' active' : '');
+      chip.dataset.filter = item.value;
+      chip.textContent = item.label;
+      chip.addEventListener('click', () => {
+        audio.unlock();
+        audio.playTap();
+        boardFilter = item.value;
+        el.boardFilters.querySelectorAll('.filter-chip').forEach((c) => {
+          c.classList.toggle('active', c.dataset.filter === boardFilter);
+        });
+        renderModalScoreboard(null);
+      });
+      el.boardFilters.appendChild(chip);
+    });
+  }
+
+  function renderHud(data) {
+    el.hudScore.textContent = data.score.toLocaleString();
+    const laneTxt = data.laneCount === 5 ? ' · 5-LANE' : '';
+    el.hudSector.textContent = `G${data.sector} · ${data.sectorName.split(' ')[0].toUpperCase()}${laneTxt}`;
+    el.hudModeBadge.textContent =
+      data.gradeMode === 'beginner' ? `${data.gradeLabel} · BEG` : `${data.gradeLabel} · STD`;
+
+    if (data.gradeMode === 'beginner') {
+      el.hudMissionLabel.textContent = 'Enter Next Multiple';
+      el.hudEquation.textContent = `${data.base} × ${data.step} = ?`;
+      el.hudPrev.textContent =
+        data.prevMultiple > 0
+          ? `Previous multiple: ${data.prevMultiple}`
+          : `Find the first multiple of ${data.base}`;
+    } else {
+      el.hudMissionLabel.textContent = 'Galaxy Mission';
+      el.hudEquation.innerHTML = `<span class="ord-big">${ordinal(data.step)}</span> <span class="ord-small">multiple of ${data.base}</span>`;
+      el.hudPrev.textContent =
+        data.prevMultiple > 0 ? `Previous: ${data.prevMultiple}` : `Start of ${data.base} multiples`;
+    }
+
+    if (data.streak >= 2) {
+      el.streakPill.style.display = 'inline-flex';
+      el.hudStreak.textContent = `${data.streak}×`;
+    } else {
+      el.streakPill.style.display = 'none';
+    }
+
+    el.shieldBar.innerHTML = '';
+    for (let i = 0; i < data.maxLives; i++) {
+      const pip = document.createElement('span');
+      pip.className = 'shield-pip' + (i >= data.lives ? ' lost' : '');
+      pip.textContent = '◆';
+      el.shieldBar.appendChild(pip);
+    }
+  }
+
+  function triggerWarpFlash(colorHex) {
+    if (colorHex === 0xfbbf24 || colorHex === 0xf97316) {
+      el.warpFlash.style.background =
+        'radial-gradient(circle, rgba(255,247,237,0.82) 0%, rgba(249,115,22,0.5) 40%, rgba(190,18,60,0) 78%)';
+    } else {
+      el.warpFlash.style.background =
+        'radial-gradient(circle, rgba(255,255,255,0.75) 0%, rgba(52,211,153,0.48) 38%, rgba(14,165,233,0) 76%)';
+    }
+    el.warpFlash.classList.add('show');
+    setTimeout(() => el.warpFlash.classList.remove('show'), 95);
+  }
+
+  function handleLightspeedStart(info) {
+    if (el.feedbackToast) el.feedbackToast.classList.remove('show');
+    if (el.speedUpSub && info && info.sub) el.speedUpSub.textContent = info.sub;
+    if (el.lightspeedOverlay) {
+      el.lightspeedOverlay.className = 'charge';
+    }
+    if (el.speedUpBanner) {
+      el.speedUpBanner.classList.add('show');
+    }
+  }
+
+  function handleLightspeedFlash() {
+    if (el.lightspeedOverlay) {
+      el.lightspeedOverlay.className = 'peak';
+      setTimeout(() => {
+        if (el.lightspeedOverlay.className === 'peak') {
+          el.lightspeedOverlay.className = 'fade';
+        }
+      }, 170);
+    }
+  }
+
+  function handleLightspeedEnd() {
+    if (el.lightspeedOverlay) el.lightspeedOverlay.className = '';
+    if (el.speedUpBanner) el.speedUpBanner.classList.remove('show');
+  }
+
+  function showFeedback(fb) {
+    clearTimeout(toastTimer);
+    el.feedbackToast.className = '';
+    if (fb.scoreText) {
+      el.feedbackToast.innerHTML =
+        `<div class="fb-top">${escapeHtml(fb.scoreText)}</div>` +
+        (fb.subText ? `<div class="fb-sub">${escapeHtml(fb.subText)}</div>` : '');
+    } else {
+      el.feedbackToast.textContent = fb.text || '';
+    }
+    void el.feedbackToast.offsetWidth;
+    el.feedbackToast.className = `show ${fb.type}`;
+
+    if (fb.type === 'wrong') {
+      el.hitFlash.classList.add('show');
+      setTimeout(() => el.hitFlash.classList.remove('show'), 240);
+    }
+
+    const duration =
+      fb.type === 'sector' ? 2400 : fb.type === 'wrong' ? 1450 : fb.type === 'blast' || fb.type === 'immune' ? 720 : 1050;
+    toastTimer = setTimeout(() => {
+      el.feedbackToast.classList.remove('show');
+    }, duration);
+  }
+
+  function getCleanStudentId() {
+    return (el.studentIdInput.value || '').trim();
+  }
+
+  function beginGameplay() {
+    el.gameOverModal.classList.remove('active');
+    el.boardModal.classList.remove('active');
+    hideVerifyOverlay();
+    showScreen('playing');
+    if (el.controlHint) {
+      el.controlHint.classList.remove('fade-out');
+      clearTimeout(window.__starwarpHintTimer);
+      window.__starwarpHintTimer = setTimeout(() => el.controlHint.classList.add('fade-out'), 5000);
+    }
+    audio.playLaunch();
+    engine.startGame(urlStep);
+  }
+
+  async function launchWithVerification(skipReverifyIfSame) {
+    audio.unlock();
+    const id = getCleanStudentId();
+    if (!id) {
+      el.loginError.textContent = 'Please enter your Student ID (e.g. s27xxx).';
+      el.studentIdInput.focus();
+      return;
+    }
+    el.loginError.textContent = '';
+
+    // Teacher URL preview mode skips roster deny gate
+    if (urlMode) {
+      verifiedStudentId = id;
+      beginGameplay();
+      return;
+    }
+
+    // Play Again with already-verified ID starts instantly without waiting again
+    if (skipReverifyIfSame && verifiedStudentId && verifiedStudentId.toLowerCase() === id.toLowerCase()) {
+      beginGameplay();
+      return;
+    }
+
+    if (!sheet.isLiveSheetConnected()) {
+      setVerifyState(
+        'denied',
+        'VERIFICATION UNAVAILABLE',
+        'Google Sheet Web App URL is not configured yet.'
+      );
+      audio.playWrong();
+      return;
+    }
+
+    setVerifyState(
+      'loading',
+      'Verifying Student ID...',
+      `Checking "${id}" in Year 26–27 roster`
+    );
+
+    let res;
+    try {
+      res = await Promise.race([
+        sheet.lookupStudent(id),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 9000)),
+      ]);
+    } catch (err) {
+      setVerifyState(
+        'denied',
+        'CONNECTION TIMEOUT',
+        'Could not reach Google Sheet. Please check Wi-Fi and try again.'
+      );
+      audio.playWrong();
+      return;
+    }
+
+    if (!res || !res.ok || res.source !== 'sheet') {
+      setVerifyState(
+        'denied',
+        'VERIFICATION FAILED',
+        'Unable to reach the Google Sheet roster. Please try again.'
+      );
+      audio.playWrong();
+      return;
+    }
+
+    if (!res.found) {
+      verifiedStudentId = '';
+      el.gradeCheckBadge.textContent = 'Access denied';
+      el.gradeCheckBadge.classList.remove('found');
+      setVerifyState(
+        'denied',
+        'ACCESS DENIED',
+        `Student ID "${id}" was not found in the Year 26–27 roster.`
+      );
+      audio.playWrong();
+      return;
+    }
+
+    // Verified! Determine mode strictly from Column E grade
+    verifiedStudentId = res.studentId || id;
+    const modeName = res.mode === 'standard' ? 'Standard Mode' : 'Beginner Mode';
+    const clsPart = res.classValue ? ` (${res.classValue})` : '';
+    const gLabel = res.grade ? `P${res.grade}` : res.mode === 'standard' ? 'P4–P6' : 'P1–P3';
+    setGradeMode(res.mode, gLabel, `${gLabel}${clsPart} · ${modeName}`, true);
+    hbBand = res.mode;
+    updateHomeBoardTabs();
+    renderHomeBoard();
+
+    setVerifyState('granted', 'ACCESS GRANTED', `${gLabel}${clsPart} · ${modeName}`);
+    audio.playTap();
+    setTimeout(() => {
+      beginGameplay();
+    }, 680);
+  }
+
+  async function handleGameOver(summary) {
+    const studentId = verifiedStudentId || getCleanStudentId() || 'guest';
+    const def = ships.find((s) => s.num === summary.ship) || ships[0];
+
+    el.goShipBadge.textContent = `#${def.num} ${def.name}`;
+    el.goPlayerLabel.textContent = `Pilot ${studentId} · ${currentGradeLabel}`;
+    el.goScore.textContent = summary.score.toLocaleString();
+    el.goMaxMult.textContent = summary.maxMultiple;
+    el.goCorrect.textContent = String(summary.correctCount);
+    el.goMeteors.textContent = String(summary.meteorsBlasted || 0);
+    el.goStreak.textContent = `${summary.bestStreak}×`;
+    el.goAccuracy.textContent = `${summary.accuracy}%`;
+    el.goSector.textContent = `Galaxy ${summary.sectorReached || 1}`;
+    el.syncStatusPill.className = 'sync-pill';
+    el.syncStatusPill.textContent = 'Saving score...';
+    el.gameOverModal.classList.add('active');
+
+    const payload = {
+      studentId,
+      ship: summary.ship,
+      score: summary.score,
+      maxMultiple: summary.maxMultiple,
+      correctCount: summary.correctCount,
+      bestStreak: summary.bestStreak,
+      accuracy: summary.accuracy,
+      durationSec: summary.durationSec,
+      meteorsBlasted: summary.meteorsBlasted || 0,
+      sectorReached: summary.sectorReached || 1,
+      gradeMode: summary.gradeMode || currentGradeMode,
+      timestamp: new Date().toISOString(),
+    };
+
+    if (urlMode || urlStep > 1) {
+      el.syncStatusPill.className = 'sync-pill';
+      el.syncStatusPill.textContent = 'Preview mode (score not sent to Sheet)';
+      return;
+    }
+
+    const result = await sheet.submitScore(payload);
+    if (result.source === 'sheet') {
+      el.syncStatusPill.className = 'sync-pill live';
+      el.syncStatusPill.textContent = result.message;
+    } else if (result.ok) {
+      el.syncStatusPill.className = 'sync-pill';
+      el.syncStatusPill.textContent = result.message;
+    } else {
+      el.syncStatusPill.className = 'sync-pill warn';
+      el.syncStatusPill.textContent = result.message;
+    }
+    refreshScoresCache();
+  }
+
+  function renderModalScoreboard(meta) {
+    if (meta) {
+      if (meta.source === 'sheet') {
+        el.boardSourceBadge.className = 'sync-pill live';
+        el.boardSourceBadge.textContent = 'Google Sheet Live';
+      } else {
+        el.boardSourceBadge.className = meta.ok ? 'sync-pill' : 'sync-pill warn';
+        el.boardSourceBadge.textContent = meta.ok ? 'Local Storage' : 'Offline Fallback';
+      }
+    }
+
+    const filterNum = boardFilter !== 'all' ? Number(boardFilter) : null;
+    const rows = cachedScores
+      .filter((r) => rowMatchesBand(r, modalBand) && (!filterNum || Number(r.ship) === filterNum))
+      .sort((a, b) => b.score - a.score);
+
+    const currentId = getCleanStudentId();
+    const pb = sheet.getPersonalBest(rows, currentId);
+    if (pb && currentId) {
+      el.pbBanner.style.display = 'flex';
+      el.pbId.textContent = currentId;
+      el.pbScore.textContent = pb.score.toLocaleString();
+      el.pbDetail.textContent = `Ship #${pb.ship} · ${pb.maxMultiple}`;
+    } else {
+      el.pbBanner.style.display = 'none';
+    }
+
+    if (!rows.length) {
+      const bandLabel = modalBand === 'beginner' ? 'P1–P3' : 'P4–P6';
+      el.boardBody.innerHTML = `<tr><td colspan="7" class="empty-state">No ${bandLabel} scores yet. Launch a mission to claim Rank #1!</td></tr>`;
+      return;
+    }
+
+    el.boardBody.innerHTML = rows
+      .slice(0, 10)
+      .map((r, i) => {
+        const rank = i + 1;
+        const rankCls = rank <= 3 ? ` r${rank}` : '';
+        const isMe =
+          currentId &&
+          String(r.studentId).trim().toLowerCase() === currentId.toLowerCase();
+        const shipDef = ships.find((s) => s.num === Number(r.ship));
+        const shipLabel = shipDef ? `#${shipDef.num} ${shipDef.name}` : `#${r.ship}`;
+        return `
+          <tr class="${isMe ? 'me-row' : ''}">
+            <td><span class="rank-badge${rankCls}">${rank}</span></td>
+            <td>${escapeHtml(r.studentId)}</td>
+            <td style="color:${shipDef ? shipDef.glow : '#e0f2fe'};font-weight:700;">${escapeHtml(shipLabel)}</td>
+            <td><strong>${Number(r.score).toLocaleString()}</strong></td>
+            <td>${escapeHtml(r.maxMultiple)}</td>
+            <td>${Number(r.bestStreak)}×</td>
+            <td>${Number(r.accuracy)}%</td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
+  async function loadScoreboard() {
+    el.boardBody.innerHTML = '<tr><td colspan="7" class="empty-state">Loading scores...</td></tr>';
+    const meta = await refreshScoresCache();
+    renderModalScoreboard(meta);
+  }
+
+  function openScoreboard() {
+    audio.unlock();
+    audio.playTap();
+    modalBand = currentGradeMode;
+    document.querySelectorAll('[data-modal-band]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.modalBand === modalBand);
+    });
+    el.boardModal.classList.add('active');
+    loadScoreboard();
+  }
+
+  function bindControls() {
+    el.launchBtn.addEventListener('click', () => launchWithVerification(false));
+    el.studentIdInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.studentIdInput.blur();
+        launchWithVerification(false);
+      }
+    });
+    el.studentIdInput.addEventListener('blur', () => {
+      if (engine.mode === 'hangar' && !el.verifyOverlay.classList.contains('active')) {
+        previewRosterLookup(getCleanStudentId());
+      }
+    });
+
+    el.verifyRetryBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      hideVerifyOverlay();
+      el.studentIdInput.focus();
+      el.studentIdInput.select();
+    });
+    el.verifyCloseBtn.addEventListener('click', () => {
+      audio.playTap();
+      hideVerifyOverlay();
+    });
+
+    el.hbTabBeg.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      hbBand = 'beginner';
+      updateHomeBoardTabs();
+      renderHomeBoard();
+    });
+    el.hbTabStd.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      hbBand = 'standard';
+      updateHomeBoardTabs();
+      renderHomeBoard();
+    });
+    el.hbRefreshBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      refreshScoresCache();
+    });
+
+    document.querySelectorAll('[data-modal-band]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        audio.playTap();
+        modalBand = btn.dataset.modalBand;
+        document.querySelectorAll('[data-modal-band]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.modalBand === modalBand);
+        });
+        renderModalScoreboard(null);
+      });
+    });
+
+    [el.muteBtnHangar, el.muteBtnHud].forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        audio.toggleMute();
+        updateAudioIcons();
+      });
+    });
+
+    [el.bgmBtnHangar, el.bgmBtnHud].forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        audio.toggleBgm();
+        updateAudioIcons();
+      });
+    });
+
+    el.exitBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      engine.setMode('hangar');
+      showScreen('hangar');
+      refreshScoresCache();
+    });
+
+    el.playAgainBtn.addEventListener('click', () => launchWithVerification(true));
+    el.changeShipBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      el.gameOverModal.classList.remove('active');
+      engine.setMode('hangar');
+      showScreen('hangar');
+      refreshScoresCache();
+    });
+
+    el.openBoardBtn.addEventListener('click', openScoreboard);
+    el.goBoardBtn.addEventListener('click', openScoreboard);
+    el.refreshBoardBtn.addEventListener('click', () => {
+      audio.playTap();
+      loadScoreboard();
+    });
+    el.closeBoardBtn.addEventListener('click', () => {
+      audio.playTap();
+      el.boardModal.classList.remove('active');
+    });
+
+    el.saveSheetUrlBtn.addEventListener('click', async () => {
+      sheet.setEndpointUrlOverride(el.sheetUrlInput.value);
+      await loadScoreboard();
+      previewRosterLookup(getCleanStudentId());
+    });
+
+    const bindSteerBtn = (btn, dir) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        audio.unlock();
+        btn.classList.add('pressed');
+        engine.moveLane(dir);
+        setTimeout(() => btn.classList.remove('pressed'), 120);
+      });
+    };
+    bindSteerBtn(el.leftBtn, -1);
+    bindSteerBtn(el.rightBtn, 1);
+
+    let startX = null;
+    let startY = null;
+    let didSwipe = false;
+    let fireInterval = null;
+
+    const stopCanvasFire = () => {
+      if (fireInterval) {
+        clearInterval(fireInterval);
+        fireInterval = null;
+      }
+      startX = null;
+      startY = null;
+    };
+
+    el.canvas.addEventListener('pointerdown', (e) => {
+      if (engine.mode !== 'playing') return;
+      audio.unlock();
+      startX = e.clientX;
+      startY = e.clientY;
+      didSwipe = false;
+      engine.fireLaser();
+      if (!fireInterval) {
+        fireInterval = setInterval(() => {
+          if (engine.mode === 'playing' && !didSwipe) engine.fireLaser();
+        }, 185);
+      }
+    });
+
+    el.canvas.addEventListener('pointermove', (e) => {
+      if (engine.mode !== 'playing' || startX === null) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!didSwipe && Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)) {
+        didSwipe = true;
+        engine.moveLane(dx > 0 ? 1 : -1);
+        startX = e.clientX;
+      }
+    });
+
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((evt) => {
+      el.canvas.addEventListener(evt, stopCanvasFire);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (engine.mode !== 'playing') return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        audio.unlock();
+        engine.moveLane(-1);
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        audio.unlock();
+        engine.moveLane(1);
+      } else if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        e.preventDefault();
+        audio.unlock();
+        engine.fireLaser();
+      }
+    });
+  }
+
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+  initSplash();
+  buildShipGrid();
+  buildBoardFilters();
+  selectShip(currentShipNum);
+  setGradeMode(currentGradeMode, currentGradeLabel, null, false);
+  updateHomeBoardTabs();
+  updateAudioIcons();
+  bindControls();
+  refreshScoresCache();
+})();

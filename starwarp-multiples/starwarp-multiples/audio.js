@@ -1,0 +1,364 @@
+/**
+ * StarWarp: Multiples Run — Studio Web Audio Engine (SFX + Galaxy BGM)
+ * Procedural multi-layered sci-fi sound effects (FM chimes, filtered noise explosions,
+ * laser sweeps, convolution reverb) + energetic low-volume space-arcade synthwave BGM.
+ * 0 KB external audio downloads; rock-solid looping on iPad Safari.
+ */
+(function () {
+  const cfg = window.STARWARP_CONFIG;
+
+  class SpaceAudio {
+    constructor() {
+      this.ctx = null;
+      this.masterGain = null;
+      this.sfxGain = null;
+      this.bgmGain = null;
+      this.reverb = null;
+      this.noiseBuffer = null;
+      this.muted = false;
+      this.bgmMuted = false;
+      this.bgmTimer = null;
+      this.bgmStep = 0;
+      this.bgmSector = 1;
+      this.bgmPlaying = false;
+
+      try {
+        this.muted = localStorage.getItem(cfg.LOCAL_STORAGE_KEYS.MUTED) === '1';
+        this.bgmMuted = localStorage.getItem(cfg.LOCAL_STORAGE_KEYS.BGM_MUTED) === '1';
+      } catch (e) {}
+    }
+
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        try {
+          this.ctx = new AC();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.muted ? 0 : 0.9;
+          this.masterGain.connect(this.ctx.destination);
+
+          this.sfxGain = this.ctx.createGain();
+          this.sfxGain.gain.value = 0.85;
+          this.sfxGain.connect(this.masterGain);
+
+          this.bgmGain = this.ctx.createGain();
+          this.bgmGain.gain.value = this.bgmMuted ? 0 : 0.22; // Exciting yet gentle volume
+          this.bgmGain.connect(this.masterGain);
+
+          this._buildNoiseBuffer();
+          this._buildReverb();
+        } catch (e) {
+          return;
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    _buildNoiseBuffer() {
+      const length = this.ctx.sampleRate * 1.2;
+      const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        // Soft brownish-white mix for punchier explosions & whooshes
+        data[i] = (lastOut + 0.12 * white) / 1.12;
+        lastOut = data[i];
+        data[i] *= 2.4;
+      }
+      this.noiseBuffer = buffer;
+    }
+
+    _buildReverb() {
+      const length = Math.floor(this.ctx.sampleRate * 0.9);
+      const impulse = this.ctx.createBuffer(2, length, this.ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = impulse.getChannelData(ch);
+        for (let i = 0; i < length; i++) {
+          const decay = Math.pow(1 - i / length, 2.8);
+          data[i] = (Math.random() * 2 - 1) * decay * 0.45;
+        }
+      }
+      this.reverb = this.ctx.createConvolver();
+      this.reverb.buffer = impulse;
+      const revGain = this.ctx.createGain();
+      revGain.gain.value = 0.26;
+      this.reverb.connect(revGain);
+      revGain.connect(this.masterGain);
+    }
+
+    setMuted(flag) {
+      this.muted = Boolean(flag);
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.03);
+      }
+      try {
+        localStorage.setItem(cfg.LOCAL_STORAGE_KEYS.MUTED, this.muted ? '1' : '0');
+      } catch (e) {}
+    }
+
+    toggleMute() {
+      this.setMuted(!this.muted);
+      return this.muted;
+    }
+
+    setBgmMuted(flag) {
+      this.bgmMuted = Boolean(flag);
+      if (this.bgmGain && this.ctx) {
+        this.bgmGain.gain.setTargetAtTime(this.bgmMuted ? 0 : 0.22, this.ctx.currentTime, 0.06);
+      }
+      try {
+        localStorage.setItem(cfg.LOCAL_STORAGE_KEYS.BGM_MUTED, this.bgmMuted ? '1' : '0');
+      } catch (e) {}
+    }
+
+    toggleBgm() {
+      this.setBgmMuted(!this.bgmMuted);
+      return this.bgmMuted;
+    }
+
+    setSector(sector) {
+      this.bgmSector = Math.max(1, Math.min(4, sector || 1));
+    }
+
+    _osc(freq, endFreq, dur, type, vol, delay, dest, useReverb) {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime + (delay || 0);
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq && endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), now + dur);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(dest || this.sfxGain);
+      if (useReverb && this.reverb) gain.connect(this.reverb);
+      osc.start(now);
+      osc.stop(now + dur + 0.03);
+    }
+
+    _noise(startFreq, endFreq, dur, q, vol, delay, dest) {
+      if (!this.ctx || !this.noiseBuffer || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime + (delay || 0);
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = q || 1.2;
+      filter.frequency.setValueAtTime(startFreq, now);
+      if (endFreq && endFreq !== startFreq) {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(60, endFreq), now + dur);
+      }
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(dest || this.sfxGain);
+      src.start(now);
+      src.stop(now + dur + 0.04);
+    }
+
+    /* ---------------- SFX ---------------- */
+    playTap() {
+      this._osc(620, 940, 0.065, 'triangle', 0.12, 0, this.sfxGain, true);
+    }
+
+    playShift(dir) {
+      // Filtered air-jet thruster sweep
+      const f1 = dir < 0 ? 520 : 620;
+      const f2 = dir < 0 ? 290 : 1120;
+      this._noise(f1, f2, 0.14, 2.2, 0.22, 0);
+      this._osc(dir < 0 ? 240 : 280, dir < 0 ? 180 : 380, 0.1, 'sine', 0.08, 0);
+    }
+
+    playLaser() {
+      // Classic twin sci-fi plasma cannon pew
+      this._osc(1480, 210, 0.13, 'sawtooth', 0.13, 0, this.sfxGain, false);
+      this._osc(980, 180, 0.11, 'square', 0.06, 0.015, this.sfxGain, true);
+      this._noise(2600, 700, 0.07, 1.8, 0.12, 0);
+    }
+
+    playMeteorBoom(big) {
+      // Heavy sub-bass thump + crunchy debris noise burst
+      const scale = big ? 1.25 : 1.0;
+      this._osc(125, 34, 0.34 * scale, 'triangle', 0.34, 0);
+      this._osc(85, 28, 0.42 * scale, 'sawtooth', 0.16, 0);
+      this._noise(950, 110, 0.38 * scale, 0.85, 0.48, 0);
+      this._noise(2800, 420, 0.22 * scale, 1.4, 0.22, 0.03);
+    }
+
+    playRicochet() {
+      // Crisp metallic ping when a laser deflects off a fireproof comet
+      this._osc(1900, 2950, 0.11, 'triangle', 0.14, 0, this.sfxGain, true);
+      this._osc(1420, 920, 0.16, 'sine', 0.09, 0.02, this.sfxGain, true);
+    }
+
+    playLaunch() {
+      // Turbine ignition + warp jump
+      this._noise(220, 2200, 0.48, 1.5, 0.28, 0);
+      this._osc(110, 520, 0.45, 'sawtooth', 0.14, 0, this.sfxGain, true);
+      this._osc(261.63, 523.25, 0.42, 'triangle', 0.16, 0.12, this.sfxGain, true);
+      this._osc(659.25, 1046.5, 0.48, 'sine', 0.15, 0.24, this.sfxGain, true);
+    }
+
+    playWormholeCorrect(streak) {
+      // Swirling vortex whoosh + shimmering FM chime chord
+      this._noise(300, 2600, 0.28, 2.4, 0.22, 0);
+      const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+      const root = scale[Math.min(Math.max(0, streak - 1), scale.length - 1)];
+      this._osc(root, root * 1.01, 0.28, 'triangle', 0.18, 0.02, this.sfxGain, true);
+      this._osc(root * 1.25, root * 1.26, 0.3, 'sine', 0.14, 0.07, this.sfxGain, true);
+      this._osc(root * 1.5, root * 2.0, 0.36, 'sine', 0.12, 0.12, this.sfxGain, true);
+    }
+
+    playSectorWarp() {
+      this.playLightspeedJump();
+    }
+
+    playLightspeedJump() {
+      // Rising hyperdrive turbine charge
+      this._osc(140, 880, 0.72, 'sawtooth', 0.14, 0, this.sfxGain, true);
+      this._noise(260, 4200, 0.78, 2.2, 0.3, 0);
+      // Punch into lightspeed sub-bass boom!
+      this._osc(130, 28, 0.55, 'sine', 0.42, 0.74, this.sfxGain, false);
+      this._noise(3600, 320, 0.9, 1.0, 0.36, 0.74);
+      // Triumphant arrival fanfare chord
+      const chord = [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+      chord.forEach((n, idx) => {
+        this._osc(n, n * 1.01, 0.75, 'triangle', 0.12, 0.84 + idx * 0.05, this.sfxGain, true);
+      });
+    }
+
+    playTierUp() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => {
+        this._osc(n, n * 1.01, 0.26, 'triangle', 0.15, idx * 0.07, this.sfxGain, true);
+      });
+    }
+
+    playWrong() {
+      // Shield impact crunch + descending warning synth
+      this._osc(190, 62, 0.34, 'sawtooth', 0.22, 0);
+      this._osc(140, 50, 0.38, 'square', 0.09, 0.05);
+      this._noise(620, 120, 0.26, 1.1, 0.26, 0);
+      this._osc(310, 210, 0.16, 'triangle', 0.11, 0.14);
+    }
+
+    playGameOver() {
+      const notes = [392.0, 349.23, 329.63, 261.63, 196.0];
+      notes.forEach((n, idx) => {
+        this._osc(n, n * 0.96, 0.32, 'triangle', 0.14, idx * 0.14, this.sfxGain, true);
+      });
+    }
+
+    /* ---------------- BACKGROUND MUSIC (Energetic Space Synthwave) ---------------- */
+    startBgm() {
+      this.unlock();
+      if (this.bgmPlaying) return;
+      this.bgmPlaying = true;
+      this.bgmStep = 0;
+
+      // Sector chord progressions (Am-F-C-G / Fm-Db-Ab-Eb / Em-C-G-D)
+      const progressions = {
+        1: {
+          bpm: 122,
+          bass: [110, 110, 87.31, 87.31, 130.81, 130.81, 98.0, 98.0],
+          arp: [
+            [440, 523.25, 659.25, 880],
+            [349.23, 440, 523.25, 698.46],
+            [523.25, 659.25, 783.99, 1046.5],
+            [392, 493.88, 587.33, 783.99],
+          ],
+        },
+        2: {
+          bpm: 132,
+          bass: [146.83, 146.83, 116.54, 116.54, 130.81, 130.81, 110, 110],
+          arp: [
+            [587.33, 698.46, 880, 1174.66],
+            [466.16, 587.33, 698.46, 932.33],
+            [523.25, 659.25, 783.99, 1046.5],
+            [440, 523.25, 659.25, 880],
+          ],
+        },
+        3: {
+          bpm: 140,
+          bass: [164.81, 164.81, 130.81, 130.81, 196, 196, 146.83, 146.83],
+          arp: [
+            [659.25, 783.99, 987.77, 1318.5],
+            [523.25, 659.25, 783.99, 1046.5],
+            [783.99, 987.77, 1174.66, 1567.98],
+            [587.33, 739.99, 880, 1174.66],
+          ],
+        },
+        4: {
+          bpm: 148,
+          bass: [110, 110, 130.81, 130.81, 146.83, 146.83, 164.81, 164.81],
+          arp: [
+            [440, 523.25, 659.25, 880],
+            [523.25, 659.25, 783.99, 1046.5],
+            [587.33, 698.46, 880, 1174.66],
+            [659.25, 830.61, 987.77, 1318.5],
+          ],
+        },
+      };
+
+      const scheduleNext = () => {
+        if (!this.bgmPlaying) return;
+        const prog = progressions[this.bgmSector] || progressions[1];
+        const stepMs = (60 / prog.bpm / 4) * 1000; // 16th-note pulse feel at 8th ticks
+        const beat = this.bgmStep % 16;
+        const barIdx = Math.floor(this.bgmStep / 8) % 4;
+        const bassNote = prog.bass[Math.floor(this.bgmStep / 2) % prog.bass.length];
+        const arpChord = prog.arp[barIdx];
+
+        if (this.ctx && this.ctx.state === 'running' && !this.bgmMuted && !this.muted) {
+          // Soft punchy kick on beats 0, 4, 8, 12
+          if (beat % 4 === 0) {
+            this._osc(135, 42, 0.14, 'sine', 0.55, 0, this.bgmGain, false);
+          }
+          // Crisp light hi-hat tick on off-beats
+          if (beat % 2 === 1) {
+            this._noise(6200, 3200, 0.04, 3.0, 0.12, 0, this.bgmGain);
+          }
+          // Rolling synthwave bassline (8th notes)
+          if (beat % 2 === 0) {
+            this._osc(bassNote, bassNote * 0.99, 0.19, 'sawtooth', 0.16, 0, this.bgmGain, false);
+          }
+          // Shimmering space arpeggio
+          const arpNote = arpChord[this.bgmStep % arpChord.length];
+          this._osc(arpNote, arpNote, 0.15, 'triangle', 0.11, 0, this.bgmGain, true);
+
+          // Airy pad swell at the start of every bar
+          if (beat === 0) {
+            this._osc(arpChord[0] * 0.5, arpChord[0] * 0.5, 1.3, 'sine', 0.09, 0, this.bgmGain, true);
+            this._osc(arpChord[2] * 0.5, arpChord[2] * 0.5, 1.3, 'sine', 0.07, 0, this.bgmGain, true);
+          }
+        }
+
+        this.bgmStep++;
+        this.bgmTimer = setTimeout(scheduleNext, stepMs);
+      };
+
+      scheduleNext();
+    }
+
+    stopBgm() {
+      this.bgmPlaying = false;
+      if (this.bgmTimer) {
+        clearTimeout(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+    }
+  }
+
+  window.STARWARP_AUDIO = new SpaceAudio();
+})();

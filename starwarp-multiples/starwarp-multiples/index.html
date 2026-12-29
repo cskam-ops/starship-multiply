@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="StarWarp" />
+  <meta name="theme-color" content="#000000" />
+  <meta
+    name="description"
+    content="StarWarp: Multiples Run — a 3D galaxy spaceship multiplication game for Primary 1–6 optimized for iPad Safari."
+  />
+  <title>StarWarp: Multiples Run</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
+  />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css?v=4.3" />
+</head>
+<body>
+  <!-- DEVELOPER ENTERING LOGO SPLASH (C.M.S. ARCADE) -->
+  <div id="splashScreen" class="splash-screen" role="presentation" aria-label="C.M.S. Arcade">
+    <img src="./assets/entering-logo.jpg?v=4.3" alt="C.M.S. Arcade" class="splash-logo" />
+  </div>
+
+  <canvas id="gameCanvas" aria-label="StarWarp 3D Space Game"></canvas>
+  <div id="hitFlash"></div>
+  <div id="warpFlash"></div>
+  <div id="lightspeedOverlay" aria-hidden="true"></div>
+  <div id="speedUpBanner" role="status" aria-live="polite" aria-hidden="true">
+    <div class="su-kicker">HYPERSPACE JUMP</div>
+    <div class="su-main">SPEED UP!</div>
+    <div id="speedUpSub" class="su-sub">GALAXY 2 · SOLAR FRONTIER · +10% SPEED</div>
+  </div>
+  <div id="feedbackToast" role="status" aria-live="polite"></div>
+
+  <!-- STUDENT ID VERIFICATION / ACCESS DENIED OVERLAY -->
+  <div id="verifyOverlay" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="verifyTitle">
+    <div id="verifyCard" class="verify-card">
+      <div id="verifySpinner" class="verify-spinner" aria-hidden="true">
+        <div class="ring-outer"></div>
+        <div class="ring-inner"></div>
+      </div>
+      <div id="verifyIcon" class="verify-icon" style="display:none;"></div>
+      <h2 id="verifyTitle">Verifying Student ID...</h2>
+      <p id="verifySub">Checking Year 26–27 Google Sheet roster</p>
+      <div id="verifyActions" class="modal-actions" style="display:none;">
+        <button id="verifyRetryBtn" class="btn btn-primary" type="button">Try Again</button>
+        <button id="verifyCloseBtn" class="btn" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HANGAR / SHIP SELECTION SCREEN -->
+  <section id="hangarScreen" class="screen active">
+    <header class="top-bar">
+      <div class="brand">
+        <h1>STARWARP</h1>
+        <div class="subtitle">Multiples Run · Year 26–27</div>
+      </div>
+      <div class="top-actions interactive">
+        <button id="openBoardBtn" class="btn" type="button">Full Board</button>
+        <button id="bgmBtnHangar" class="btn btn-icon" type="button" aria-label="Toggle Music" title="Music">🎶</button>
+        <button id="muteBtnHangar" class="btn btn-icon" type="button" aria-label="Toggle Sound" title="Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Homepage Top 10 Honor Board (P1-P3 vs P4-P6 separated, synced to chosen multiple!) -->
+    <aside id="homeBoardPanel" class="home-board interactive" aria-label="Top 10 Leaderboard">
+      <div class="hb-header">
+        <div>
+          <div class="hb-kicker">TOP 10 HONOR ROLL</div>
+          <div id="hbTitle" class="hb-title">Multiples of 2</div>
+        </div>
+        <button id="hbRefreshBtn" class="hb-refresh" type="button" aria-label="Refresh Honor Roll">↻</button>
+      </div>
+      <div class="hb-tabs" role="tablist">
+        <button id="hbTabBeg" class="hb-tab active" type="button" data-band="beginner">P1–P3</button>
+        <button id="hbTabStd" class="hb-tab" type="button" data-band="standard">P4–P6</button>
+      </div>
+      <ol id="hbList" class="hb-list">
+        <li class="hb-empty">Loading...</li>
+      </ol>
+    </aside>
+
+    <main class="hangar-bottom">
+      <div id="selectedShipBanner" class="selected-ship-banner">
+        <span class="dot" id="shipDot"></span>
+        <strong id="shipTitle">#2 Twin-Dart</strong>
+        <span class="role" id="shipRole">Dual-Hull Interceptor</span>
+      </div>
+
+      <div class="hangar-deck interactive">
+        <div id="shipGrid" class="ship-grid" role="group" aria-label="Choose Battleship Number 2 to 9"></div>
+
+        <div class="mode-row">
+          <span class="auto-mode-note">Mode verified automatically from Google Sheet Column E</span>
+          <span id="gradeCheckBadge" class="grade-badge">Enter Student ID</span>
+        </div>
+
+        <div class="launch-row">
+          <div class="id-field-wrap">
+            <label for="studentIdInput">Student ID</label>
+            <input
+              id="studentIdInput"
+              type="text"
+              maxlength="20"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="s27xxx"
+            />
+          </div>
+          <button id="launchBtn" class="btn btn-primary" type="button">
+            LAUNCH ▶
+          </button>
+        </div>
+        <div id="loginError" class="error-msg"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- GAMEPLAY HUD -->
+  <section id="hudScreen" class="screen">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="pill" aria-label="Shields">
+          <span class="stat-label">Shield</span>
+          <div id="shieldBar" class="shields"></div>
+        </div>
+        <div class="pill">
+          <span class="stat-label">Score</span>
+          <span id="hudScore" class="stat-value">0</span>
+        </div>
+        <div id="streakPill" class="pill" style="display:none;">
+          <span class="stat-label">Streak</span>
+          <span id="hudStreak" class="stat-value" style="color:#fbbf24;">0</span>
+        </div>
+      </div>
+
+      <div class="mission-box">
+        <div id="hudMissionLabel" class="mission-label">Enter Next Multiple</div>
+        <div id="hudEquation" class="mission-equation">2 × 1 = ?</div>
+        <div id="hudPrev" class="mission-prev">Choose the matching wormhole</div>
+      </div>
+
+      <div class="hud-right interactive">
+        <span id="hudSector" class="sector-tag">G1 · AZURE</span>
+        <span id="hudModeBadge" class="speed-tier-tag">P1–P3</span>
+        <button id="bgmBtnHud" class="btn btn-icon" type="button" aria-label="Toggle Music" title="Music">🎶</button>
+        <button id="muteBtnHud" class="btn btn-icon" type="button" aria-label="Toggle Sound" title="Sound">🔊</button>
+        <button id="exitBtn" class="btn" type="button">Exit</button>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <button id="leftBtn" class="steer-btn interactive" type="button" aria-label="Move Left">◀</button>
+      <div id="controlHint" class="control-hint">Tap anywhere on screen to FIRE · Use ◀ ▶ to steer</div>
+      <button id="rightBtn" class="steer-btn interactive" type="button" aria-label="Move Right">▶</button>
+    </div>
+  </section>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameOverModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="goTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="goTitle">Mission Complete!</h2>
+        <span id="goShipBadge" class="speed-tier-tag">Ship #2</span>
+      </div>
+
+      <div class="summary-score-hero">
+        <div class="stat-label" id="goPlayerLabel">Pilot</div>
+        <div id="goScore" class="big-score">0</div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary-stat">
+          <div id="goMaxMult" class="val">-</div>
+          <div class="lbl">Highest Gate</div>
+        </div>
+        <div class="summary-stat">
+          <div id="goCorrect" class="val">0</div>
+          <div class="lbl">Correct</div>
+        </div>
+        <div class="summary-stat">
+          <div id="goMeteors" class="val">0</div>
+          <div class="lbl">Meteors Hit</div>
+        </div>
+        <div class="summary-stat">
+          <div id="goStreak" class="val">0</div>
+          <div class="lbl">Best Streak</div>
+        </div>
+        <div class="summary-stat">
+          <div id="goAccuracy" class="val">0%</div>
+          <div class="lbl">Accuracy</div>
+        </div>
+        <div class="summary-stat">
+          <div id="goSector" class="val">G1</div>
+          <div class="lbl">Galaxy Reached</div>
+        </div>
+      </div>
+
+      <div id="syncStatusPill" class="sync-pill">Saving score...</div>
+
+      <div class="modal-actions">
+        <button id="playAgainBtn" class="btn btn-primary" type="button">Play Again</button>
+        <button id="changeShipBtn" class="btn" type="button">Change Ship</button>
+        <button id="goBoardBtn" class="btn btn-amber" type="button">Scoreboard</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL SCOREBOARD MODAL -->
+  <div id="boardModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
+    <div class="modal-card wide">
+      <div class="modal-header">
+        <h2 id="boardTitle">Galaxy Scoreboard</h2>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="boardSourceBadge" class="sync-pill">Local</span>
+          <button id="refreshBoardBtn" class="btn btn-icon" type="button" aria-label="Refresh Scoreboard">↻</button>
+          <button id="closeBoardBtn" class="btn btn-icon" type="button" aria-label="Close Scoreboard">✕</button>
+        </div>
+      </div>
+
+      <div class="board-band-tabs" role="tablist" aria-label="Grade Group">
+        <button class="filter-chip active" type="button" data-modal-band="beginner">P1–P3 · Beginner</button>
+        <button class="filter-chip" type="button" data-modal-band="standard">P4–P6 · Standard</button>
+      </div>
+
+      <div id="boardFilters" class="filter-strip" role="tablist" aria-label="Filter by Ship"></div>
+
+      <div id="pbBanner" class="pb-banner" style="display:none;">
+        <span>Your Best (<strong id="pbId">-</strong>): <strong id="pbScore">0</strong> pts</span>
+        <span id="pbDetail">-</span>
+      </div>
+
+      <div class="board-wrap">
+        <table class="board-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Student ID</th>
+              <th>Ship</th>
+              <th>Score</th>
+              <th>Highest</th>
+              <th>Streak</th>
+              <th>Acc.</th>
+            </tr>
+          </thead>
+          <tbody id="boardBody">
+            <tr><td colspan="7" class="empty-state">Loading scores...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="teacher-settings">
+        <summary>Teacher Setup · Google Sheet Connection</summary>
+        <div style="font-size:12px;color:#94a3b8;line-height:1.45;">
+          Target Sheet ID: <code>1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY</code> (Year
+          <code>26-27</code> Col A · Student ID Col B · Grade Col E). Deploy updated
+          <code>apps-script/Code.gs</code> as a Web App and verify your <code>/exec</code> URL:
+        </div>
+        <input
+          id="sheetUrlInput"
+          type="url"
+          placeholder="https://script.google.com/macros/s/.../exec"
+        />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="saveSheetUrlBtn" class="btn" type="button">Save &amp; Test Sync</button>
+          <a
+            class="btn"
+            href="https://docs.google.com/spreadsheets/d/1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY/edit?gid=0#gid=0"
+            target="_blank"
+            rel="noopener noreferrer"
+            style="text-decoration:none;"
+          >Open Google Sheet ↗</a>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <script src="./lib/three.min.js?v=4.3"></script>
+  <script src="./config.js?v=4.3"></script>
+  <script src="./audio.js?v=4.3"></script>
+  <script src="./sheet.js?v=4.3"></script>
+  <script src="./ships.js?v=4.3"></script>
+  <script src="./game.js?v=4.3"></script>
+  <script src="./app.js?v=4.3"></script>
+</body>
+</html>
