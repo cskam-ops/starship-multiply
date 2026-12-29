@@ -1,11 +1,12 @@
 /**
- * StarWarp: Multiples Run — Three.js 3D Space Runner Engine (v2)
+ * StarWarp: Multiples Run — Three.js 3D Space Runner Engine (v3)
  * Features:
- * - 3 distinct Galaxy Sectors (Multiples 1-10, 11-20, 21+) with +10% sector speed boosts
- * - Beginner (P1-P3, 20% slower) & Standard (P4-P6) grade modes
- * - Shining volumetric vortex wormholes with additive halo & orbiting energy shards
- * - Dramatic hyperspace wormhole entry tunnel & flash VFX
- * - Twin plasma laser firing & rocky meteor obstacles to blast along the way
+ * - Realistic dual-layer swirling vortex wormholes (assets/wormhole.jpg)
+ * - 3 distinct Galaxy Sectors with COMPLETELY DIFFERENT planets & dynamic orbits
+ * - More meteors: 1-10 -> 1-2 meteors | 11-20 -> 1-4 meteors | 21+ -> 2-4 + fireproof comets
+ * - Fireproof shooting meteors (undestructible, laser ricochet sparks, must dodge!)
+ * - Clean horizontal hangar turntable & hidden track on homepage
+ * - Grade speed scaling (P1-P3: 20% slower, P4-P6: normal) + Sector scaling (+10%, +21%)
  */
 (function () {
   const cfg = window.STARWARP_CONFIG;
@@ -26,13 +27,9 @@
         { x: 110, y: 110, r: 155, col: 'rgba(14, 116, 144, 0.38)' },
         { x: 370, y: 80, r: 145, col: 'rgba(37, 99, 235, 0.30)' },
         { x: 260, y: 155, r: 170, col: 'rgba(2, 132, 199, 0.25)' },
-        { x: 430, y: 150, r: 120, col: 'rgba(234, 88, 12, 0.16)' },
+        { x: 430, y: 150, r: 120, col: 'rgba(234, 88, 12, 0.14)' },
         { x: 60, y: 175, r: 110, col: 'rgba(20, 184, 166, 0.22)' },
       ],
-      planetStops: ['#0f3d5e', '#1d6f8a', '#e2b07e', '#0e7490', '#fb923c', '#1e3a5f', '#091529'],
-      ringColor: 0x7dd3fc,
-      moonColor: 0xe2e8f0,
-      moonEmissive: 0x0c4a6e,
       railColor: 0x38bdf8,
       outerRailColor: 0xf59e0b,
       chevronColor: 'rgba(56, 189, 248, 0.62)',
@@ -40,6 +37,7 @@
       starColor: 0xe0f2fe,
       floorColor: 0x06142e,
       astColor: 0x64748b,
+      vortexOuterTint: 0x7dd3fc,
     },
     {
       id: 2,
@@ -48,15 +46,11 @@
       skyBg: '#12040d',
       clouds: [
         { x: 120, y: 95, r: 165, col: 'rgba(225, 29, 72, 0.34)' },
-        { x: 365, y: 115, r: 160, col: 'rgba(234, 88, 12, 0.36)' },
-        { x: 245, y: 155, r: 185, col: 'rgba(245, 158, 11, 0.24)' },
+        { x: 365, y: 115, r: 160, col: 'rgba(234, 88, 12, 0.38)' },
+        { x: 245, y: 155, r: 185, col: 'rgba(245, 158, 11, 0.26)' },
         { x: 440, y: 65, r: 130, col: 'rgba(190, 18, 60, 0.28)' },
         { x: 60, y: 175, r: 120, col: 'rgba(251, 146, 60, 0.25)' },
       ],
-      planetStops: ['#7c2d12', '#ea580c', '#fde047', '#9f1239', '#fb923c', '#450a0a', '#1c050a'],
-      ringColor: 0xfdba74,
-      moonColor: 0xfef3c7,
-      moonEmissive: 0x9a3412,
       railColor: 0xf97316,
       outerRailColor: 0xfde047,
       chevronColor: 'rgba(251, 191, 36, 0.65)',
@@ -64,6 +58,7 @@
       starColor: 0xffedd5,
       floorColor: 0x210812,
       astColor: 0x7c5a52,
+      vortexOuterTint: 0xfdba74,
     },
     {
       id: 3,
@@ -71,16 +66,12 @@
       fog: 0x031719,
       skyBg: '#020e12',
       clouds: [
-        { x: 100, y: 105, r: 170, col: 'rgba(16, 185, 129, 0.36)' },
-        { x: 380, y: 95, r: 155, col: 'rgba(6, 182, 212, 0.34)' },
-        { x: 255, y: 145, r: 180, col: 'rgba(52, 211, 153, 0.24)' },
+        { x: 100, y: 105, r: 170, col: 'rgba(16, 185, 129, 0.38)' },
+        { x: 380, y: 95, r: 155, col: 'rgba(6, 182, 212, 0.36)' },
+        { x: 255, y: 145, r: 180, col: 'rgba(52, 211, 153, 0.25)' },
         { x: 430, y: 160, r: 130, col: 'rgba(250, 204, 21, 0.16)' },
         { x: 75, y: 175, r: 125, col: 'rgba(13, 148, 136, 0.32)' },
       ],
-      planetStops: ['#064e3b', '#10b981', '#a7f3d0', '#0e7490', '#2dd4bf', '#134e4a', '#022c22'],
-      ringColor: 0x6ee7b7,
-      moonColor: 0xd1fae5,
-      moonEmissive: 0x065f46,
       railColor: 0x34d399,
       outerRailColor: 0x22d3ee,
       chevronColor: 'rgba(52, 211, 153, 0.68)',
@@ -88,6 +79,7 @@
       starColor: 0xecfdf5,
       floorColor: 0x031c1b,
       astColor: 0x527572,
+      vortexOuterTint: 0x6ee7b7,
     },
   ];
 
@@ -106,34 +98,91 @@
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 512, 256);
     });
-
-    // Subtle galaxy band dust speckles
-    for (let i = 0; i < 120; i++) {
-      const x = Math.random() * 512;
-      const y = Math.random() * 256;
-      const a = 0.25 + Math.random() * 0.55;
-      ctx.fillStyle = `rgba(255,255,255,${a})`;
-      ctx.fillRect(x, y, 1.5, 1.5);
+    for (let i = 0; i < 140; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.55})`;
+      ctx.fillRect(Math.random() * 512, Math.random() * 256, 1.5, 1.5);
     }
-
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
     return tex;
   }
 
-  function makePlanetTexture(sector) {
+  function makeBandedPlanetTexture(stops) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 128;
     const ctx = c.getContext('2d');
     const grad = ctx.createLinearGradient(0, 0, 0, 128);
-    const stops = sector.planetStops;
     stops.forEach((col, i) => grad.addColorStop(i / (stops.length - 1), col));
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 128);
     for (let i = 0; i < 18; i++) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.12)';
       ctx.fillRect(0, i * 7.2, 256, 3 + (i % 3));
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeLavaPlanetTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 64, 15, 128, 64, 150);
+    g.addColorStop(0, '#7c2d12');
+    g.addColorStop(0.55, '#450a0a');
+    g.addColorStop(1, '#1c050a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+
+    // Glowing molten magma rivers
+    for (let i = 0; i < 18; i++) {
+      ctx.beginPath();
+      let x = Math.random() * 256;
+      let y = Math.random() * 128;
+      ctx.moveTo(x, y);
+      for (let s = 0; s < 6; s++) {
+        x += (Math.random() - 0.5) * 44;
+        y += (Math.random() - 0.5) * 24;
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(251, 146, 60, 0.85)' : 'rgba(254, 240, 138, 0.75)';
+      ctx.lineWidth = 2 + (i % 3);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeCrystalPlanetTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 256, 128);
+    g.addColorStop(0, '#022c22');
+    g.addColorStop(0.35, '#0d9488');
+    g.addColorStop(0.55, '#34d399');
+    g.addColorStop(0.8, '#0891b2');
+    g.addColorStop(1, '#082f49');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+
+    // Luminous aurora latitude ribbons
+    for (let i = 0; i < 9; i++) {
+      ctx.beginPath();
+      const baseY = 12 + i * 13;
+      for (let x = 0; x <= 256; x += 16) {
+        const y = baseY + Math.sin(x * 0.05 + i) * 5;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(167, 243, 208, 0.45)' : 'rgba(103, 232, 249, 0.4)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
     }
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
@@ -160,58 +209,23 @@
     return tex;
   }
 
-  function makeVortexTexture() {
+  function makeFallbackVortexTexture() {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d');
-    const cx = 128;
-    const cy = 128;
-
-    const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 126);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
-    grad.addColorStop(0.2, 'rgba(125, 211, 252, 0.96)');
-    grad.addColorStop(0.45, 'rgba(14, 165, 233, 0.88)');
-    grad.addColorStop(0.75, 'rgba(6, 182, 212, 0.45)');
-    grad.addColorStop(1, 'rgba(4, 8, 26, 0)');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, 256, 256);
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    for (let arm = 0; arm < 6; arm++) {
-      ctx.rotate((Math.PI * 2) / 6);
-      ctx.beginPath();
-      for (let t = 0; t < 44; t++) {
-        const angle = t * 0.145;
-        const r = 8 + t * 2.6;
-        const px = Math.cos(angle) * r;
-        const py = Math.sin(angle) * r;
-        if (t === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.strokeStyle =
-        arm % 3 === 0
-          ? 'rgba(255, 255, 255, 0.9)'
-          : arm % 3 === 1
-          ? 'rgba(254, 240, 138, 0.72)'
-          : 'rgba(103, 232, 249, 0.78)';
-      ctx.lineWidth = arm % 3 === 0 ? 5.5 : 4;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      // Twinkling vortex sparks along the arms
-      for (let s = 12; s < 42; s += 10) {
-        const ang = s * 0.145;
-        const rad = 8 + s * 2.6;
-        ctx.beginPath();
-        ctx.arc(Math.cos(ang) * rad, Math.sin(ang) * rad, 3.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-
+    const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 122);
+    g.addColorStop(0, '#000000');
+    g.addColorStop(0.1, '#ffffff');
+    g.addColorStop(0.35, '#38bdf8');
+    g.addColorStop(0.7, '#0c4a6e');
+    g.addColorStop(1, '#000000');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(128, 128, 124, 0, Math.PI * 2);
+    ctx.fill();
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
     return tex;
@@ -223,9 +237,9 @@
     c.height = 256;
     const ctx = c.getContext('2d');
     const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 126);
-    g.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-    g.addColorStop(0.28, 'rgba(56, 189, 248, 0.58)');
-    g.addColorStop(0.58, 'rgba(251, 191, 36, 0.22)');
+    g.addColorStop(0, 'rgba(224, 242, 254, 0.72)');
+    g.addColorStop(0.32, 'rgba(56, 189, 248, 0.42)');
+    g.addColorStop(0.65, 'rgba(14, 116, 144, 0.16)');
     g.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 256);
@@ -241,13 +255,14 @@
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 256, 256);
 
-    const bg = ctx.createRadialGradient(128, 128, 16, 128, 128, 92);
-    bg.addColorStop(0, 'rgba(3, 9, 26, 0.96)');
-    bg.addColorStop(0.72, 'rgba(8, 28, 60, 0.9)');
-    bg.addColorStop(1, 'rgba(8, 28, 60, 0)');
+    // Subtle dark eye halo so white digits pop over the luminous vortex
+    const bg = ctx.createRadialGradient(128, 128, 14, 128, 128, 78);
+    bg.addColorStop(0, 'rgba(2, 8, 22, 0.9)');
+    bg.addColorStop(0.62, 'rgba(4, 18, 42, 0.6)');
+    bg.addColorStop(1, 'rgba(4, 18, 42, 0)');
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.arc(128, 128, 92, 0, Math.PI * 2);
+    ctx.arc(128, 128, 78, 0, Math.PI * 2);
     ctx.fill();
 
     const text = String(value);
@@ -257,7 +272,7 @@
     ctx.textBaseline = 'middle';
 
     ctx.lineWidth = 14;
-    ctx.strokeStyle = '#083344';
+    ctx.strokeStyle = 'rgba(2, 24, 48, 0.95)';
     ctx.strokeText(text, 128, 134);
 
     ctx.fillStyle = '#ffffff';
@@ -268,11 +283,66 @@
     return tex;
   }
 
-  function createMeteorMesh(hp) {
+  function createMeteorMesh(hp, isFireproof) {
     const group = new THREE.Group();
-    const isArmored = hp >= 2;
-    const geo = new THREE.DodecahedronGeometry(isArmored ? 1.05 : 0.88, 0);
-    // Slightly irregular craggy rock silhouette
+    const isArmored = hp >= 2 && !isFireproof;
+
+    if (isFireproof) {
+      // Unmistakable FIREPROOF shooting comet: metallic dark obsidian-violet + glowing magenta shield + blazing tail!
+      const coreGeo = new THREE.OctahedronGeometry(0.96, 0);
+      const rockMat = new THREE.MeshPhongMaterial({
+        color: 0x3b0764,
+        emissive: 0xe11d48,
+        emissiveIntensity: 0.68,
+        flatShading: true,
+        shininess: 90,
+        specular: 0xf0abfc,
+      });
+      const rock = new THREE.Mesh(coreGeo, rockMat);
+      group.add(rock);
+
+      // Rotating armored hazard cage ring
+      const warnRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.22, 0.085, 6, 6),
+        new THREE.MeshBasicMaterial({
+          color: 0xf43f5e,
+          transparent: true,
+          opacity: 0.92,
+        })
+      );
+      group.add(warnRing);
+
+      const shieldAura = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.16, 0),
+        new THREE.MeshBasicMaterial({
+          color: 0xe879f9,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.45,
+        })
+      );
+      group.add(shieldAura);
+
+      // Blazing comet plasma tail trailing behind (-Z)
+      const tail = new THREE.Mesh(
+        new THREE.ConeGeometry(0.85, 4.6, 8),
+        new THREE.MeshBasicMaterial({
+          color: 0xf43f5e,
+          transparent: true,
+          opacity: 0.52,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      tail.rotation.x = -Math.PI / 2;
+      tail.position.z = -2.5;
+      group.add(tail);
+
+      return { group, rock, rockMat, warnRing, shieldAura, isFireproof: true };
+    }
+
+    // Standard blastable rocky meteor
+    const geo = new THREE.DodecahedronGeometry(isArmored ? 1.02 : 0.86, 0);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const f = 0.84 + ((i * 17) % 11) * 0.032;
@@ -283,25 +353,24 @@
     const rockMat = new THREE.MeshPhongMaterial({
       color: isArmored ? 0x7c2d12 : 0x57534e,
       emissive: isArmored ? 0xd97706 : 0x9a3412,
-      emissiveIntensity: isArmored ? 0.42 : 0.28,
+      emissiveIntensity: isArmored ? 0.45 : 0.3,
       flatShading: true,
       shininess: 22,
     });
     const rock = new THREE.Mesh(geo, rockMat);
     group.add(rock);
 
-    // Glowing fiery ring so kids spot incoming meteors immediately
     const warnRing = new THREE.Mesh(
-      new THREE.TorusGeometry(isArmored ? 1.3 : 1.12, 0.06, 6, 18),
+      new THREE.TorusGeometry(isArmored ? 1.24 : 1.08, 0.055, 6, 18),
       new THREE.MeshBasicMaterial({
-        color: isArmored ? 0xfbbf24 : 0xfb7185,
+        color: isArmored ? 0xfbbf24 : 0xfb923c,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.72,
       })
     );
     group.add(warnRing);
 
-    return { group, rock, rockMat, warnRing };
+    return { group, rock, rockMat, warnRing, isFireproof: false };
   }
 
   class StarWarpEngine {
@@ -310,9 +379,9 @@
       this.cb = callbacks || {};
       this.mode = 'hangar';
       this.selectedShipNum = 2;
-      this.gradeMode = 'beginner'; // 'beginner' (P1-P3) | 'standard' (P4-P6)
+      this.gradeMode = 'beginner';
       this.gradeLabel = 'P1–P3';
-      this.sector = 1; // 1 (1-10) | 2 (11-20) | 3 (21+)
+      this.sector = 1;
       this.lane = 1;
       this.shipX = 0;
       this.shipBank = 0;
@@ -325,7 +394,7 @@
       this.attempts = 0;
       this.streak = 0;
       this.bestStreak = 0;
-      this.speed = cfg.BASE_SPEED;
+      this.speed = cfg.BASE_SPEED || 20;
       this.tier = 1;
       this.startTimeMs = 0;
       this.lastCorrectLane = -1;
@@ -353,6 +422,7 @@
       this._bindResize();
       this.applySectorTheme(1, false);
       this.setShip(this.selectedShipNum);
+      this.setMode('hangar');
       this._startLoop();
     }
 
@@ -363,7 +433,7 @@
         powerPreference: 'high-performance',
         alpha: false,
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.MAX_PIXEL_RATIO));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.MAX_PIXEL_RATIO || 1.5));
       this.renderer.setSize(window.innerWidth, window.innerHeight, false);
       this.renderer.setClearColor(0x030714, 1);
       this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -380,8 +450,7 @@
         260
       );
 
-      const hemi = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 1.15);
-      this.scene.add(hemi);
+      this.scene.add(new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 1.15));
       const key = new THREE.DirectionalLight(0xfff7ed, 1.4);
       key.position.set(10, 18, 12);
       this.scene.add(key);
@@ -389,14 +458,31 @@
       rim.position.set(-14, 6, -18);
       this.scene.add(rim);
 
-      // Pre-build textures for all 3 galaxy sectors for zero stutter on warp!
       this.sectorTextures = SECTORS.map((s) => ({
         sky: makeNebulaSkyTexture(s),
-        planet: makePlanetTexture(s),
         chevron: makeChevronTexture(s.chevronColor),
       }));
 
-      this.vortexTex = makeVortexTexture();
+      // Load user's gorgeous realistic vortex wormhole image (19 KB JPEG!) with safe fallback
+      this.vortexTex = makeFallbackVortexTexture();
+      const loader = new THREE.TextureLoader();
+      loader.load(
+        './assets/wormhole.jpg',
+        (tex) => {
+          this.vortexTex = tex;
+          if (this.activeWave) {
+            this.activeWave.portals.forEach((p) => {
+              p.vortex.material.map = tex;
+              p.vortex.material.needsUpdate = true;
+              p.vortexOuter.material.map = tex;
+              p.vortexOuter.material.needsUpdate = true;
+            });
+          }
+        },
+        undefined,
+        () => {}
+      );
+
       this.glowHaloTex = makeGlowHaloTexture();
 
       // Sky dome
@@ -408,40 +494,180 @@
       this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(185, 20, 14), this.skyMat);
       this.scene.add(this.skyDome);
 
-      // Ringed gas giant
-      this.planetGroup = new THREE.Group();
-      this.planetMat = new THREE.MeshPhongMaterial({
-        map: this.sectorTextures[0].planet,
-        shininess: 18,
-        fog: false,
-      });
-      const planet = new THREE.Mesh(new THREE.SphereGeometry(14, 22, 16), this.planetMat);
-      this.planetGroup.add(planet);
+      // Build 3 COMPLETELY DIFFERENT planetary backdrops (one per Galaxy Sector!)
+      this.planetSets = [];
 
-      this.planetRingMat = new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc,
-        transparent: true,
-        opacity: 0.36,
-        side: THREE.DoubleSide,
-        fog: false,
-      });
-      const planetRing = new THREE.Mesh(new THREE.RingGeometry(18, 28, 40), this.planetRingMat);
-      planetRing.rotation.x = Math.PI / 2.4;
-      planetRing.rotation.y = 0.25;
-      this.planetGroup.add(planetRing);
-      this.planetGroup.position.set(42, 26, -142);
-      this.scene.add(this.planetGroup);
+      // --- Sector 1: Ringed blue-amber Gas Giant (upper-right) + icy moon (upper-left) ---
+      const pSet1 = new THREE.Group();
+      const s1Giant = new THREE.Group();
+      const s1Body = new THREE.Mesh(
+        new THREE.SphereGeometry(13.5, 22, 16),
+        new THREE.MeshPhongMaterial({
+          map: makeBandedPlanetTexture([
+            '#0f3d5e', '#1d6f8a', '#e2b07e', '#0e7490', '#fb923c', '#1e3a5f', '#091529',
+          ]),
+          shininess: 18,
+          fog: false,
+        })
+      );
+      s1Giant.add(s1Body);
+      const s1Ring = new THREE.Mesh(
+        new THREE.RingGeometry(17.5, 27, 42),
+        new THREE.MeshBasicMaterial({
+          color: 0x7dd3fc,
+          transparent: true,
+          opacity: 0.36,
+          side: THREE.DoubleSide,
+          fog: false,
+        })
+      );
+      s1Ring.rotation.x = Math.PI / 2.4;
+      s1Ring.rotation.y = 0.25;
+      s1Giant.add(s1Ring);
+      s1Giant.position.set(42, 26, -142);
+      pSet1.add(s1Giant);
 
-      // Moon
-      this.moonMat = new THREE.MeshPhongMaterial({
-        color: 0xe2e8f0,
-        emissive: 0x0c4a6e,
-        emissiveIntensity: 0.35,
-        fog: false,
-      });
-      this.moon = new THREE.Mesh(new THREE.SphereGeometry(6.5, 16, 12), this.moonMat);
-      this.moon.position.set(-46, 22, -135);
-      this.scene.add(this.moon);
+      const s1Moon = new THREE.Mesh(
+        new THREE.SphereGeometry(6.2, 16, 12),
+        new THREE.MeshPhongMaterial({
+          color: 0xe2e8f0,
+          emissive: 0x0c4a6e,
+          emissiveIntensity: 0.35,
+          fog: false,
+        })
+      );
+      s1Moon.position.set(-46, 22, -134);
+      pSet1.add(s1Moon);
+      pSet1.userData = { bodyA: s1Giant, bodyB: s1Moon, baseAx: 42, baseAy: 26, baseBx: -46, baseBy: 22 };
+      this.scene.add(pSet1);
+      this.planetSets.push(pSet1);
+
+      // --- Sector 2: Ringless Blazing Lava Planet (lower-left) + Golden Binary Sun (upper-right) ---
+      const pSet2 = new THREE.Group();
+      const s2Lava = new THREE.Mesh(
+        new THREE.SphereGeometry(20, 24, 18),
+        new THREE.MeshPhongMaterial({
+          map: makeLavaPlanetTexture(),
+          emissive: 0x9a3412,
+          emissiveIntensity: 0.45,
+          shininess: 10,
+          fog: false,
+        })
+      );
+      s2Lava.position.set(-44, 10, -132);
+      pSet2.add(s2Lava);
+
+      const s2SunGroup = new THREE.Group();
+      const s2Sun = new THREE.Mesh(
+        new THREE.SphereGeometry(10.5, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, fog: false })
+      );
+      s2SunGroup.add(s2Sun);
+      const s2Corona = new THREE.Mesh(
+        new THREE.PlaneGeometry(52, 52),
+        new THREE.MeshBasicMaterial({
+          map: this.glowHaloTex,
+          color: 0xf97316,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        })
+      );
+      s2SunGroup.add(s2Corona);
+      const s2OrbitMoon = new THREE.Mesh(
+        new THREE.SphereGeometry(3.8, 14, 12),
+        new THREE.MeshPhongMaterial({
+          color: 0xfdba74,
+          emissive: 0x7c2d12,
+          emissiveIntensity: 0.3,
+          fog: false,
+        })
+      );
+      s2OrbitMoon.position.set(-18, -5, 10);
+      s2SunGroup.add(s2OrbitMoon);
+      s2SunGroup.position.set(48, 34, -148);
+      pSet2.add(s2SunGroup);
+      pSet2.visible = false;
+      pSet2.userData = { bodyA: s2Lava, bodyB: s2SunGroup, baseAx: -44, baseAy: 10, baseBx: 48, baseBy: 34 };
+      this.scene.add(pSet2);
+      this.planetSets.push(pSet2);
+
+      // --- Sector 3: Vertical Split-Ring Emerald Exoplanet (upper-left) + Cyan Crystal Moon (right) ---
+      const pSet3 = new THREE.Group();
+      const s3Exo = new THREE.Group();
+      const s3Core = new THREE.Mesh(
+        new THREE.SphereGeometry(15, 24, 18),
+        new THREE.MeshPhongMaterial({
+          map: makeCrystalPlanetTexture(),
+          emissive: 0x065f46,
+          emissiveIntensity: 0.38,
+          shininess: 35,
+          fog: false,
+        })
+      );
+      s3Exo.add(s3Core);
+      const s3Ring1 = new THREE.Mesh(
+        new THREE.RingGeometry(19, 23.5, 42),
+        new THREE.MeshBasicMaterial({
+          color: 0x6ee7b7,
+          transparent: true,
+          opacity: 0.42,
+          side: THREE.DoubleSide,
+          fog: false,
+        })
+      );
+      s3Ring1.rotation.x = Math.PI / 3.2;
+      s3Ring1.rotation.y = -0.65;
+      s3Exo.add(s3Ring1);
+      const s3Ring2 = new THREE.Mesh(
+        new THREE.RingGeometry(25.5, 29, 42),
+        new THREE.MeshBasicMaterial({
+          color: 0x22d3ee,
+          transparent: true,
+          opacity: 0.28,
+          side: THREE.DoubleSide,
+          fog: false,
+        })
+      );
+      s3Ring2.rotation.x = Math.PI / 3.2;
+      s3Ring2.rotation.y = -0.65;
+      s3Exo.add(s3Ring2);
+      s3Exo.position.set(-40, 29, -142);
+      pSet3.add(s3Exo);
+
+      const s3MoonGroup = new THREE.Group();
+      const s3Moon = new THREE.Mesh(
+        new THREE.OctahedronGeometry(7.2, 1),
+        new THREE.MeshPhongMaterial({
+          color: 0xa7f3d0,
+          emissive: 0x0891b2,
+          emissiveIntensity: 0.55,
+          flatShading: true,
+          fog: false,
+        })
+      );
+      s3MoonGroup.add(s3Moon);
+      const s3Aura = new THREE.Mesh(
+        new THREE.PlaneGeometry(26, 26),
+        new THREE.MeshBasicMaterial({
+          map: this.glowHaloTex,
+          color: 0x34d399,
+          transparent: true,
+          opacity: 0.5,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        })
+      );
+      s3MoonGroup.add(s3Aura);
+      s3MoonGroup.position.set(52, 18, -135);
+      pSet3.add(s3MoonGroup);
+      pSet3.visible = false;
+      pSet3.userData = { bodyA: s3Exo, bodyB: s3MoonGroup, baseAx: -40, baseAy: 29, baseBx: 52, baseBy: 18 };
+      this.scene.add(pSet3);
+      this.planetSets.push(pSet3);
 
       // Stars
       const starCount = 460;
@@ -559,7 +785,7 @@
         this.asteroids.push(m);
       }
 
-      // Hangar turntable ring
+      // Horizontal Hangar turntable ring
       this.hangarRing = new THREE.Group();
       const ringA = new THREE.Mesh(
         new THREE.TorusGeometry(3.25, 0.08, 8, 48),
@@ -576,7 +802,7 @@
       this.hangarRing.position.set(0, -1.25, 0);
       this.scene.add(this.hangarRing);
 
-      // Ship container & muzzle light flash
+      // Ship container & muzzle flash
       this.shipContainer = new THREE.Group();
       this.muzzleSprite = new THREE.Mesh(
         new THREE.PlaneGeometry(1.9, 1.9),
@@ -593,7 +819,6 @@
       this.shipContainer.add(this.muzzleSprite);
       this.scene.add(this.shipContainer);
 
-      // Wave, Meteor & Laser groups
       this.waveGroup = new THREE.Group();
       this.scene.add(this.waveGroup);
       this.meteorGroup = new THREE.Group();
@@ -603,7 +828,7 @@
 
       // Particle burst pool
       const pGeo = new THREE.OctahedronGeometry(0.24, 0);
-      for (let i = 0; i < 64; i++) {
+      for (let i = 0; i < 68; i++) {
         const p = new THREE.Mesh(
           pGeo,
           new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0 })
@@ -624,7 +849,7 @@
         this.shockwaves.push({ mesh: ring, life: 0, maxLife: 0.55 });
       }
 
-      // Hyperspace wormhole entry tunnel rings (fly right around camera!)
+      // Hyperspace wormhole entry tunnel rings
       for (let i = 0; i < 4; i++) {
         const tr = new THREE.Mesh(
           new THREE.TorusGeometry(3.2, 0.18, 10, 36),
@@ -647,7 +872,7 @@
         const w = window.innerWidth;
         const h = Math.max(1, window.innerHeight);
         this.camera.aspect = w / h;
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.MAX_PIXEL_RATIO));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.MAX_PIXEL_RATIO || 1.5));
         this.renderer.setSize(w, h, false);
         this.camera.updateProjectionMatrix();
       };
@@ -685,11 +910,12 @@
       this.renderer.setClearColor(s.fog, 1);
       this.skyMat.map = tex.sky;
       this.skyMat.needsUpdate = true;
-      this.planetMat.map = tex.planet;
-      this.planetMat.needsUpdate = true;
-      this.planetRingMat.color.setHex(s.ringColor);
-      this.moonMat.color.setHex(s.moonColor);
-      this.moonMat.emissive.setHex(s.moonEmissive);
+
+      // Switch ENTIRE planetary backdrop!
+      this.planetSets.forEach((ps, i) => {
+        ps.visible = i === idx;
+      });
+
       this.railMat.color.setHex(s.railColor);
       this.outerRailMat.color.setHex(s.outerRailColor);
       this.chevMat.map = tex.chevron;
@@ -704,11 +930,11 @@
         audio.playSectorWarp();
         this._triggerWormholeTunnel(s.railColor);
         if (this.cb.onFeedback) {
-          const pct = s.id === 2 ? '+10% SPEED' : '+21% SPEED';
-          this.cb.onFeedback({
-            type: 'sector',
-            text: `NEW GALAXY · ${s.name.toUpperCase()} (${pct})`,
-          });
+          const msg =
+            s.id === 2
+              ? `NEW GALAXY · ${s.name.toUpperCase()} (+10% SPEED)`
+              : `NEW GALAXY · ${s.name.toUpperCase()} · DODGE FIREPROOF COMETS!`;
+          this.cb.onFeedback({ type: 'sector', text: msg });
         }
       }
     }
@@ -749,7 +975,7 @@
       this.shipX = 0;
       this.shipBank = 0;
       this.shipPitch = 0;
-      this.lives = cfg.MAX_LIVES;
+      this.lives = cfg.MAX_LIVES || 3;
       this.score = 0;
       this.step = 1;
       this.correctCount = 0;
@@ -815,20 +1041,16 @@
       });
       boltPair.position.set(this.shipX, 0.12, -2.0);
       this.laserGroup.add(boltPair);
-      this.lasers.push({ mesh: boltPair, lane: this.lane, speed: 95 });
+      this.lasers.push({ mesh: boltPair, lane: this.lane, speed: 98 });
     }
 
     _clearLasers() {
-      while (this.laserGroup.children.length > 0) {
-        this.laserGroup.remove(this.laserGroup.children[0]);
-      }
+      while (this.laserGroup.children.length > 0) this.laserGroup.remove(this.laserGroup.children[0]);
       this.lasers = [];
     }
 
     _clearMeteors() {
-      while (this.meteorGroup.children.length > 0) {
-        this.meteorGroup.remove(this.meteorGroup.children[0]);
-      }
+      while (this.meteorGroup.children.length > 0) this.meteorGroup.remove(this.meteorGroup.children[0]);
       this.meteors = [];
     }
 
@@ -838,23 +1060,15 @@
         if (p.labelTex) p.labelTex.dispose();
         if (p.labelMat) p.labelMat.dispose();
       });
-      while (this.waveGroup.children.length > 0) {
-        this.waveGroup.remove(this.waveGroup.children[0]);
-      }
+      while (this.waveGroup.children.length > 0) this.waveGroup.remove(this.waveGroup.children[0]);
       this.activeWave = null;
     }
 
     _generateChoices(base, target) {
       const wrongs = new Set();
       const candidates = [
-        target + base,
-        target - base,
-        target + 1,
-        target - 1,
-        target + 2,
-        target - 2,
-        target + 10,
-        target - 10,
+        target + base, target - base, target + 1, target - 1,
+        target + 2, target - 2, target + 10, target - 10,
         target + Math.max(2, Math.floor(base / 2)),
         target - Math.max(2, Math.floor(base / 2)),
       ];
@@ -892,40 +1106,34 @@
     }
 
     _spawnMeteorsForWave(correctLane) {
-      // Starting gently on wave 2 so wave 1 lets students get oriented with steering first
-      if (this.step < 2) return;
+      // Multiples 1-10: 1 to 2 meteors (wave 1 stays friendly with 1 meteor)
+      // Multiples 11-20: 1 to 4 meteors
+      // Multiples 21+: 2 to 4 meteors + fireproof shooting comets that must be dodged!
+      let normalCount = 1;
+      let fireproofCount = 0;
 
-      const count =
-        this.gradeMode === 'beginner'
-          ? Math.random() < 0.72
-            ? 1
-            : 0
-          : this.sector >= 2 && Math.random() < 0.45
-          ? 2
-          : 1;
-
-      if (count === 0) return;
-
-      // Put one meteor in the correct lane (or random) so player genuinely gets to blast hurdles!
-      const lanes = [];
-      if (Math.random() < 0.65) {
-        lanes.push(correctLane);
+      if (this.step <= 10) {
+        normalCount = this.step === 1 ? 1 : 1 + Math.floor(Math.random() * 2); // 1-2
+      } else if (this.step <= 20) {
+        normalCount = 1 + Math.floor(Math.random() * 4); // 1-4
       } else {
-        lanes.push(Math.floor(Math.random() * 3));
-      }
-      if (count === 2) {
-        const other = [0, 1, 2].filter((l) => l !== lanes[0]);
-        lanes.push(other[Math.floor(Math.random() * other.length)]);
+        normalCount = 2 + Math.floor(Math.random() * 3); // 2-4
+        fireproofCount = this.step >= 31 && Math.random() < 0.45 ? 2 : 1;
       }
 
-      lanes.forEach((laneIdx, idx) => {
+      // Spawn blastable rocky meteors staggered cleanly in front of the wormholes
+      const poolLanes = [0, 1, 2];
+      for (let i = 0; i < normalCount; i++) {
+        let laneIdx;
+        if (i === 0 && Math.random() < 0.55) {
+          laneIdx = correctLane;
+        } else {
+          laneIdx = poolLanes[Math.floor(Math.random() * poolLanes.length)];
+        }
         const hp =
-          this.gradeMode === 'standard' && this.sector >= 2 && idx === 0 && Math.random() < 0.45
-            ? 2
-            : 1;
-        const m = createMeteorMesh(hp);
-        // Spawn well in front of the wormholes so they never block the giant portal numbers
-        const mz = -72 - idx * 14;
+          this.gradeMode === 'standard' && this.step >= 11 && Math.random() < 0.35 ? 2 : 1;
+        const m = createMeteorMesh(hp, false);
+        const mz = -52 - i * 11 - Math.random() * 5;
         m.group.position.set(LANE_X[laneIdx], 0.35, mz);
         this.meteorGroup.add(m.group);
         this.meteors.push({
@@ -933,11 +1141,35 @@
           lane: laneIdx,
           hp,
           maxHp: hp,
+          speedMult: 1.0,
           hitFlash: 0,
           rx: 1.4 + Math.random() * 1.4,
           ry: 1.1 + Math.random() * 1.3,
         });
-      });
+      }
+
+      // Spawn fireproof shooting comets (MUST dodge — NEVER blocks all 3 lanes at the same depth!)
+      const usedFireLanes = [];
+      for (let f = 0; f < fireproofCount; f++) {
+        const available = [0, 1, 2].filter((l) => !usedFireLanes.includes(l));
+        if (!available.length) break;
+        const fLane = available[Math.floor(Math.random() * available.length)];
+        usedFireLanes.push(fLane);
+        const fm = createMeteorMesh(999, true);
+        const fz = -92 - f * 20;
+        fm.group.position.set(LANE_X[fLane], 0.35, fz);
+        this.meteorGroup.add(fm.group);
+        this.meteors.push({
+          ...fm,
+          lane: fLane,
+          hp: 999,
+          maxHp: 999,
+          speedMult: 1.35, // Shoots faster toward the player!
+          hitFlash: 0,
+          rx: 3.1,
+          ry: 2.2,
+        });
+      }
     }
 
     _spawnWave() {
@@ -955,44 +1187,45 @@
         const pGroup = new THREE.Group();
         pGroup.position.set(LANE_X[i], 0, 0);
 
-        // 1) Volumetric tapered funnel rim behind wormhole
-        const funnel = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.42, 0.55, 2.8, 18, 1, true),
-          new THREE.MeshBasicMaterial({
-            color: sectorObj.railColor,
-            transparent: true,
-            opacity: 0.24,
-            side: THREE.DoubleSide,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
-        );
-        funnel.rotation.x = Math.PI / 2;
-        funnel.position.z = -1.42;
-        pGroup.add(funnel);
-
-        // 2) Additive shining glow halo sprite
+        // Soft glowing backdrop aura (subtle depth)
         const halo = new THREE.Mesh(
-          new THREE.PlaneGeometry(4.35, 4.35),
+          new THREE.PlaneGeometry(4.45, 4.45),
           new THREE.MeshBasicMaterial({
             map: this.glowHaloTex,
-            color: i === 1 ? 0xbae6fd : 0x7dd3fc,
+            color: sectorObj.vortexOuterTint,
             transparent: true,
-            opacity: 0.72,
+            opacity: 0.45,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
           })
         );
-        halo.position.z = -0.15;
+        halo.position.z = -0.2;
         pGroup.add(halo);
 
-        // 3) Swirling luminous inner vortex disc
+        // Secondary outer counter-rotating vortex layer (creates deep hypnotic motion!)
+        const vortexOuter = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.85, 3.85),
+          new THREE.MeshBasicMaterial({
+            map: this.vortexTex,
+            color: sectorObj.vortexOuterTint,
+            transparent: true,
+            opacity: 0.65,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        vortexOuter.rotation.z = i * 1.1;
+        vortexOuter.position.z = -0.08;
+        pGroup.add(vortexOuter);
+
+        // Primary realistic blue-white swirling vortex portal
         const vortex = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.2, 3.2),
+          new THREE.PlaneGeometry(3.45, 3.45),
           new THREE.MeshBasicMaterial({
             map: this.vortexTex,
             transparent: true,
-            opacity: 0.96,
+            opacity: 1.0,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             side: THREE.DoubleSide,
@@ -1001,37 +1234,7 @@
         vortex.rotation.z = Math.random() * Math.PI * 2;
         pGroup.add(vortex);
 
-        // 4) Dual counter-rotating glowing energy rings
-        const outerRing = new THREE.Mesh(
-          new THREE.TorusGeometry(1.38, 0.13, 10, 30),
-          new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
-        );
-        pGroup.add(outerRing);
-
-        const accentRing = new THREE.Mesh(
-          new THREE.TorusGeometry(1.62, 0.055, 6, 14),
-          new THREE.MeshBasicMaterial({
-            color: sectorObj.outerRailColor,
-            transparent: true,
-            opacity: 0.85,
-          })
-        );
-        accentRing.rotation.z = i * 0.8;
-        pGroup.add(accentRing);
-
-        // 5) Orbiting shining vortex shards
-        const shardRing = new THREE.Group();
-        const shardGeo = new THREE.OctahedronGeometry(0.14, 0);
-        const shardMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        for (let s = 0; s < 8; s++) {
-          const ang = (s / 8) * Math.PI * 2;
-          const sh = new THREE.Mesh(shardGeo, shardMat);
-          sh.position.set(Math.cos(ang) * 1.62, Math.sin(ang) * 1.62, 0.1);
-          shardRing.add(sh);
-        }
-        pGroup.add(shardRing);
-
-        // 6) Giant high-contrast readable number centered inside wormhole
+        // Crisp readable floating number right over the dark singularity eye
         const labelTex = makeNumberTexture(values[i]);
         const labelMat = new THREE.MeshBasicMaterial({
           map: labelTex,
@@ -1039,7 +1242,7 @@
           depthTest: false,
         });
         const label = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 2.55), labelMat);
-        label.position.set(0, 0, 0.3);
+        label.position.set(0, 0, 0.28);
         label.renderOrder = 10;
         pGroup.add(label);
 
@@ -1047,10 +1250,8 @@
         portals.push({
           group: pGroup,
           vortex,
+          vortexOuter,
           halo,
-          outerRing,
-          accentRing,
-          shardRing,
           labelTex,
           labelMat,
           value: values[i],
@@ -1059,14 +1260,7 @@
       }
 
       this.waveGroup.add(waveHolder);
-      this.activeWave = {
-        holder: waveHolder,
-        portals,
-        target,
-        correctLane,
-        resolved: false,
-      };
-
+      this.activeWave = { holder: waveHolder, portals, target, correctLane, resolved: false };
       this._spawnMeteorsForWave(correctLane);
     }
 
@@ -1181,7 +1375,6 @@
         this.score += gained;
         this.step += 1;
 
-        // Check Galaxy Sector transitions: 1-10 -> Sector 1, 11-20 -> Sector 2, 21+ -> Sector 3
         const newSector = this.step >= 21 ? 3 : this.step >= 11 ? 2 : 1;
         const sectorChanged = newSector !== this.sector;
         this.sector = newSector;
@@ -1230,7 +1423,7 @@
         prevMultiple: this.step > 1 ? this.selectedShipNum * (this.step - 1) : 0,
         score: this.score,
         lives: this.lives,
-        maxLives: cfg.MAX_LIVES,
+        maxLives: cfg.MAX_LIVES || 3,
         streak: this.streak,
         tier: this.tier,
         sector: this.sector,
@@ -1244,7 +1437,7 @@
       const aspect = this.camera.aspect || 1.3;
       if (this.mode === 'hangar') {
         const isNarrow = aspect < 1.05;
-        const dist = isNarrow ? 9.6 : 7.6;
+        const dist = isNarrow ? 9.8 : 7.8;
         const targetPos = new THREE.Vector3(
           Math.sin(this.elapsed * 0.25) * 0.7,
           isNarrow ? 3.2 : 2.35,
@@ -1260,7 +1453,7 @@
       const isNarrow = aspect < 1.05;
       const baseFov = isNarrow ? 72 : 58;
       this.fovPunch = Math.max(0, this.fovPunch - dt * 16);
-      const speedBoost = Math.max(0, (this.speed - cfg.BASE_SPEED) / 20) * 6;
+      const speedBoost = Math.max(0, (this.speed - (cfg.BASE_SPEED || 20)) / 20) * 6;
       const targetFov = baseFov + speedBoost + this.fovPunch;
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6);
       this.camera.updateProjectionMatrix();
@@ -1280,12 +1473,12 @@
       this.camera.position.z += (camZ - this.camera.position.z) * Math.min(1, dt * 6);
       this.camera.position.x += sx;
       this.camera.position.y += sy;
-      this.camera.lookAt(this.shipX * 0.42, -0.45, -22);
+      this.camera.lookAt(this.shipX * 0.42, -0.95, -22);
     }
 
     _updateShip(dt) {
       if (!this.shipData) return;
-      const speedNorm = Math.max(0, (this.speed - cfg.BASE_SPEED) / 24);
+      const speedNorm = Math.max(0, (this.speed - (cfg.BASE_SPEED || 20)) / 24);
 
       if (this.mode === 'hangar') {
         this.shipContainer.position.y = 0.25 + Math.sin(this.elapsed * 2.2) * 0.18;
@@ -1340,7 +1533,6 @@
     _updateLasersAndMeteors(dt) {
       if (this.mode !== 'playing') return;
 
-      // Update lasers
       for (let i = this.lasers.length - 1; i >= 0; i--) {
         const l = this.lasers[i];
         l.mesh.position.z -= l.speed * dt;
@@ -1350,8 +1542,19 @@
           const m = this.meteors[j];
           const dz = Math.abs(l.mesh.position.z - m.group.position.z);
           const dx = Math.abs(l.mesh.position.x - m.group.position.x);
-          if (dz < 2.2 && dx < 1.55) {
+          if (dz < 2.25 && dx < 1.55) {
             hit = true;
+            if (m.isFireproof) {
+              // Fireproof comet! Deflect laser with sparks & metallic ping!
+              m.hitFlash = 0.25;
+              this._spawnBurst(m.group.position.x, m.group.position.y, m.group.position.z + 0.9, 0xf0abfc, 10);
+              audio.playRicochet();
+              if (this.cb.onFeedback) {
+                this.cb.onFeedback({ type: 'immune', text: 'FIREPROOF! DODGE!' });
+              }
+              break;
+            }
+
             m.hp -= 1;
             m.hitFlash = 0.25;
             if (m.hp <= 0) {
@@ -1379,30 +1582,36 @@
         }
       }
 
-      // Update meteors
       for (let i = this.meteors.length - 1; i >= 0; i--) {
         const m = this.meteors[i];
-        m.group.position.z += this.speed * dt;
+        m.group.position.z += this.speed * (m.speedMult || 1.0) * dt;
         m.rock.rotation.x += m.rx * dt;
         m.rock.rotation.y += m.ry * dt;
-        m.warnRing.rotation.z += dt * 2.2;
+        m.warnRing.rotation.z += dt * (m.isFireproof ? 3.5 : 2.2);
+        if (m.shieldAura) m.shieldAura.rotation.y -= dt * 2.5;
 
         if (m.hitFlash > 0) {
           m.hitFlash = Math.max(0, m.hitFlash - dt);
-          m.rockMat.emissive.setHex(0xffffff);
-          m.rockMat.emissiveIntensity = 0.9;
+          m.rockMat.emissive.setHex(m.isFireproof ? 0xf0abfc : 0xffffff);
+          m.rockMat.emissiveIntensity = 0.95;
+        } else if (m.isFireproof) {
+          m.rockMat.emissive.setHex(0xe11d48);
+          m.rockMat.emissiveIntensity = 0.68;
         } else {
           m.rockMat.emissive.setHex(m.maxHp >= 2 ? 0xd97706 : 0x9a3412);
-          m.rockMat.emissiveIntensity = m.maxHp >= 2 ? 0.42 : 0.28;
+          m.rockMat.emissiveIntensity = m.maxHp >= 2 ? 0.45 : 0.3;
         }
 
-        // Check collision with ship
         if (m.group.position.z >= -1.2 && m.group.position.z <= 1.2) {
           if (Math.abs(m.group.position.x - this.shipX) < 1.65) {
+            const wasFireproof = m.isFireproof;
             this.meteorGroup.remove(m.group);
             this.meteors.splice(i, 1);
             audio.playMeteorBoom(true);
-            if (this._handleShieldLoss('Meteor Hit! Tap FIRE to blast!')) return;
+            const msg = wasFireproof
+              ? 'Fireproof Comet! Dodge left or right!'
+              : 'Meteor Hit! Tap screen to blast!';
+            if (this._handleShieldLoss(msg)) return;
             continue;
           }
         }
@@ -1418,7 +1627,17 @@
       this.warpSurge = Math.max(0, this.warpSurge - dt * 1.15);
       const moveSpeed = (this.mode === 'playing' ? this.speed : 8) * (1 + this.warpSurge * 1.25);
 
-      this.planetGroup.rotation.y += dt * 0.04;
+      // Dynamic rotating & gently drifting planetary backdrop per sector
+      const ps = this.planetSets[this.sector - 1];
+      if (ps) {
+        const ud = ps.userData;
+        ud.bodyA.rotation.y += dt * 0.055;
+        ud.bodyA.position.x = ud.baseAx + Math.sin(this.elapsed * 0.14) * 3.8;
+        ud.bodyA.position.y = ud.baseAy + Math.cos(this.elapsed * 0.19) * 2.1;
+        ud.bodyB.rotation.y -= dt * 0.08;
+        ud.bodyB.position.x = ud.baseBx + Math.cos(this.elapsed * 0.16) * 4.5;
+        ud.bodyB.position.y = ud.baseBy + Math.sin(this.elapsed * 0.22) * 2.4;
+      }
 
       if (this.trackGroup.visible) {
         for (const row of this.chevrons) {
@@ -1429,7 +1648,7 @@
 
       const streakScale =
         this.mode === 'playing'
-          ? 0.9 + Math.max(0, (this.speed - cfg.BASE_SPEED) / 14) * 1.1 + this.warpSurge * 2.4
+          ? 0.9 + Math.max(0, (this.speed - (cfg.BASE_SPEED || 20)) / 14) * 1.1 + this.warpSurge * 2.4
           : 0.45;
       for (const s of this.streaks) {
         s.position.z += moveSpeed * 1.65 * dt;
@@ -1472,7 +1691,6 @@
         }
       }
 
-      // Hyperspace wormhole entry tunnel rings flying past camera
       for (const tr of this.tunnelRings) {
         if (tr.life > 0) {
           if (tr.delay > 0) {
@@ -1481,9 +1699,8 @@
           }
           tr.mesh.visible = true;
           tr.life -= dt;
-          if (tr.life <= 0) {
-            tr.mesh.visible = false;
-          } else {
+          if (tr.life <= 0) tr.mesh.visible = false;
+          else {
             const t = 1 - tr.life / tr.maxLife;
             tr.mesh.position.z += 28 * dt;
             const sc = 0.65 + t * 4.2;
@@ -1506,11 +1723,10 @@
       const w = this.activeWave;
       w.holder.position.z += this.speed * dt;
 
-      const pulse = 0.92 + Math.sin(this.elapsed * 6) * 0.1;
+      const pulse = 0.94 + Math.sin(this.elapsed * 5.2) * 0.08;
       for (const p of w.portals) {
-        p.vortex.rotation.z += dt * 2.4;
-        p.accentRing.rotation.z -= dt * 1.6;
-        p.shardRing.rotation.z += dt * 2.1;
+        p.vortex.rotation.z += dt * 1.9;
+        p.vortexOuter.rotation.z -= dt * 1.05;
         p.halo.scale.set(pulse, pulse, 1);
       }
 

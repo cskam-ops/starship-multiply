@@ -196,6 +196,12 @@
       this._noise(2800, 420, 0.22 * scale, 1.4, 0.22, 0.03);
     }
 
+    playRicochet() {
+      // Crisp metallic ping when a laser deflects off a fireproof comet
+      this._osc(1900, 2950, 0.11, 'triangle', 0.14, 0, this.sfxGain, true);
+      this._osc(1420, 920, 0.16, 'sine', 0.09, 0.02, this.sfxGain, true);
+    }
+
     playLaunch() {
       // Turbine ignition + warp jump
       this._noise(220, 2200, 0.48, 1.5, 0.28, 0);

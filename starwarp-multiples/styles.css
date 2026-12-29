@@ -681,6 +681,180 @@ body {
   border-color: rgba(148, 163, 184, 0.25);
 }
 
+.auto-mode-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+/* Bold large ordinal + smaller base in P4-P6 Standard banner */
+.mission-equation .ord-big {
+  font-size: clamp(28px, 4.4vw, 38px);
+  font-weight: 900;
+  color: #fef08a;
+  letter-spacing: 0.01em;
+}
+
+.mission-equation .ord-small {
+  font-size: clamp(15px, 2.2vw, 19px);
+  font-weight: 700;
+  color: #e0f2fe;
+  margin-left: 6px;
+}
+
+#feedbackToast.immune {
+  background: rgba(88, 28, 135, 0.92);
+  border: 1.5px solid rgba(240, 171, 252, 0.95);
+  color: #fae8ff;
+  font-size: 17px;
+}
+
+/* Homepage Top 10 Honor Roll floating side panel */
+.home-board {
+  position: fixed;
+  top: calc(74px + var(--safe-top));
+  right: calc(16px + var(--safe-right));
+  width: 248px;
+  max-height: calc(100dvh - 300px);
+  background: rgba(6, 15, 36, 0.78);
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 18px;
+  padding: 12px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  z-index: 14;
+}
+
+.hb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hb-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--accent-amber);
+}
+
+.hb-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.hb-refresh {
+  appearance: none;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  background: rgba(15, 23, 42, 0.65);
+  color: var(--text-muted);
+  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.hb-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.hb-tab {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.65);
+  color: var(--text-muted);
+  border-radius: 9px;
+  padding: 5px 6px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hb-tab.active {
+  background: var(--accent-cyan);
+  border-color: #e0f2fe;
+  color: #031527;
+}
+
+.hb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hb-item {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.56);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hb-item.top1 {
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.hb-rank {
+  font-weight: 900;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.hb-item.top1 .hb-rank { color: #facc15; }
+.hb-item.top2 .hb-rank { color: #e2e8f0; }
+.hb-item.top3 .hb-rank { color: #fb923c; }
+
+.hb-id {
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hb-score {
+  font-weight: 900;
+  color: #7dd3fc;
+}
+
+.hb-empty {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-dim);
+  padding: 14px 6px;
+}
+
+.board-band-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .home-board {
+    display: none;
+  }
+}
+
 /* Modals (Game Over & Scoreboard) */
 .modal-backdrop {
   position: fixed;

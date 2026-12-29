@@ -1,5 +1,9 @@
 /**
- * StarWarp: Multiples Run — UI Controller & Input Binding (v2)
+ * StarWarp: Multiples Run — UI Controller & Input Binding (v3)
+ * - Auto-detects Beginner (P1-P3) vs Standard (P4-P6) from Google Sheet roster
+ * - Renders bold large ordinal banner ("6th multiple of 7") for P4-P6
+ * - Tap ANY empty area of screen to fire lasers (ideal for kids on iPad!)
+ * - Homepage Top 10 Honor Roll per multiple, separated into P1-P3 and P4-P6
  */
 (function () {
   const cfg = window.STARWARP_CONFIG;
@@ -19,8 +23,6 @@
     shipDot: document.getElementById('shipDot'),
     shipTitle: document.getElementById('shipTitle'),
     shipRole: document.getElementById('shipRole'),
-    modeBeginnerBtn: document.getElementById('modeBeginnerBtn'),
-    modeStandardBtn: document.getElementById('modeStandardBtn'),
     gradeCheckBadge: document.getElementById('gradeCheckBadge'),
     studentIdInput: document.getElementById('studentIdInput'),
     loginError: document.getElementById('loginError'),
@@ -42,8 +44,12 @@
     hudModeBadge: document.getElementById('hudModeBadge'),
     leftBtn: document.getElementById('leftBtn'),
     rightBtn: document.getElementById('rightBtn'),
-    fireBtn: document.getElementById('fireBtn'),
     controlHint: document.getElementById('controlHint'),
+    hbTitle: document.getElementById('hbTitle'),
+    hbRefreshBtn: document.getElementById('hbRefreshBtn'),
+    hbTabBeg: document.getElementById('hbTabBeg'),
+    hbTabStd: document.getElementById('hbTabStd'),
+    hbList: document.getElementById('hbList'),
     gameOverModal: document.getElementById('gameOverModal'),
     goShipBadge: document.getElementById('goShipBadge'),
     goPlayerLabel: document.getElementById('goPlayerLabel'),
@@ -75,7 +81,10 @@
   let currentShipNum = 2;
   let currentGradeMode = 'beginner';
   let currentGradeLabel = 'P1–P3';
+  let hbBand = 'beginner'; // homepage Top 10 tab
+  let modalBand = 'beginner'; // full scoreboard modal tab
   let boardFilter = 'all';
+  let cachedScores = [];
   let toastTimer = null;
   let lookupSeq = 0;
 
@@ -88,6 +97,13 @@
     if (savedMode === 'standard' || savedMode === 'beginner') currentGradeMode = savedMode;
   } catch (e) {}
 
+  // Optional teacher preview override via ?mode=standard
+  const urlMode = new URLSearchParams(window.location.search).get('mode');
+  if (urlMode === 'standard' || urlMode === 'beginner') {
+    currentGradeMode = urlMode;
+    currentGradeLabel = urlMode === 'standard' ? 'P4–P6' : 'P1–P3';
+  }
+
   el.sheetUrlInput.value = sheet.getEndpointUrl();
 
   const engine = new window.StarWarpEngine(el.canvas, {
@@ -96,6 +112,38 @@
     onWarpFlash: triggerWarpFlash,
     onGameOver: handleGameOver,
   });
+
+  function ordinal(n) {
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+    const mod10 = n % 10;
+    if (mod10 === 1) return `${n}st`;
+    if (mod10 === 2) return `${n}nd`;
+    if (mod10 === 3) return `${n}rd`;
+    return `${n}th`;
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (ch) => {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function rowMatchesBand(row, band) {
+    const m = String(row.gradeMode || '').toLowerCase();
+    if (band === 'standard') {
+      if (m === 'standard') return true;
+      if (m === 'beginner') return false;
+      // Legacy fallback: infer from class IDs like "4A-12" / "5B-3" / "6B-12"
+      const cls = String(row.studentId || '').match(/^([4-6])[A-Z]/i);
+      return Boolean(cls);
+    } else {
+      if (m === 'beginner') return true;
+      if (m === 'standard') return false;
+      const cls = String(row.studentId || '').match(/^([1-3])[A-Z]/i);
+      return Boolean(cls) || !/^([4-6])[A-Z]/i.test(String(row.studentId || ''));
+    }
+  }
 
   function updateAudioIcons() {
     const sfxIcon = audio.muted ? '🔇' : '🔊';
@@ -120,9 +168,6 @@
     currentGradeMode = mode === 'standard' ? 'standard' : 'beginner';
     currentGradeLabel = label || (currentGradeMode === 'beginner' ? 'P1–P3' : 'P4–P6');
     engine.setGradeMode(currentGradeMode, currentGradeLabel);
-
-    el.modeBeginnerBtn.classList.toggle('active', currentGradeMode === 'beginner');
-    el.modeStandardBtn.classList.toggle('active', currentGradeMode === 'standard');
     try {
       localStorage.setItem(KEYS.GRADE_MODE, currentGradeMode);
     } catch (e) {}
@@ -134,14 +179,19 @@
   }
 
   async function runRosterLookup(studentId) {
+    if (urlMode) {
+      el.gradeCheckBadge.textContent = `Preview override: ${urlMode === 'standard' ? 'P4–P6 Standard' : 'P1–P3 Beginner'}`;
+      el.gradeCheckBadge.classList.add('found');
+      return;
+    }
     const clean = (studentId || '').trim();
     if (!clean) {
-      el.gradeCheckBadge.textContent = 'Auto-checks Year 26–27 Sheet';
+      el.gradeCheckBadge.textContent = 'Enter Student ID';
       el.gradeCheckBadge.classList.remove('found');
       return;
     }
     if (!sheet.isLiveSheetConnected()) {
-      el.gradeCheckBadge.textContent = 'Manual mode (Sheet URL not set)';
+      el.gradeCheckBadge.textContent = 'Offline mode (Sheet URL not set)';
       el.gradeCheckBadge.classList.remove('found');
       return;
     }
@@ -151,23 +201,60 @@
     el.gradeCheckBadge.classList.remove('found');
 
     const res = await sheet.lookupStudent(clean);
-    if (seq !== lookupSeq) return; // stale response
+    if (seq !== lookupSeq) return;
 
     if (res.found && res.grade) {
       const modeName = res.mode === 'standard' ? 'Standard' : 'Beginner';
-      setGradeMode(
-        res.mode,
-        `P${res.grade}`,
-        `Matched: P${res.grade} · ${modeName} (${res.academicYear})`,
-        true
-      );
+      setGradeMode(res.mode, `P${res.grade}`, `P${res.grade} · ${modeName} Mode`, true);
+      hbBand = res.mode;
+      updateHomeBoardTabs();
+      renderHomeBoard();
     } else if (res.source === 'sheet' && res.ok) {
-      el.gradeCheckBadge.textContent = `ID not in 26–27 roster (manual mode)`;
-      el.gradeCheckBadge.classList.remove('found');
+      setGradeMode('beginner', 'P1–P3', 'Not in 26–27 roster · Beginner', false);
     } else {
-      el.gradeCheckBadge.textContent = `Offline · using selected mode`;
+      el.gradeCheckBadge.textContent = 'Offline · using last mode';
       el.gradeCheckBadge.classList.remove('found');
     }
+  }
+
+  function updateHomeBoardTabs() {
+    el.hbTabBeg.classList.toggle('active', hbBand === 'beginner');
+    el.hbTabStd.classList.toggle('active', hbBand === 'standard');
+  }
+
+  function renderHomeBoard() {
+    el.hbTitle.textContent = `Multiples of ${currentShipNum}`;
+    const filtered = cachedScores
+      .filter((r) => Number(r.ship) === currentShipNum && rowMatchesBand(r, hbBand))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+
+    if (!filtered.length) {
+      const lbl = hbBand === 'beginner' ? 'P1–P3' : 'P4–P6';
+      el.hbList.innerHTML = `<li class="hb-empty">No ${lbl} scores yet for ×${currentShipNum}. Be #1!</li>`;
+      return;
+    }
+
+    el.hbList.innerHTML = filtered
+      .map((r, i) => {
+        const rank = i + 1;
+        const cls = rank <= 3 ? ` top${rank}` : '';
+        return `
+          <li class="hb-item${cls}">
+            <span class="hb-rank">${rank}</span>
+            <span class="hb-id">${escapeHtml(r.studentId)}</span>
+            <span class="hb-score">${Number(r.score).toLocaleString()}</span>
+          </li>
+        `;
+      })
+      .join('');
+  }
+
+  async function refreshScoresCache() {
+    const res = await sheet.fetchScores('all');
+    cachedScores = res.scores || [];
+    renderHomeBoard();
+    return res;
   }
 
   function selectShip(num) {
@@ -186,6 +273,8 @@
     el.shipGrid.querySelectorAll('.ship-chip').forEach((btn) => {
       btn.classList.toggle('selected', Number(btn.dataset.ship) === num);
     });
+
+    renderHomeBoard();
   }
 
   function buildShipGrid() {
@@ -227,7 +316,7 @@
         el.boardFilters.querySelectorAll('.filter-chip').forEach((c) => {
           c.classList.toggle('active', c.dataset.filter === boardFilter);
         });
-        loadScoreboard();
+        renderModalScoreboard(null);
       });
       el.boardFilters.appendChild(chip);
     });
@@ -239,7 +328,6 @@
     el.hudModeBadge.textContent =
       data.gradeMode === 'beginner' ? `${data.gradeLabel} · BEG` : `${data.gradeLabel} · STD`;
 
-    // Beginner (P1-P3) keeps "7 × 3 = ?"; Standard (P4-P6) uses "Multiples of 7" without formula!
     if (data.gradeMode === 'beginner') {
       el.hudMissionLabel.textContent = 'Enter Next Multiple';
       el.hudEquation.textContent = `${data.base} × ${data.step} = ?`;
@@ -248,12 +336,11 @@
           ? `Previous multiple: ${data.prevMultiple}`
           : `Find the first multiple of ${data.base}`;
     } else {
+      // Exact P4-P6 format requested: "6th" (bold, large) "multiple of 7" (small)
       el.hudMissionLabel.textContent = 'Galaxy Mission';
-      el.hudEquation.textContent = `Multiples of ${data.base}`;
+      el.hudEquation.innerHTML = `<span class="ord-big">${ordinal(data.step)}</span> <span class="ord-small">multiple of ${data.base}</span>`;
       el.hudPrev.textContent =
-        data.prevMultiple > 0
-          ? `Last entered: ${data.prevMultiple} · Next!`
-          : `Start with the smallest multiple`;
+        data.prevMultiple > 0 ? `Previous: ${data.prevMultiple}` : `Start of ${data.base} multiples`;
     }
 
     if (data.streak >= 2) {
@@ -296,7 +383,8 @@
       setTimeout(() => el.hitFlash.classList.remove('show'), 240);
     }
 
-    const duration = fb.type === 'sector' ? 1900 : fb.type === 'wrong' ? 1450 : fb.type === 'blast' ? 680 : 950;
+    const duration =
+      fb.type === 'sector' ? 2200 : fb.type === 'wrong' ? 1450 : fb.type === 'blast' || fb.type === 'immune' ? 680 : 950;
     toastTimer = setTimeout(() => {
       el.feedbackToast.classList.remove('show');
     }, duration);
@@ -320,8 +408,7 @@
       localStorage.setItem(KEYS.STUDENT_ID, id);
     } catch (e) {}
 
-    // If connected to Google Sheet, quickly verify grade before launching
-    if (sheet.isLiveSheetConnected()) {
+    if (sheet.isLiveSheetConnected() && !urlMode) {
       el.launchBtn.disabled = true;
       el.launchBtn.textContent = 'CHECKING...';
       try {
@@ -390,28 +477,27 @@
       el.syncStatusPill.className = 'sync-pill warn';
       el.syncStatusPill.textContent = result.message;
     }
+    refreshScoresCache();
   }
 
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, (ch) => {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
-    });
-  }
-
-  async function loadScoreboard() {
-    el.boardBody.innerHTML = '<tr><td colspan="7" class="empty-state">Loading scores...</td></tr>';
-    const res = await sheet.fetchScores(boardFilter);
-
-    if (res.source === 'sheet') {
-      el.boardSourceBadge.className = 'sync-pill live';
-      el.boardSourceBadge.textContent = 'Google Sheet Live';
-    } else {
-      el.boardSourceBadge.className = res.ok ? 'sync-pill' : 'sync-pill warn';
-      el.boardSourceBadge.textContent = res.ok ? 'Local Storage' : 'Offline Fallback';
+  function renderModalScoreboard(meta) {
+    if (meta) {
+      if (meta.source === 'sheet') {
+        el.boardSourceBadge.className = 'sync-pill live';
+        el.boardSourceBadge.textContent = 'Google Sheet Live';
+      } else {
+        el.boardSourceBadge.className = meta.ok ? 'sync-pill' : 'sync-pill warn';
+        el.boardSourceBadge.textContent = meta.ok ? 'Local Storage' : 'Offline Fallback';
+      }
     }
 
+    const filterNum = boardFilter !== 'all' ? Number(boardFilter) : null;
+    const rows = cachedScores
+      .filter((r) => rowMatchesBand(r, modalBand) && (!filterNum || Number(r.ship) === filterNum))
+      .sort((a, b) => b.score - a.score);
+
     const currentId = getCleanStudentId();
-    const pb = sheet.getPersonalBest(res.scores, currentId);
+    const pb = sheet.getPersonalBest(rows, currentId);
     if (pb && currentId) {
       el.pbBanner.style.display = 'flex';
       el.pbId.textContent = currentId;
@@ -421,14 +507,14 @@
       el.pbBanner.style.display = 'none';
     }
 
-    if (!res.scores.length) {
-      el.boardBody.innerHTML =
-        '<tr><td colspan="7" class="empty-state">No scores yet. Launch a mission to claim Rank #1!</td></tr>';
+    if (!rows.length) {
+      const bandLabel = modalBand === 'beginner' ? 'P1–P3' : 'P4–P6';
+      el.boardBody.innerHTML = `<tr><td colspan="7" class="empty-state">No ${bandLabel} scores yet. Launch a mission to claim Rank #1!</td></tr>`;
       return;
     }
 
-    const rowsHtml = res.scores
-      .slice(0, 50)
+    el.boardBody.innerHTML = rows
+      .slice(0, 10)
       .map((r, i) => {
         const rank = i + 1;
         const rankCls = rank <= 3 ? ` r${rank}` : '';
@@ -450,13 +536,21 @@
         `;
       })
       .join('');
+  }
 
-    el.boardBody.innerHTML = rowsHtml;
+  async function loadScoreboard() {
+    el.boardBody.innerHTML = '<tr><td colspan="7" class="empty-state">Loading scores...</td></tr>';
+    const meta = await refreshScoresCache();
+    renderModalScoreboard(meta);
   }
 
   function openScoreboard() {
     audio.unlock();
     audio.playTap();
+    modalBand = currentGradeMode;
+    document.querySelectorAll('[data-modal-band]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.modalBand === modalBand);
+    });
     el.boardModal.classList.add('active');
     loadScoreboard();
   }
@@ -470,17 +564,42 @@
         startMission();
       }
     });
-    el.studentIdInput.addEventListener('blur', () => runRosterLookup(getCleanStudentId()));
-
-    el.modeBeginnerBtn.addEventListener('click', () => {
-      audio.unlock();
-      audio.playTap();
-      setGradeMode('beginner', 'P1–P3', 'Manual: P1–P3 Beginner (20% slower)', false);
+    el.studentIdInput.addEventListener('blur', () => {
+      if (engine.mode === 'hangar') runRosterLookup(getCleanStudentId());
     });
-    el.modeStandardBtn.addEventListener('click', () => {
+
+    // Homepage Top 10 Honor Roll tabs
+    el.hbTabBeg.addEventListener('click', () => {
       audio.unlock();
       audio.playTap();
-      setGradeMode('standard', 'P4–P6', 'Manual: P4–P6 Standard', false);
+      hbBand = 'beginner';
+      updateHomeBoardTabs();
+      renderHomeBoard();
+    });
+    el.hbTabStd.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      hbBand = 'standard';
+      updateHomeBoardTabs();
+      renderHomeBoard();
+    });
+    el.hbRefreshBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      refreshScoresCache();
+    });
+
+    // Full scoreboard band tabs
+    document.querySelectorAll('[data-modal-band]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        audio.playTap();
+        modalBand = btn.dataset.modalBand;
+        document.querySelectorAll('[data-modal-band]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.modalBand === modalBand);
+        });
+        renderModalScoreboard(null);
+      });
     });
 
     [el.muteBtnHangar, el.muteBtnHud].forEach((btn) => {
@@ -504,6 +623,7 @@
       audio.playTap();
       engine.setMode('hangar');
       showScreen('hangar');
+      refreshScoresCache();
     });
 
     el.playAgainBtn.addEventListener('click', startMission);
@@ -513,6 +633,7 @@
       el.gameOverModal.classList.remove('active');
       engine.setMode('hangar');
       showScreen('hangar');
+      refreshScoresCache();
     });
 
     el.openBoardBtn.addEventListener('click', openScoreboard);
@@ -532,7 +653,7 @@
       runRosterLookup(getCleanStudentId());
     });
 
-    // Instant thumb steering
+    // Left / Right thumb steering buttons
     const bindSteerBtn = (btn, dir) => {
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -546,33 +667,21 @@
     bindSteerBtn(el.leftBtn, -1);
     bindSteerBtn(el.rightBtn, 1);
 
-    // Ergonomic FIRE button with hold-to-rapid-fire on iPad
+    // Tap ANY empty area of the canvas to FIRE immediately (hold for rapid fire!)
+    // Horizontal swipe (> 38px) still steers smoothly as an optional shortcut.
+    let startX = null;
+    let startY = null;
+    let didSwipe = false;
     let fireInterval = null;
-    const stopFire = () => {
-      el.fireBtn.classList.remove('pressed');
+
+    const stopCanvasFire = () => {
       if (fireInterval) {
         clearInterval(fireInterval);
         fireInterval = null;
       }
+      startX = null;
+      startY = null;
     };
-    el.fireBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      audio.unlock();
-      el.fireBtn.classList.add('pressed');
-      engine.fireLaser();
-      if (!fireInterval) {
-        fireInterval = setInterval(() => engine.fireLaser(), 180);
-      }
-    });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach((evt) => {
-      el.fireBtn.addEventListener(evt, stopFire);
-    });
-
-    // Swipe left/right AND tap lane on canvas
-    let startX = null;
-    let startY = null;
-    let didSwipe = false;
 
     el.canvas.addEventListener('pointerdown', (e) => {
       if (engine.mode !== 'playing') return;
@@ -580,30 +689,27 @@
       startX = e.clientX;
       startY = e.clientY;
       didSwipe = false;
+      engine.fireLaser();
+      if (!fireInterval) {
+        fireInterval = setInterval(() => {
+          if (engine.mode === 'playing' && !didSwipe) engine.fireLaser();
+        }, 185);
+      }
     });
 
     el.canvas.addEventListener('pointermove', (e) => {
       if (engine.mode !== 'playing' || startX === null) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      if (!didSwipe && Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy)) {
+      if (!didSwipe && Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)) {
         didSwipe = true;
         engine.moveLane(dx > 0 ? 1 : -1);
         startX = e.clientX;
       }
     });
 
-    el.canvas.addEventListener('pointerup', (e) => {
-      if (engine.mode !== 'playing' || startX === null) return;
-      if (!didSwipe) {
-        const w = window.innerWidth;
-        const frac = e.clientX / Math.max(1, w);
-        if (frac < 0.34) engine.setLaneDirect(0);
-        else if (frac > 0.66) engine.setLaneDirect(2);
-        else engine.setLaneDirect(1);
-      }
-      startX = null;
-      startY = null;
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((evt) => {
+      el.canvas.addEventListener(evt, stopCanvasFire);
     });
 
     // Keyboard controls for desktop testing
@@ -620,9 +726,7 @@
       } else if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
         audio.unlock();
-        el.fireBtn.classList.add('pressed');
         engine.fireLaser();
-        setTimeout(() => el.fireBtn.classList.remove('pressed'), 100);
       }
     });
   }
@@ -633,7 +737,9 @@
   buildBoardFilters();
   selectShip(currentShipNum);
   setGradeMode(currentGradeMode, currentGradeLabel, null, false);
+  updateHomeBoardTabs();
   updateAudioIcons();
   bindControls();
-  if (getCleanStudentId()) runRosterLookup(getCleanStudentId());
+  refreshScoresCache();
+  if (getCleanStudentId() && !urlMode) runRosterLookup(getCleanStudentId());
 })();

@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#04081a" />
   <meta
     name="description"
-    content="StarWarp: Multiples Run — a 3D galaxy spaceship multiplication game for Grade 1–6 optimized for iPad Safari."
+    content="StarWarp: Multiples Run — a 3D galaxy spaceship multiplication game for Primary 1–6 optimized for iPad Safari."
   />
   <title>StarWarp: Multiples Run</title>
   <link
@@ -37,11 +37,29 @@
         <div class="subtitle">Multiples Run · Year 26–27</div>
       </div>
       <div class="top-actions interactive">
-        <button id="openBoardBtn" class="btn" type="button">Scoreboard</button>
-        <button id="bgmBtnHangar" class="btn btn-icon" type="button" aria-label="Toggle Music" title="Music">🎵</button>
+        <button id="openBoardBtn" class="btn" type="button">Full Board</button>
+        <button id="bgmBtnHangar" class="btn btn-icon" type="button" aria-label="Toggle Music" title="Music">🎶</button>
         <button id="muteBtnHangar" class="btn btn-icon" type="button" aria-label="Toggle Sound" title="Sound">🔊</button>
       </div>
     </header>
+
+    <!-- Homepage Top 10 Honor Board (P1-P3 vs P4-P6 separated, synced to chosen multiple!) -->
+    <aside id="homeBoardPanel" class="home-board interactive" aria-label="Top 10 Leaderboard">
+      <div class="hb-header">
+        <div>
+          <div class="hb-kicker">TOP 10 HONOR ROLL</div>
+          <div id="hbTitle" class="hb-title">Multiples of 2</div>
+        </div>
+        <button id="hbRefreshBtn" class="hb-refresh" type="button" aria-label="Refresh Honor Roll">↻</button>
+      </div>
+      <div class="hb-tabs" role="tablist">
+        <button id="hbTabBeg" class="hb-tab active" type="button" data-band="beginner">P1–P3</button>
+        <button id="hbTabStd" class="hb-tab" type="button" data-band="standard">P4–P6</button>
+      </div>
+      <ol id="hbList" class="hb-list">
+        <li class="hb-empty">Loading...</li>
+      </ol>
+    </aside>
 
     <main class="hangar-bottom">
       <div id="selectedShipBanner" class="selected-ship-banner">
@@ -54,15 +72,8 @@
         <div id="shipGrid" class="ship-grid" role="group" aria-label="Choose Battleship Number 2 to 9"></div>
 
         <div class="mode-row">
-          <div class="mode-pills" role="group" aria-label="Difficulty Mode">
-            <button id="modeBeginnerBtn" class="mode-chip active" type="button" data-mode="beginner">
-              P1–P3 · Beginner
-            </button>
-            <button id="modeStandardBtn" class="mode-chip" type="button" data-mode="standard">
-              P4–P6 · Standard
-            </button>
-          </div>
-          <span id="gradeCheckBadge" class="grade-badge">Auto-checks Year 26–27 Sheet</span>
+          <span class="auto-mode-note">Game automatically assigns mode from Year 26–27 roster</span>
+          <span id="gradeCheckBadge" class="grade-badge">Enter Student ID</span>
         </div>
 
         <div class="launch-row">
@@ -114,7 +125,7 @@
       <div class="hud-right interactive">
         <span id="hudSector" class="sector-tag">G1 · AZURE</span>
         <span id="hudModeBadge" class="speed-tier-tag">P1–P3</span>
-        <button id="bgmBtnHud" class="btn btn-icon" type="button" aria-label="Toggle Music" title="Music">🎵</button>
+        <button id="bgmBtnHud" class="btn btn-icon" type="button" aria-label="Toggle Music" title="Music">🎶</button>
         <button id="muteBtnHud" class="btn btn-icon" type="button" aria-label="Toggle Sound" title="Sound">🔊</button>
         <button id="exitBtn" class="btn" type="button">Exit</button>
       </div>
@@ -122,12 +133,7 @@
 
     <div class="controls-bar">
       <button id="leftBtn" class="steer-btn interactive" type="button" aria-label="Move Left">◀</button>
-      <div class="center-controls">
-        <div id="controlHint" class="control-hint">◀ ▶ / Swipe to dodge · FIRE to blast meteors</div>
-        <button id="fireBtn" class="fire-btn interactive" type="button" aria-label="Fire Laser">
-          FIRE 🔥
-        </button>
-      </div>
+      <div id="controlHint" class="control-hint">Tap anywhere on screen to FIRE · Use ◀ ▶ to steer</div>
       <button id="rightBtn" class="steer-btn interactive" type="button" aria-label="Move Right">▶</button>
     </div>
   </section>
@@ -182,7 +188,7 @@
     </div>
   </div>
 
-  <!-- SCOREBOARD MODAL -->
+  <!-- FULL SCOREBOARD MODAL -->
   <div id="boardModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
     <div class="modal-card wide">
       <div class="modal-header">
@@ -192,6 +198,11 @@
           <button id="refreshBoardBtn" class="btn btn-icon" type="button" aria-label="Refresh Scoreboard">↻</button>
           <button id="closeBoardBtn" class="btn btn-icon" type="button" aria-label="Close Scoreboard">✕</button>
         </div>
+      </div>
+
+      <div class="board-band-tabs" role="tablist" aria-label="Grade Group">
+        <button class="filter-chip active" type="button" data-modal-band="beginner">P1–P3 · Beginner</button>
+        <button class="filter-chip" type="button" data-modal-band="standard">P4–P6 · Standard</button>
       </div>
 
       <div id="boardFilters" class="filter-strip" role="tablist" aria-label="Filter by Ship"></div>

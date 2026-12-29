@@ -273,7 +273,7 @@ function doGet(e) {
       return b.score - a.score;
     });
 
-    return jsonResponse_({ ok: true, scores: scores.slice(0, 50) });
+    return jsonResponse_({ ok: true, scores: scores.slice(0, 300) });
   } catch (err) {
     return jsonResponse_({
       ok: false,

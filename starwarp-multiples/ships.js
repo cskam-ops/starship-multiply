@@ -281,16 +281,38 @@
       addThruster(root, flames, 0, 0.38, 1.55, 0.24, 1.45, def.glow);
       addDorsalBadge(root, def, 0.85, 0.9, 0.72);
     } else if (def.num === 4) {
-      // #4 Quad-Wing: iconic X-frame striker with 4 wingtip cannons
-      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.56, 3.3), aMat);
-      spine.position.set(0, 0, 0);
+      // #4 Quad-Wing: iconic X-frame striker with sleek tapered fighter nose & 4 wingtip cannons
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.54, 2.75), aMat);
+      spine.position.set(0, 0, 0.35);
       root.add(spine);
 
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.56, 1.6, 4), pMat);
-      nose.rotation.x = -Math.PI / 2;
-      nose.rotation.z = Math.PI / 4;
-      nose.position.set(0, 0, -2.35);
-      root.add(nose);
+      // Smooth tapered nose fuselage matching spine width/height
+      const noseBody = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.48, 2.25, 6), aMat);
+      noseBody.rotation.x = Math.PI / 2;
+      noseBody.rotation.y = Math.PI / 6;
+      noseBody.scale.set(1.0, 1.0, 0.68);
+      noseBody.position.set(0, -0.02, -2.05);
+      root.add(noseBody);
+
+      // Sleek cobalt stripe down the nose deck
+      const noseStripe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 2.15), pMat);
+      noseStripe.position.set(0, 0.24, -1.85);
+      noseStripe.rotation.x = 0.09;
+      root.add(noseStripe);
+
+      // Pointed metallic radome nose tip
+      const noseTip = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.68, 6), darkMat);
+      noseTip.rotation.x = -Math.PI / 2;
+      noseTip.position.set(0, -0.02, -3.5);
+      root.add(noseTip);
+
+      // Side armor cheek trims bridging nose to fuselage
+      [-0.38, 0.38].forEach((side) => {
+        const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 1.45), pMat);
+        cheek.position.set(side, 0.0, -1.12);
+        cheek.rotation.y = side < 0 ? 0.14 : -0.14;
+        root.add(cheek);
+      });
 
       const angles = [0.46, -0.46, Math.PI - 0.46, Math.PI + 0.46];
       angles.forEach((a) => {
