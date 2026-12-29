@@ -21,12 +21,12 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=5.1" />
+  <link rel="stylesheet" href="./styles.css?v=6.1" />
 </head>
 <body>
   <!-- DEVELOPER ENTERING LOGO SPLASH (C.M.S. ARCADE) -->
   <div id="splashScreen" class="splash-screen" role="presentation" aria-label="C.M.S. Arcade">
-    <img src="./assets/entering-logo.jpg?v=5.1" alt="C.M.S. Arcade" class="splash-logo" />
+    <img src="./assets/entering-logo.jpg?v=6.1" alt="C.M.S. Arcade" class="splash-logo" />
   </div>
 
   <canvas id="gameCanvas" aria-label="StarWarp 3D Space Game"></canvas>
@@ -48,7 +48,7 @@
         <div class="ring-inner"></div>
       </div>
       <div id="verifyIcon" class="verify-icon" style="display:none;"></div>
-      <h2 id="verifyTitle">Verifying Student ID...</h2>
+      <h2 id="verifyTitle">Verifying Pilot ID...</h2>
       <p id="verifySub">Checking Year 26–27 Google Sheet roster</p>
       <div id="verifyActions" class="modal-actions" style="display:none;">
         <button id="verifyRetryBtn" class="btn btn-primary" type="button">Try Again</button>
@@ -57,13 +57,74 @@
     </div>
   </div>
 
-  <!-- HANGAR / SHIP SELECTION SCREEN -->
-  <section id="hangarScreen" class="screen active">
+  <!-- SCREEN 1: PILOT LOGIN ("REPORT FOR MISSION") -->
+  <section id="loginScreen" class="screen active">
     <header class="top-bar">
       <div class="brand">
         <h1>STARWARP</h1>
-        <div class="subtitle">Multiples Run · Year 26–27 · v5.1</div>
+        <div class="subtitle">Multiples Run · Year 26–27 · v6.1</div>
       </div>
+      <div class="top-actions interactive">
+        <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
+        <button id="bgmBtnLogin" class="btn btn-icon" type="button" aria-label="Toggle Music" title="Music">🎶</button>
+        <button id="muteBtnLogin" class="btn btn-icon" type="button" aria-label="Toggle Sound" title="Sound">🔊</button>
+      </div>
+    </header>
+
+    <main class="login-center">
+      <div class="login-card interactive">
+        <div class="login-kicker">PILOT CLEARANCE · YEAR 26–27</div>
+        <h2 class="login-title">Report for Mission</h2>
+        <p class="login-desc">Enter your Student ID to unlock your hangar, grade level, and personal best records.</p>
+
+        <div class="id-field-wrap login-input-wrap">
+          <label for="studentIdInput">Student ID</label>
+          <input
+            id="studentIdInput"
+            type="text"
+            maxlength="20"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="s27xxx"
+          />
+        </div>
+
+        <button id="loginSubmitBtn" class="btn btn-primary login-cta" type="button">
+          REPORT FOR MISSION ▶
+        </button>
+
+        <div id="loginError" class="error-msg"></div>
+        <div class="login-footnote">Mode (P1–P3 / P4–P6) &amp; records sync automatically from Google Sheet</div>
+      </div>
+    </main>
+  </section>
+
+  <!-- SCREEN 2: PERSONALIZED PILOT HANGAR / SHIP SELECTION -->
+  <section id="hangarScreen" class="screen">
+    <header class="top-bar">
+      <div class="brand">
+        <h1>STARWARP</h1>
+        <div class="subtitle">Mission Hangar · v6.1</div>
+      </div>
+
+      <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
+        <div class="pilot-id-block">
+          <span class="pilot-kicker">PILOT</span>
+          <strong id="pilotIdText" class="pilot-id">—</strong>
+        </div>
+        <span id="pilotGradePill" class="grade-badge found">P1–P3</span>
+        <div class="pilot-mini-stat">
+          <span class="k">SHIPS</span>
+          <span id="pilotShipsStat" class="v">0/8</span>
+        </div>
+        <div class="pilot-mini-stat">
+          <span class="k">TOTAL PB</span>
+          <span id="pilotTotalStat" class="v">0</span>
+        </div>
+        <button id="switchPilotBtn" class="btn btn-sm" type="button">Switch Pilot</button>
+      </div>
+
       <div class="top-actions interactive">
         <button id="openBoardBtn" class="btn" type="button">Full Board</button>
         <button id="bgmBtnHangar" class="btn btn-icon" type="button" aria-label="Toggle Music" title="Music">🎶</button>
@@ -94,34 +155,18 @@
         <span class="dot" id="shipDot"></span>
         <strong id="shipTitle">#2 Twin-Dart</strong>
         <span class="role" id="shipRole">Dual-Hull Interceptor</span>
+        <span id="shipPbBadge" class="ship-pb-pill">First Mission</span>
       </div>
 
       <div class="hangar-deck interactive">
         <div id="shipGrid" class="ship-grid" role="group" aria-label="Choose Battleship Number 2 to 9"></div>
 
-        <div class="mode-row">
-          <span class="auto-mode-note">Mode verified automatically from Google Sheet Column E</span>
-          <span id="gradeCheckBadge" class="grade-badge">Enter Student ID</span>
-        </div>
-
-        <div class="launch-row">
-          <div class="id-field-wrap">
-            <label for="studentIdInput">Student ID</label>
-            <input
-              id="studentIdInput"
-              type="text"
-              maxlength="20"
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-              placeholder="s27xxx"
-            />
-          </div>
-          <button id="launchBtn" class="btn btn-primary" type="button">
-            LAUNCH ▶
+        <div class="hangar-launch-bar">
+          <div class="pilot-hint-text" id="gradeCheckBadge">Ready for launch · Select a multiplication ship</div>
+          <button id="launchBtn" class="btn btn-primary launch-mission-btn" type="button">
+            LAUNCH MISSION ▶
           </button>
         </div>
-        <div id="loginError" class="error-msg"></div>
       </div>
     </main>
   </section>
@@ -285,12 +330,12 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=5.1"></script>
-  <script src="./config.js?v=5.1"></script>
-  <script src="./audio.js?v=5.1"></script>
-  <script src="./sheet.js?v=5.1"></script>
-  <script src="./ships.js?v=5.1"></script>
-  <script src="./game.js?v=5.1"></script>
-  <script src="./app.js?v=5.1"></script>
+  <script src="./lib/three.min.js?v=6.1"></script>
+  <script src="./config.js?v=6.1"></script>
+  <script src="./audio.js?v=6.1"></script>
+  <script src="./sheet.js?v=6.1"></script>
+  <script src="./ships.js?v=6.1"></script>
+  <script src="./game.js?v=6.1"></script>
+  <script src="./app.js?v=6.1"></script>
 </body>
 </html>

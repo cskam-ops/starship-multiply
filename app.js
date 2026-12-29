@@ -32,12 +32,23 @@
     verifyActions: document.getElementById('verifyActions'),
     verifyRetryBtn: document.getElementById('verifyRetryBtn'),
     verifyCloseBtn: document.getElementById('verifyCloseBtn'),
+    loginScreen: document.getElementById('loginScreen'),
+    loginSubmitBtn: document.getElementById('loginSubmitBtn'),
+    openBoardBtnLogin: document.getElementById('openBoardBtnLogin'),
+    bgmBtnLogin: document.getElementById('bgmBtnLogin'),
+    muteBtnLogin: document.getElementById('muteBtnLogin'),
     hangarScreen: document.getElementById('hangarScreen'),
     hudScreen: document.getElementById('hudScreen'),
+    pilotIdText: document.getElementById('pilotIdText'),
+    pilotGradePill: document.getElementById('pilotGradePill'),
+    pilotShipsStat: document.getElementById('pilotShipsStat'),
+    pilotTotalStat: document.getElementById('pilotTotalStat'),
+    switchPilotBtn: document.getElementById('switchPilotBtn'),
     shipGrid: document.getElementById('shipGrid'),
     shipDot: document.getElementById('shipDot'),
     shipTitle: document.getElementById('shipTitle'),
     shipRole: document.getElementById('shipRole'),
+    shipPbBadge: document.getElementById('shipPbBadge'),
     gradeCheckBadge: document.getElementById('gradeCheckBadge'),
     studentIdInput: document.getElementById('studentIdInput'),
     loginError: document.getElementById('loginError'),
@@ -97,10 +108,12 @@
   let currentGradeMode = 'beginner';
   let currentGradeLabel = 'P1–P3';
   let verifiedStudentId = '';
+  let verifiedClassValue = '';
   let hbBand = 'beginner';
   let modalBand = 'beginner';
   let boardFilter = 'all';
   let cachedScores = [];
+  let pilotRecords = { byShip: {}, playedCount: 0, totalBestScore: 0 };
   let toastTimer = null;
   let lookupSeq = 0;
 
@@ -184,21 +197,78 @@
 
   function updateAudioIcons() {
     const sfxIcon = audio.muted ? '🔇' : '🔊';
-    el.muteBtnHangar.textContent = sfxIcon;
-    el.muteBtnHud.textContent = sfxIcon;
-    el.muteBtnHangar.classList.toggle('muted-off', audio.muted);
-    el.muteBtnHud.classList.toggle('muted-off', audio.muted);
+    [el.muteBtnLogin, el.muteBtnHangar, el.muteBtnHud].forEach((btn) => {
+      if (!btn) return;
+      btn.textContent = sfxIcon;
+      btn.classList.toggle('muted-off', audio.muted);
+    });
 
     const bgmIcon = audio.bgmMuted ? '🎵' : '🎶';
-    el.bgmBtnHangar.textContent = bgmIcon;
-    el.bgmBtnHud.textContent = bgmIcon;
-    el.bgmBtnHangar.classList.toggle('muted-off', audio.bgmMuted);
-    el.bgmBtnHud.classList.toggle('muted-off', audio.bgmMuted);
+    [el.bgmBtnLogin, el.bgmBtnHangar, el.bgmBtnHud].forEach((btn) => {
+      if (!btn) return;
+      btn.textContent = bgmIcon;
+      btn.classList.toggle('muted-off', audio.bgmMuted);
+    });
   }
 
   function showScreen(name) {
+    if (el.loginScreen) el.loginScreen.classList.toggle('active', name === 'login');
     el.hangarScreen.classList.toggle('active', name === 'hangar');
     el.hudScreen.classList.toggle('active', name === 'playing');
+  }
+
+  function renderPilotProfile() {
+    pilotRecords = sheet.getPersonalRecordsByShip(cachedScores, verifiedStudentId);
+    if (el.pilotIdText) el.pilotIdText.textContent = verifiedStudentId || '—';
+    if (el.pilotGradePill) {
+      const modeName = currentGradeMode === 'standard' ? 'Standard' : 'Beginner';
+      const clsPart = verifiedClassValue ? ` · ${verifiedClassValue}` : '';
+      el.pilotGradePill.textContent = `${currentGradeLabel}${clsPart} (${modeName})`;
+    }
+    if (el.pilotShipsStat) el.pilotShipsStat.textContent = `${pilotRecords.playedCount}/8`;
+    if (el.pilotTotalStat) el.pilotTotalStat.textContent = pilotRecords.totalBestScore.toLocaleString();
+    updateShipCardRecords();
+    updateSelectedShipPb();
+  }
+
+  function updateShipCardRecords() {
+    if (!el.shipGrid) return;
+    el.shipGrid.querySelectorAll('.ship-chip').forEach((btn) => {
+      const sNum = Number(btn.dataset.ship);
+      const rec = pilotRecords.byShip[sNum];
+      const pbEl = btn.querySelector('.ship-pb');
+      const gateEl = btn.querySelector('.ship-gate-tag');
+      if (rec) {
+        btn.classList.add('played');
+        if (pbEl) {
+          pbEl.className = 'ship-pb best';
+          pbEl.textContent = `★ ${Number(rec.score).toLocaleString()}`;
+        }
+        if (gateEl) {
+          const shortGate = String(rec.maxMultiple || '').replace(/^\d+\s*×\s*/, '×').split('=')[0].trim();
+          gateEl.textContent = shortGate && shortGate !== '-' ? `Best ${shortGate}` : '';
+        }
+      } else {
+        btn.classList.remove('played');
+        if (pbEl) {
+          pbEl.className = 'ship-pb new';
+          pbEl.textContent = 'NEW';
+        }
+        if (gateEl) gateEl.textContent = '';
+      }
+    });
+  }
+
+  function updateSelectedShipPb() {
+    if (!el.shipPbBadge) return;
+    const rec = pilotRecords.byShip[currentShipNum];
+    if (rec) {
+      el.shipPbBadge.className = 'ship-pb-pill has-pb';
+      el.shipPbBadge.textContent = `★ Best: ${Number(rec.score).toLocaleString()} (${rec.maxMultiple})`;
+    } else {
+      el.shipPbBadge.className = 'ship-pb-pill';
+      el.shipPbBadge.textContent = 'First Mission';
+    }
   }
 
   function setVerifyState(state, title, sub) {
@@ -238,49 +308,9 @@
       localStorage.setItem(KEYS.GRADE_MODE, currentGradeMode);
     } catch (e) {}
 
-    if (badgeText) {
+    if (badgeText && el.gradeCheckBadge) {
       el.gradeCheckBadge.textContent = badgeText;
       el.gradeCheckBadge.classList.toggle('found', Boolean(foundInSheet));
-    }
-  }
-
-  // Soft preview lookup on blur (non-blocking badge update)
-  async function previewRosterLookup(studentId) {
-    if (urlMode) {
-      el.gradeCheckBadge.textContent = `Preview: ${urlMode === 'standard' ? 'P4–P6 Standard' : 'P1–P3 Beginner'}`;
-      el.gradeCheckBadge.classList.add('found');
-      return;
-    }
-    const clean = (studentId || '').trim();
-    if (!clean) {
-      el.gradeCheckBadge.textContent = 'Enter Student ID';
-      el.gradeCheckBadge.classList.remove('found');
-      return;
-    }
-    if (!sheet.isLiveSheetConnected()) {
-      el.gradeCheckBadge.textContent = 'Sheet URL not set';
-      el.gradeCheckBadge.classList.remove('found');
-      return;
-    }
-    const seq = ++lookupSeq;
-    el.gradeCheckBadge.textContent = 'Checking roster...';
-    el.gradeCheckBadge.classList.remove('found');
-    const res = await sheet.lookupStudent(clean);
-    if (seq !== lookupSeq) return;
-    if (res.found) {
-      const modeName = res.mode === 'standard' ? 'Standard' : 'Beginner';
-      const clsTxt = res.classValue ? ` (${res.classValue})` : '';
-      const gTxt = res.grade ? `P${res.grade}${clsTxt}` : modeName;
-      setGradeMode(res.mode, res.grade ? `P${res.grade}` : currentGradeLabel, `${gTxt} · ${modeName}`, true);
-      hbBand = res.mode;
-      updateHomeBoardTabs();
-      renderHomeBoard();
-    } else if (res.source === 'sheet' && res.ok) {
-      el.gradeCheckBadge.textContent = 'ID not found in 26–27 roster';
-      el.gradeCheckBadge.classList.remove('found');
-    } else {
-      el.gradeCheckBadge.textContent = 'Check connection';
-      el.gradeCheckBadge.classList.remove('found');
     }
   }
 
@@ -302,10 +332,12 @@
       return;
     }
 
+    const me = String(verifiedStudentId || '').trim().toLowerCase();
     el.hbList.innerHTML = filtered
       .map((r, i) => {
         const rank = i + 1;
-        const cls = rank <= 3 ? ` top${rank}` : '';
+        const cls = (rank <= 3 ? ` top${rank}` : '') +
+          (me && String(r.studentId || '').trim().toLowerCase() === me ? ' me' : '');
         return `
           <li class="hb-item${cls}">
             <span class="hb-rank">${rank}</span>
@@ -320,6 +352,7 @@
   async function refreshScoresCache() {
     const res = await sheet.fetchScores('all');
     cachedScores = res.scores || [];
+    renderPilotProfile();
     renderHomeBoard();
     return res;
   }
@@ -340,6 +373,7 @@
     el.shipGrid.querySelectorAll('.ship-chip').forEach((btn) => {
       btn.classList.toggle('selected', Number(btn.dataset.ship) === num);
     });
+    updateSelectedShipPb();
     renderHomeBoard();
   }
 
@@ -354,6 +388,8 @@
       btn.innerHTML = `
         <span class="num" style="color:${s.glow};">${s.num}</span>
         <span class="mini-name">${s.name}</span>
+        <span class="ship-pb new">NEW</span>
+        <span class="ship-gate-tag"></span>
       `;
       btn.addEventListener('click', () => {
         audio.unlock();
@@ -362,6 +398,7 @@
       });
       el.shipGrid.appendChild(btn);
     });
+    updateShipCardRecords();
   }
 
   function buildBoardFilters() {
@@ -490,10 +527,40 @@
   }
 
   function getCleanStudentId() {
-    return (el.studentIdInput.value || '').trim();
+    return (verifiedStudentId || el.studentIdInput.value || '').trim();
+  }
+
+  function enterHangar() {
+    hideVerifyOverlay();
+    el.gameOverModal.classList.remove('active');
+    el.boardModal.classList.remove('active');
+    renderPilotProfile();
+    showScreen('hangar');
+    audio.startHangarBgm();
+  }
+
+  function handleSwitchPilot() {
+    audio.unlock();
+    audio.playTap();
+    verifiedStudentId = '';
+    verifiedClassValue = '';
+    pilotRecords = { byShip: {}, playedCount: 0, totalBestScore: 0 };
+    el.studentIdInput.value = '';
+    el.loginError.textContent = '';
+    el.gameOverModal.classList.remove('active');
+    el.boardModal.classList.remove('active');
+    engine.setMode('hangar');
+    updateShipCardRecords();
+    updateSelectedShipPb();
+    showScreen('login');
+    setTimeout(() => el.studentIdInput.focus(), 180);
   }
 
   function beginGameplay() {
+    if (!verifiedStudentId && !urlMode) {
+      showScreen('login');
+      return;
+    }
     el.gameOverModal.classList.remove('active');
     el.boardModal.classList.remove('active');
     hideVerifyOverlay();
@@ -507,9 +574,10 @@
     engine.startGame(urlStep);
   }
 
-  async function launchWithVerification(skipReverifyIfSame) {
+  async function handlePilotLogin() {
     audio.unlock();
-    const id = getCleanStudentId();
+    audio.startHangarBgm();
+    const id = (el.studentIdInput.value || '').trim();
     if (!id) {
       el.loginError.textContent = 'Please enter your Student ID (e.g. s27xxx).';
       el.studentIdInput.focus();
@@ -517,16 +585,15 @@
     }
     el.loginError.textContent = '';
 
-    // Teacher URL preview mode skips roster deny gate
+    // Teacher URL preview mode enters Hangar immediately without Sheet deny gate
     if (urlMode) {
       verifiedStudentId = id;
-      beginGameplay();
-      return;
-    }
-
-    // Play Again with already-verified ID starts instantly without waiting again
-    if (skipReverifyIfSame && verifiedStudentId && verifiedStudentId.toLowerCase() === id.toLowerCase()) {
-      beginGameplay();
+      verifiedClassValue = urlMode === 'standard' ? '6A1' : '2A1';
+      setGradeMode(urlMode, urlMode === 'standard' ? 'P4–P6' : 'P1–P3', 'Preview Mode', true);
+      hbBand = currentGradeMode;
+      updateHomeBoardTabs();
+      await refreshScoresCache();
+      enterHangar();
       return;
     }
 
@@ -542,7 +609,7 @@
 
     setVerifyState(
       'loading',
-      'Verifying Student ID...',
+      'Verifying Pilot ID...',
       `Checking "${id}" in Year 26–27 roster`
     );
 
@@ -574,8 +641,7 @@
 
     if (!res.found) {
       verifiedStudentId = '';
-      el.gradeCheckBadge.textContent = 'Access denied';
-      el.gradeCheckBadge.classList.remove('found');
+      verifiedClassValue = '';
       setVerifyState(
         'denied',
         'ACCESS DENIED',
@@ -585,20 +651,23 @@
       return;
     }
 
-    // Verified! Determine mode strictly from Column E grade
+    // Verified! Pull all scores so every ship card shows the pilot's Personal Best!
     verifiedStudentId = res.studentId || id;
+    verifiedClassValue = res.classValue || '';
     const modeName = res.mode === 'standard' ? 'Standard Mode' : 'Beginner Mode';
-    const clsPart = res.classValue ? ` (${res.classValue})` : '';
+    const clsPart = verifiedClassValue ? ` (${verifiedClassValue})` : '';
     const gLabel = res.grade ? `P${res.grade}` : res.mode === 'standard' ? 'P4–P6' : 'P1–P3';
-    setGradeMode(res.mode, gLabel, `${gLabel}${clsPart} · ${modeName}`, true);
+    setGradeMode(res.mode, gLabel, `Ready for launch · ${gLabel}${clsPart} (${modeName})`, true);
     hbBand = res.mode;
     updateHomeBoardTabs();
-    renderHomeBoard();
 
-    setVerifyState('granted', 'ACCESS GRANTED', `${gLabel}${clsPart} · ${modeName}`);
-    audio.playTap();
+    setVerifyState('loading', 'Loading Pilot Profile...', `Fetching personal records for ${verifiedStudentId}`);
+    await refreshScoresCache();
+
+    setVerifyState('granted', 'WELCOME, PILOT ' + verifiedStudentId, `${gLabel}${clsPart} · ${modeName}`);
+    audio.playTierUp();
     setTimeout(() => {
-      beginGameplay();
+      enterHangar();
     }, 680);
   }
 
@@ -730,18 +799,24 @@
   }
 
   function bindControls() {
-    el.launchBtn.addEventListener('click', () => launchWithVerification(false));
+    if (el.loginSubmitBtn) {
+      el.loginSubmitBtn.addEventListener('click', handlePilotLogin);
+    }
     el.studentIdInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         el.studentIdInput.blur();
-        launchWithVerification(false);
+        handlePilotLogin();
       }
     });
-    el.studentIdInput.addEventListener('blur', () => {
-      if (engine.mode === 'hangar' && !el.verifyOverlay.classList.contains('active')) {
-        previewRosterLookup(getCleanStudentId());
-      }
+
+    if (el.switchPilotBtn) {
+      el.switchPilotBtn.addEventListener('click', handleSwitchPilot);
+    }
+
+    el.launchBtn.addEventListener('click', () => {
+      audio.unlock();
+      beginGameplay();
     });
 
     el.verifyRetryBtn.addEventListener('click', () => {
@@ -788,7 +863,8 @@
       });
     });
 
-    [el.muteBtnHangar, el.muteBtnHud].forEach((btn) => {
+    [el.muteBtnLogin, el.muteBtnHangar, el.muteBtnHud].forEach((btn) => {
+      if (!btn) return;
       btn.addEventListener('click', () => {
         audio.unlock();
         audio.toggleMute();
@@ -796,7 +872,8 @@
       });
     });
 
-    [el.bgmBtnHangar, el.bgmBtnHud].forEach((btn) => {
+    [el.bgmBtnLogin, el.bgmBtnHangar, el.bgmBtnHud].forEach((btn) => {
+      if (!btn) return;
       btn.addEventListener('click', () => {
         audio.unlock();
         audio.toggleBgm();
@@ -808,20 +885,24 @@
       audio.unlock();
       audio.playTap();
       engine.setMode('hangar');
-      showScreen('hangar');
+      enterHangar();
       refreshScoresCache();
     });
 
-    el.playAgainBtn.addEventListener('click', () => launchWithVerification(true));
+    el.playAgainBtn.addEventListener('click', () => {
+      audio.unlock();
+      beginGameplay();
+    });
     el.changeShipBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playTap();
       el.gameOverModal.classList.remove('active');
       engine.setMode('hangar');
-      showScreen('hangar');
+      enterHangar();
       refreshScoresCache();
     });
 
+    if (el.openBoardBtnLogin) el.openBoardBtnLogin.addEventListener('click', openScoreboard);
     el.openBoardBtn.addEventListener('click', openScoreboard);
     el.goBoardBtn.addEventListener('click', openScoreboard);
     el.refreshBoardBtn.addEventListener('click', () => {
@@ -836,7 +917,6 @@
     el.saveSheetUrlBtn.addEventListener('click', async () => {
       sheet.setEndpointUrlOverride(el.sheetUrlInput.value);
       await loadScoreboard();
-      previewRosterLookup(getCleanStudentId());
     });
 
     const bindSteerBtn = (btn, dir) => {

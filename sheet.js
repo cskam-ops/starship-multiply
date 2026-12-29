@@ -185,6 +185,36 @@
     return best;
   }
 
+  function getPersonalRecordsByShip(scores, studentId) {
+    const byShip = {};
+    let playedCount = 0;
+    let totalBestScore = 0;
+    if (!studentId) return { byShip, playedCount, totalBestScore };
+
+    const target = String(studentId).trim().toLowerCase();
+    const combined = (Array.isArray(scores) ? scores : []).concat(
+      readLocalScores().map(normalizeRow)
+    );
+
+    for (const r of combined) {
+      if (String(r.studentId || '').trim().toLowerCase() !== target) continue;
+      const sNum = Number(r.ship);
+      if (sNum < 2 || sNum > 9) continue;
+      if (!byShip[sNum] || Number(r.score || 0) > Number(byShip[sNum].score || 0)) {
+        byShip[sNum] = r;
+      }
+    }
+
+    for (let s = 2; s <= 9; s++) {
+      if (byShip[s]) {
+        playedCount += 1;
+        totalBestScore += Number(byShip[s].score || 0);
+      }
+    }
+
+    return { byShip, playedCount, totalBestScore };
+  }
+
   window.STARWARP_SHEET = {
     getEndpointUrl,
     setEndpointUrlOverride,
@@ -193,5 +223,6 @@
     submitScore,
     fetchScores,
     getPersonalBest,
+    getPersonalRecordsByShip,
   };
 })();

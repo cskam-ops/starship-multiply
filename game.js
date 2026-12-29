@@ -569,13 +569,13 @@
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 256, 256);
 
-    const bg = ctx.createRadialGradient(128, 128, 14, 128, 128, 78);
-    bg.addColorStop(0, 'rgba(2, 8, 22, 0.92)');
-    bg.addColorStop(0.62, 'rgba(4, 18, 42, 0.62)');
+    const bg = ctx.createRadialGradient(128, 128, 10, 128, 128, 56);
+    bg.addColorStop(0, 'rgba(2, 8, 22, 0.88)');
+    bg.addColorStop(0.6, 'rgba(4, 18, 42, 0.45)');
     bg.addColorStop(1, 'rgba(4, 18, 42, 0)');
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.arc(128, 128, 78, 0, Math.PI * 2);
+    ctx.arc(128, 128, 56, 0, Math.PI * 2);
     ctx.fill();
 
     const text = String(value);
@@ -917,7 +917,7 @@
       this.vortexTex = makeFallbackVortexTexture();
       const loader = new THREE.TextureLoader();
       loader.load(
-        './assets/wormhole.jpg?v=5.1',
+        './assets/wormhole.jpg?v=6.1',
         (tex) => {
           this.vortexTex = tex;
           if (this.activeWave) {
@@ -1957,13 +1957,26 @@
         pGroup.position.set(laneXs[i], 0, 0);
         pGroup.scale.set(portalScale, portalScale, portalScale);
 
+        // Subtle dark event-horizon backing keeps gaps between spiral arms deep cosmic black
+        const coreBack = new THREE.Mesh(
+          new THREE.CircleGeometry(1.75, 28),
+          new THREE.MeshBasicMaterial({
+            color: 0x020612,
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false,
+          })
+        );
+        coreBack.position.z = -0.26;
+        pGroup.add(coreBack);
+
         const halo = new THREE.Mesh(
-          new THREE.PlaneGeometry(5.1, 5.1),
+          new THREE.PlaneGeometry(4.85, 4.85),
           new THREE.MeshBasicMaterial({
             map: this.glowHaloTex,
             color: sectorObj.vortexOuterTint,
             transparent: true,
-            opacity: 0.62,
+            opacity: 0.16,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
           })
@@ -1972,12 +1985,12 @@
         pGroup.add(halo);
 
         const vortexOuter = new THREE.Mesh(
-          new THREE.PlaneGeometry(4.15, 4.15),
+          new THREE.PlaneGeometry(4.3, 4.3),
           new THREE.MeshBasicMaterial({
             map: this.vortexTex,
             color: sectorObj.vortexOuterTint,
             transparent: true,
-            opacity: 0.72,
+            opacity: 0.24,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             side: THREE.DoubleSide,
@@ -1988,11 +2001,11 @@
         pGroup.add(vortexOuter);
 
         const vortex = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.55, 3.55),
+          new THREE.PlaneGeometry(3.95, 3.95),
           new THREE.MeshBasicMaterial({
             map: this.vortexTex,
             transparent: true,
-            opacity: 1.0,
+            opacity: 0.94,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             side: THREE.DoubleSide,
