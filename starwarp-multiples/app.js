@@ -89,8 +89,6 @@
   let lookupSeq = 0;
 
   try {
-    const savedId = localStorage.getItem(KEYS.STUDENT_ID);
-    if (savedId) el.studentIdInput.value = savedId;
     const savedShip = Number(localStorage.getItem(KEYS.SELECTED_SHIP));
     if (savedShip >= 2 && savedShip <= 9) currentShipNum = savedShip;
     const savedMode = localStorage.getItem(KEYS.GRADE_MODE);
@@ -374,7 +372,13 @@
   function showFeedback(fb) {
     clearTimeout(toastTimer);
     el.feedbackToast.className = '';
-    el.feedbackToast.textContent = fb.text;
+    if (fb.scoreText) {
+      el.feedbackToast.innerHTML =
+        `<div class="fb-top">${escapeHtml(fb.scoreText)}</div>` +
+        (fb.subText ? `<div class="fb-sub">${escapeHtml(fb.subText)}</div>` : '');
+    } else {
+      el.feedbackToast.textContent = fb.text || '';
+    }
     void el.feedbackToast.offsetWidth;
     el.feedbackToast.className = `show ${fb.type}`;
 
@@ -384,7 +388,7 @@
     }
 
     const duration =
-      fb.type === 'sector' ? 2200 : fb.type === 'wrong' ? 1450 : fb.type === 'blast' || fb.type === 'immune' ? 680 : 950;
+      fb.type === 'sector' ? 2200 : fb.type === 'wrong' ? 1450 : fb.type === 'blast' || fb.type === 'immune' ? 680 : 1050;
     toastTimer = setTimeout(() => {
       el.feedbackToast.classList.remove('show');
     }, duration);
@@ -398,7 +402,7 @@
     audio.unlock();
     const id = getCleanStudentId();
     if (!id) {
-      el.loginError.textContent = 'Please enter your Student ID (e.g. s26007).';
+      el.loginError.textContent = 'Please enter your Student ID (e.g. s27xxx).';
       el.studentIdInput.focus();
       return;
     }

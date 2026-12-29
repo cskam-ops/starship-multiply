@@ -467,7 +467,7 @@
       this.vortexTex = makeFallbackVortexTexture();
       const loader = new THREE.TextureLoader();
       loader.load(
-        './assets/wormhole.jpg',
+        './assets/wormhole.jpg?v=3.1',
         (tex) => {
           this.vortexTex = tex;
           if (this.activeWave) {
@@ -1393,10 +1393,11 @@
           if (this.cb.onFeedback) {
             this.cb.onFeedback({
               type: 'correct',
-              text:
+              scoreText: `+${gained}`,
+              subText:
                 this.gradeMode === 'beginner'
-                  ? `+${gained}  ${base} × ${this.step - 1} = ${target}`
-                  : `+${gained}  Multiple ${target}!`,
+                  ? `${base} × ${this.step - 1} = ${target}`
+                  : `Multiple ${target}!`,
             });
           }
         }
@@ -1566,7 +1567,11 @@
               this.meteors.splice(j, 1);
               this._emitHud();
               if (this.cb.onFeedback) {
-                this.cb.onFeedback({ type: 'blast', text: '+25  METEOR BLAST!' });
+                this.cb.onFeedback({
+                  type: 'blast',
+                  scoreText: '+25',
+                  subText: 'METEOR BLAST!',
+                });
               }
             } else {
               this._spawnBurst(m.group.position.x, m.group.position.y, m.group.position.z, 0xfef08a, 8);

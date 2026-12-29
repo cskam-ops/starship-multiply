@@ -487,20 +487,37 @@ body {
 /* Floating feedback banner */
 #feedbackToast {
   position: fixed;
-  top: 22%;
+  top: 21%;
   left: 50%;
   transform: translate(-50%, 8px) scale(0.92);
-  padding: 10px 22px;
-  border-radius: 999px;
+  padding: 10px 24px;
+  border-radius: 20px;
   font-size: clamp(18px, 3vw, 24px);
   font-weight: 900;
   letter-spacing: 0.03em;
+  line-height: 1.2;
+  text-align: center;
   opacity: 0;
   pointer-events: none;
   z-index: 20;
   transition: opacity 0.18s ease, transform 0.22s ease;
   white-space: nowrap;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+#feedbackToast .fb-top {
+  font-size: clamp(22px, 3.6vw, 30px);
+  font-weight: 900;
+  color: #fef08a;
+  line-height: 1.1;
+}
+
+#feedbackToast .fb-sub {
+  font-size: clamp(14px, 2.2vw, 18px);
+  font-weight: 700;
+  color: #ecfdf5;
+  margin-top: 2px;
+  letter-spacing: 0.02em;
 }
 
 #feedbackToast.show {
