@@ -100,46 +100,92 @@
     },
   ];
 
-  // Sleek brushed aerospace armor texture (subtle plating sheen, NO heavy graph-paper grid!)
+  // 512x512 Aerospace Armor plating texture + matching Bump Map (realistic specular bevels & rivets!)
   let cachedHullTex = null;
+  let cachedHullBump = null;
+
   function getHullTexture() {
     if (cachedHullTex) return cachedHullTex;
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
+    c.width = 512;
+    c.height = 512;
     const ctx = c.getContext('2d');
 
-    const grad = ctx.createLinearGradient(0, 0, 256, 256);
-    grad.addColorStop(0, '#f4f7fb');
-    grad.addColorStop(0.5, '#e5eaf2');
-    grad.addColorStop(1, '#f1f5f9');
+    const grad = ctx.createLinearGradient(0, 0, 512, 512);
+    grad.addColorStop(0, '#f8fafc');
+    grad.addColorStop(0.35, '#e2e8f0');
+    grad.addColorStop(0.68, '#f1f5f9');
+    grad.addColorStop(1, '#dbe4ee');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillRect(0, 0, 512, 512);
 
-    // Subtle brushed horizontal sheen streaks
-    for (let y = 0; y < 256; y += 4) {
-      ctx.fillStyle = y % 8 === 0 ? 'rgba(255,255,255,0.2)' : 'rgba(15,23,42,0.03)';
-      ctx.fillRect(0, y, 256, 2);
+    // Fine brushed titanium grain
+    for (let y = 0; y < 512; y += 3) {
+      ctx.fillStyle = y % 6 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.032)';
+      ctx.fillRect(0, y, 512, 1.5);
     }
 
-    // Minimal clean aerospace panel lines
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
-    ctx.lineWidth = 2;
+    // Subtle shaded armor sub-plates with ambient occlusion edges
+    const plates = [
+      [12, 12, 232, 232],
+      [268, 12, 232, 232],
+      [12, 268, 232, 232],
+      [268, 268, 232, 232],
+      [148, 148, 216, 216],
+    ];
+    plates.forEach(([px, py, pw, ph], idx) => {
+      ctx.fillStyle = idx % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.04)';
+      ctx.fillRect(px, py, pw, ph);
+      // Top-left sunlit bevel highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.42)';
+      ctx.fillRect(px, py, pw, 3);
+      ctx.fillRect(px, py, 3, ph);
+      // Bottom-right recessed shadow seam
+      ctx.fillStyle = 'rgba(15,23,42,0.22)';
+      ctx.fillRect(px, py + ph - 3, pw, 3);
+      ctx.fillRect(px + pw - 3, py, 3, ph);
+    });
+
+    // Recessed aerospace seams
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(0, 128);
-    ctx.lineTo(256, 128);
-    ctx.moveTo(128, 0);
-    ctx.lineTo(128, 256);
+    ctx.moveTo(0, 256);
+    ctx.lineTo(512, 256);
+    ctx.moveTo(256, 0);
+    ctx.lineTo(256, 512);
     ctx.stroke();
 
-    // Subtle diagonal plating bevel & twin cooling vents
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-    ctx.fillRect(4, 4, 120, 4);
-    ctx.fillRect(132, 132, 120, 4);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.12)';
-    for (let v = 0; v < 3; v++) {
-      ctx.fillRect(18, 20 + v * 8, 28, 3);
-      ctx.fillRect(198, 210 + v * 8, 28, 3);
+    // Precision micro-rivets along panel corners
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    [
+      [28, 28], [228, 28], [28, 228], [228, 228],
+      [284, 28], [484, 28], [284, 228], [484, 228],
+      [28, 284], [228, 284], [28, 484], [228, 484],
+      [284, 284], [484, 284], [284, 484], [484, 484],
+    ].forEach(([rx, ry]) => {
+      ctx.beginPath();
+      ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.arc(rx - 1, ry - 1, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    });
+
+    // Cooling louver vents
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+    for (let v = 0; v < 4; v++) {
+      ctx.fillRect(52, 46 + v * 13, 64, 5);
+      ctx.fillRect(396, 412 + v * 13, 64, 5);
+    }
+
+    // Subtle warning chevron strip detail
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    for (let s = 0; s < 5; s++) {
+      ctx.fillRect(300 + s * 32, 46, 16, 8);
+      ctx.fillRect(46 + s * 32, 446, 16, 8);
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -150,16 +196,66 @@
     return tex;
   }
 
+  function getHullBumpTexture() {
+    if (cachedHullBump) return cachedHullBump;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#a0a0a0';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Subtle brushed height variation
+    for (let y = 0; y < 256; y += 3) {
+      ctx.fillStyle = y % 6 === 0 ? '#adadad' : '#969696';
+      ctx.fillRect(0, y, 256, 1.5);
+    }
+    // Raised armor plates
+    ctx.fillStyle = '#cfcfcf';
+    ctx.fillRect(8, 8, 112, 112);
+    ctx.fillRect(136, 8, 112, 112);
+    ctx.fillRect(8, 136, 112, 112);
+    ctx.fillRect(136, 136, 112, 112);
+
+    // Recessed dark grooves
+    ctx.strokeStyle = '#383838';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 128);
+    ctx.lineTo(256, 128);
+    ctx.moveTo(128, 0);
+    ctx.lineTo(128, 256);
+    ctx.stroke();
+
+    // Recessed louvers
+    ctx.fillStyle = '#303030';
+    for (let v = 0; v < 4; v++) {
+      ctx.fillRect(26, 23 + v * 6.5, 32, 2.5);
+      ctx.fillRect(198, 206 + v * 6.5, 32, 2.5);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.needsUpdate = true;
+    cachedHullBump = tex;
+    return tex;
+  }
+
   function mat(color, emissive, emissiveIntensity, shininess, useHull) {
     const opts = {
       color,
       emissive: emissive || 0x000000,
       emissiveIntensity: emissiveIntensity || 0,
-      shininess: shininess !== undefined ? Math.min(shininess, 64) : 46,
-      specular: 0xbae6fd,
-      flatShading: true,
+      shininess: shininess !== undefined ? Math.min(shininess, 85) : 62,
+      specular: 0xdbeafe,
+      flatShading: !useHull,
     };
-    if (useHull) opts.map = getHullTexture();
+    if (useHull) {
+      opts.map = getHullTexture();
+      opts.bumpMap = getHullBumpTexture();
+      opts.bumpScale = 0.032;
+    }
     return new THREE.MeshPhongMaterial(opts);
   }
 
@@ -863,38 +959,46 @@
       addDorsalBadge(root, def, 0.72, 0.2, 0.82);
     }
 
-    // Smooth translucent energy shield bubble (zero wireframe lines!)
-    const shieldCanvas = document.createElement('canvas');
-    shieldCanvas.width = 128;
-    shieldCanvas.height = 128;
-    const sctx = shieldCanvas.getContext('2d');
-    const sg = sctx.createRadialGradient(64, 64, 18, 64, 64, 62);
-    sg.addColorStop(0, 'rgba(255,255,255,0.06)');
-    sg.addColorStop(0.7, 'rgba(255,255,255,0.28)');
-    sg.addColorStop(1, 'rgba(255,255,255,0.65)');
-    sctx.fillStyle = sg;
-    sctx.fillRect(0, 0, 128, 128);
-    sctx.strokeStyle = 'rgba(255,255,255,0.28)';
-    sctx.lineWidth = 1.5;
-    for (let gx = 0; gx <= 128; gx += 16) {
-      sctx.beginPath();
-      sctx.moveTo(gx, 0);
-      sctx.lineTo(gx, 128);
-      sctx.stroke();
+    // Smooth hexagonal energy shield bubble (cached, zero wireframe lines!)
+    if (!window._swHexShieldTex) {
+      const sc = document.createElement('canvas');
+      sc.width = 256;
+      sc.height = 128;
+      const sx = sc.getContext('2d');
+      sx.fillStyle = 'rgba(255,255,255,0.08)';
+      sx.fillRect(0, 0, 256, 128);
+      sx.strokeStyle = 'rgba(255,255,255,0.55)';
+      sx.lineWidth = 1.6;
+      const r = 12;
+      const dx = r * 1.5;
+      const dy = r * Math.sqrt(3);
+      for (let col = -1; col < 256 / dx + 2; col++) {
+        for (let row = -1; row < 128 / dy + 2; row++) {
+          const cx = col * dx;
+          const cy = row * dy + (col % 2 === 0 ? 0 : dy / 2);
+          sx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const ang = (Math.PI / 3) * k;
+            const px = cx + Math.cos(ang) * r;
+            const py = cy + Math.sin(ang) * r;
+            if (k === 0) sx.moveTo(px, py);
+            else sx.lineTo(px, py);
+          }
+          sx.closePath();
+          sx.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(sc);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      window._swHexShieldTex = tex;
     }
-    for (let gy = 0; gy <= 128; gy += 16) {
-      sctx.beginPath();
-      sctx.moveTo(0, gy);
-      sctx.lineTo(128, gy);
-      sctx.stroke();
-    }
-    const shieldTex = new THREE.CanvasTexture(shieldCanvas);
-    shieldTex.needsUpdate = true;
 
     const shield = new THREE.Mesh(
-      new THREE.SphereGeometry(2.45, 22, 16),
+      new THREE.SphereGeometry(2.45, 24, 18),
       new THREE.MeshBasicMaterial({
-        map: shieldTex,
+        map: window._swHexShieldTex,
         color: def.glow,
         transparent: true,
         opacity: 0,

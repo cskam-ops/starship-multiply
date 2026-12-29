@@ -9,7 +9,7 @@ window.STARWARP_CONFIG = {
     'https://script.google.com/macros/s/AKfycby0n_Wt4kdvA-hD7KNrdGgWJiLuP-RoSXYKvlJeRtF9xGljX4jPT8WK3vlUwnGsuPBodg/exec',
   CURRENT_ACADEMIC_YEAR: '2627',
   MAX_LIVES: 3,
-  MAX_PIXEL_RATIO: 1.5,
+  MAX_PIXEL_RATIO: 1.75,
   LANE_WIDTH: 3.3,
   BASE_SPEED: 20,
   SPEED_STEP: 0.75,

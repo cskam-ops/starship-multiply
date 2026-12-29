@@ -176,45 +176,150 @@
 
   function makeBandedPlanetTexture(stops) {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
+    c.width = 512;
+    c.height = 256;
     const ctx = c.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 0, 128);
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
     stops.forEach((col, i) => grad.addColorStop(i / (stops.length - 1), col));
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 128);
-    for (let i = 0; i < 18; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.12)';
-      ctx.fillRect(0, i * 7.2, 256, 3 + (i % 3));
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Turbulent wavy gas-giant cloud bands
+    for (let i = 0; i < 28; i++) {
+      const y0 = i * 9.2;
+      ctx.beginPath();
+      ctx.moveTo(0, y0);
+      for (let x = 0; x <= 512; x += 24) {
+        ctx.lineTo(x, y0 + Math.sin(x * 0.025 + i * 0.9) * (2.5 + (i % 3) * 1.4));
+      }
+      ctx.lineWidth = 4 + (i % 4) * 2.2;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(6,16,34,0.18)';
+      ctx.stroke();
     }
+
+    // Iconic swirling vortex storm spot
+    const sx = 310;
+    const sy = 148;
+    const sg = ctx.createRadialGradient(sx, sy, 3, sx, sy, 34);
+    sg.addColorStop(0, 'rgba(254, 215, 170, 0.72)');
+    sg.addColorStop(0.55, 'rgba(234, 88, 12, 0.5)');
+    sg.addColorStop(1, 'rgba(15, 61, 94, 0)');
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(1.8, 0.85);
+    ctx.translate(-sx, -sy);
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
     return tex;
   }
 
-  function makeLavaPlanetTexture() {
+  function makePlanetRingTexture(primaryRgba, secondaryRgba) {
     const c = document.createElement('canvas');
     c.width = 256;
-    c.height = 128;
+    c.height = 16;
     const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(128, 64, 15, 128, 64, 150);
+    ctx.clearRect(0, 0, 256, 16);
+    for (let x = 0; x < 256; x++) {
+      const t = x / 255;
+      // Realistic Cassini-style ring gaps & translucent dust ringlets
+      const edgeFade = Math.sin(t * Math.PI);
+      const gap = t > 0.56 && t < 0.65 ? 0.08 : t > 0.8 && t < 0.84 ? 0.2 : 1.0;
+      const band = 0.55 + 0.45 * Math.sin(t * 62) * Math.cos(t * 17);
+      const a = Math.max(0, Math.min(1, edgeFade * gap * band));
+      ctx.fillStyle = x % 3 === 0 ? secondaryRgba : primaryRgba;
+      ctx.globalAlpha = a;
+      ctx.fillRect(x, 0, 1, 16);
+    }
+    ctx.globalAlpha = 1;
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // Lightweight GLSL Fresnel atmospheric rim halo (instant movie-grade planet glow!)
+  function makeAtmosphereMaterial(colorHex, power, intensity) {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(colorHex) },
+        uPower: { value: power || 3.2 },
+        uIntensity: { value: intensity || 0.85 },
+      },
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vViewPos;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewPos = -mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uPower;
+        uniform float uIntensity;
+        varying vec3 vNormal;
+        varying vec3 vViewPos;
+        void main() {
+          float rim = 1.0 - max(0.0, dot(normalize(vNormal), normalize(vViewPos)));
+          float glow = pow(rim, uPower) * uIntensity;
+          gl_FragColor = vec4(uColor, glow);
+        }
+      `,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      depthWrite: false,
+      fog: false,
+    });
+  }
+
+  function makeLavaPlanetTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(256, 128, 20, 256, 128, 290);
     g.addColorStop(0, '#7c2d12');
-    g.addColorStop(0.55, '#450a0a');
-    g.addColorStop(1, '#1c050a');
+    g.addColorStop(0.5, '#450a0a');
+    g.addColorStop(1, '#140407');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 128);
-    for (let i = 0; i < 18; i++) {
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Dark obsidian crust plates
+    for (let i = 0; i < 45; i++) {
       ctx.beginPath();
-      let x = Math.random() * 256;
-      let y = Math.random() * 128;
-      ctx.moveTo(x, y);
-      for (let s = 0; s < 6; s++) {
-        x += (Math.random() - 0.5) * 44;
-        y += (Math.random() - 0.5) * 24;
-        ctx.lineTo(x, y);
+      ctx.arc(Math.random() * 512, Math.random() * 256, 14 + Math.random() * 28, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(12, 10, 12, 0.35)';
+      ctx.fill();
+    }
+
+    // Branching molten lava rivers (glow outer + white-gold core)
+    for (let i = 0; i < 28; i++) {
+      const pts = [];
+      let x = Math.random() * 512;
+      let y = Math.random() * 256;
+      pts.push([x, y]);
+      for (let s = 0; s < 7; s++) {
+        x += (Math.random() - 0.5) * 78;
+        y += (Math.random() - 0.5) * 44;
+        pts.push([x, y]);
       }
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(251, 146, 60, 0.85)' : 'rgba(254, 240, 138, 0.75)';
-      ctx.lineWidth = 2 + (i % 3);
+      ctx.beginPath();
+      pts.forEach(([px, py], k) => (k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.72)';
+      ctx.lineWidth = 6 + (i % 4) * 2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(254, 240, 138, 0.92)' : 'rgba(253, 186, 116, 0.85)';
+      ctx.lineWidth = 2 + (i % 2);
       ctx.stroke();
     }
     const tex = new THREE.CanvasTexture(c);
@@ -224,40 +329,56 @@
 
   function makeAsteroidTexture(isArmored) {
     const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
+    c.width = 256;
+    c.height = 256;
     const ctx = c.getContext('2d');
     ctx.fillStyle = isArmored ? '#334155' : '#57534e';
-    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(0, 0, 256, 256);
 
-    // Subtle rocky mineral mottling
-    for (let i = 0; i < 40; i++) {
-      const x = Math.random() * 128;
-      const y = Math.random() * 128;
-      const r = 4 + Math.random() * 14;
+    for (let i = 0; i < 64; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const r = 8 + Math.random() * 24;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle =
         i % 2 === 0
           ? isArmored
-            ? 'rgba(56, 189, 248, 0.14)'
-            : 'rgba(168, 162, 158, 0.22)'
-          : 'rgba(15, 23, 42, 0.24)';
+            ? 'rgba(56, 189, 248, 0.18)'
+            : 'rgba(168, 162, 158, 0.24)'
+          : 'rgba(15, 23, 42, 0.26)';
       ctx.fill();
     }
 
-    // Defined impact craters with sunlit rims
-    for (let i = 0; i < 10; i++) {
-      const x = 10 + Math.random() * 108;
-      const y = 10 + Math.random() * 108;
-      const r = 4 + Math.random() * 9;
+    // Defined impact craters with sunlit rims & crystal veins
+    for (let i = 0; i < 16; i++) {
+      const x = 18 + Math.random() * 220;
+      const y = 18 + Math.random() * 220;
+      const r = 7 + Math.random() * 16;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
       ctx.fill();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = isArmored ? 'rgba(125, 211, 252, 0.45)' : 'rgba(214, 211, 209, 0.35)';
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = isArmored ? 'rgba(125, 211, 252, 0.65)' : 'rgba(214, 211, 209, 0.42)';
       ctx.stroke();
+    }
+
+    if (isArmored) {
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.55)';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 8; i++) {
+        ctx.beginPath();
+        let vx = Math.random() * 256;
+        let vy = Math.random() * 256;
+        ctx.moveTo(vx, vy);
+        for (let k = 0; k < 4; k++) {
+          vx += (Math.random() - 0.5) * 48;
+          vy += (Math.random() - 0.5) * 48;
+          ctx.lineTo(vx, vy);
+        }
+        ctx.stroke();
+      }
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -265,31 +386,84 @@
     return tex;
   }
 
-  function makeCrystalPlanetTexture() {
+  function makeRockBumpTexture() {
     const c = document.createElement('canvas');
-    c.width = 256;
+    c.width = 128;
     c.height = 128;
     const ctx = c.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, 256, 128);
+    ctx.fillStyle = '#888888';
+    ctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 24; i++) {
+      const x = Math.random() * 128;
+      const y = Math.random() * 128;
+      const r = 4 + Math.random() * 11;
+      const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+      g.addColorStop(0, '#2a2a2a');
+      g.addColorStop(0.75, '#555555');
+      g.addColorStop(1, '#cfcfcf');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeCrystalPlanetTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 512, 256);
     g.addColorStop(0, '#022c22');
-    g.addColorStop(0.35, '#0d9488');
+    g.addColorStop(0.32, '#0d9488');
     g.addColorStop(0.55, '#34d399');
     g.addColorStop(0.8, '#0891b2');
     g.addColorStop(1, '#082f49');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 128);
-    for (let i = 0; i < 9; i++) {
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Shimmering polar ice caps
+    const topCap = ctx.createLinearGradient(0, 0, 0, 44);
+    topCap.addColorStop(0, 'rgba(236, 253, 245, 0.72)');
+    topCap.addColorStop(1, 'rgba(236, 253, 245, 0)');
+    ctx.fillStyle = topCap;
+    ctx.fillRect(0, 0, 512, 44);
+
+    // Flowing emerald-cyan aurora ribbons
+    for (let i = 0; i < 16; i++) {
       ctx.beginPath();
-      const baseY = 12 + i * 13;
-      for (let x = 0; x <= 256; x += 16) {
-        const y = baseY + Math.sin(x * 0.05 + i) * 5;
+      const baseY = 18 + i * 14;
+      for (let x = 0; x <= 512; x += 18) {
+        const y = baseY + Math.sin(x * 0.032 + i * 0.8) * 9;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(167, 243, 208, 0.45)' : 'rgba(103, 232, 249, 0.4)';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(167, 243, 208, 0.48)' : 'rgba(103, 232, 249, 0.45)';
+      ctx.lineWidth = 4 + (i % 3) * 2;
       ctx.stroke();
     }
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeAccretionDiskTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 16;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 256, 0);
+    g.addColorStop(0.0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.12, 'rgba(254,249,195,0.98)');
+    g.addColorStop(0.32, 'rgba(251,191,36,0.9)');
+    g.addColorStop(0.6, 'rgba(244,63,94,0.68)');
+    g.addColorStop(0.85, 'rgba(126,34,206,0.3)');
+    g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 16);
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
     return tex;
@@ -301,15 +475,27 @@
     c.height = 128;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 128, 128);
-    ctx.strokeStyle = rgba;
-    ctx.lineWidth = 12;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    // Glowing outer chevron + crisp inner leading chevron
+    ctx.strokeStyle = rgba;
+    ctx.shadowColor = rgba;
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 9;
     ctx.beginPath();
-    ctx.moveTo(22, 92);
-    ctx.lineTo(64, 38);
-    ctx.lineTo(106, 92);
+    ctx.moveTo(20, 96);
+    ctx.lineTo(64, 48);
+    ctx.lineTo(108, 96);
     ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(32, 62);
+    ctx.lineTo(64, 28);
+    ctx.lineTo(96, 62);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
     return tex;
@@ -450,6 +636,9 @@
       this.shockwaves = [];
       this.explosionFlashes = [];
       this.debrisChunks = [];
+      this.embers = [];
+      this.emberTimer = 0;
+      this.boomLightLife = 0;
       this.tunnelRings = [];
       this.lightspeedBeams = [];
       this.lightspeed = {
@@ -481,7 +670,7 @@
         powerPreference: 'high-performance',
         alpha: false,
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.MAX_PIXEL_RATIO || 1.5));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.MAX_PIXEL_RATIO || 1.75));
       this.renderer.setSize(window.innerWidth, window.innerHeight, false);
       this.renderer.setClearColor(0x030714, 1);
       this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -502,11 +691,13 @@
 
         const rockMat = new THREE.MeshPhongMaterial({
           map: this.magmaTex,
+          bumpMap: this.rockBumpTex,
+          bumpScale: 0.09,
           color: 0xffb703,
           emissive: 0xff5a1f,
-          emissiveIntensity: 0.85,
+          emissiveIntensity: 0.9,
           flatShading: true,
-          shininess: 35,
+          shininess: 38,
           specular: 0xfef08a,
         });
         const rock = new THREE.Mesh(geo, rockMat);
@@ -593,11 +784,13 @@
 
       const rockMat = new THREE.MeshPhongMaterial({
         map: isArmored ? this.armoredAstTex : this.rockAstTex,
+        bumpMap: this.rockBumpTex,
+        bumpScale: 0.09,
         color: isArmored ? 0xbae6fd : 0xd6d3d1,
         emissive: isArmored ? 0x0284c7 : 0x334155,
-        emissiveIntensity: isArmored ? 0.42 : 0.18,
+        emissiveIntensity: isArmored ? 0.45 : 0.18,
         flatShading: true,
-        shininess: isArmored ? 58 : 22,
+        shininess: isArmored ? 68 : 26,
       });
       const rock = new THREE.Mesh(geo, rockMat);
       group.add(rock);
@@ -667,6 +860,7 @@
       const count = laneXs.length;
       const halfSpan = (count * LANE_W) / 2;
       const railGeo = new THREE.BoxGeometry(0.11, 0.08, 160);
+      const railGlowGeo = new THREE.PlaneGeometry(0.58, 160);
 
       for (let i = 0; i <= count; i++) {
         const rx = -halfSpan + i * LANE_W;
@@ -674,6 +868,15 @@
         const rail = new THREE.Mesh(railGeo, isOuter ? this.outerRailMat : this.railMat);
         rail.position.set(rx, -1.65, -62);
         group.add(rail);
+
+        // Soft glowing reflection strip underneath each neon rail
+        const rg = new THREE.Mesh(
+          railGlowGeo,
+          isOuter ? this.outerRailGlowMat : this.railGlowMat
+        );
+        rg.rotation.x = -Math.PI / 2;
+        rg.position.set(rx, -1.68, -62);
+        group.add(rg);
       }
 
       const floor = new THREE.Mesh(
@@ -685,7 +888,7 @@
       group.add(floor);
 
       const chevs = [];
-      const chevGeo = new THREE.PlaneGeometry(2.05, 2.05);
+      const chevGeo = new THREE.PlaneGeometry(2.15, 2.15);
       for (let z = -125; z <= 12; z += 13) {
         const row = new THREE.Group();
         laneXs.forEach((lx) => {
@@ -698,13 +901,47 @@
         group.add(row);
         chevs.push(row);
       }
-      group.userData = { chevrons: chevs };
+
+      // Futuristic side speed-gate pylons rushing past the edges for intense 3D speed sensation!
+      const pylons = [];
+      const pylonMat = new THREE.MeshPhongMaterial({
+        color: 0x1e293b,
+        shininess: 60,
+        specular: 0x94a3b8,
+      });
+      const postGeo = new THREE.BoxGeometry(0.28, 3.6, 0.42);
+      const beaconGeo = new THREE.BoxGeometry(0.14, 2.8, 0.14);
+      const capGeo = new THREE.BoxGeometry(0.65, 0.18, 0.65);
+      for (let z = -128; z <= 14; z += 26) {
+        const pair = new THREE.Group();
+        [-1, 1].forEach((side) => {
+          const px = side * (halfSpan + 0.95);
+          const post = new THREE.Mesh(postGeo, pylonMat);
+          post.position.set(px, 0.1, 0);
+          post.rotation.z = side * 0.22;
+          pair.add(post);
+
+          const strip = new THREE.Mesh(beaconGeo, this.outerRailMat);
+          strip.position.set(px - side * 0.18, 0.15, 0.22);
+          strip.rotation.z = side * 0.22;
+          pair.add(strip);
+
+          const cap = new THREE.Mesh(capGeo, pylonMat);
+          cap.position.set(px - side * 0.4, 1.85, 0);
+          pair.add(cap);
+        });
+        pair.position.z = z;
+        group.add(pair);
+        pylons.push(pair);
+      }
+
+      group.userData = { chevrons: chevs, pylons };
       return group;
     }
 
     _initScene() {
       this.scene = new THREE.Scene();
-      this.scene.fog = new THREE.FogExp2(0x04091b, 0.008);
+      this.scene.fog = new THREE.FogExp2(0x04091b, 0.0072);
 
       this.camera = new THREE.PerspectiveCamera(
         60,
@@ -713,13 +950,21 @@
         260
       );
 
-      this.scene.add(new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 1.15));
-      const key = new THREE.DirectionalLight(0xfff7ed, 1.4);
+      this.scene.add(new THREE.HemisphereLight(0xcbe8ff, 0x1e293b, 1.2));
+      const key = new THREE.DirectionalLight(0xfff7ed, 1.55);
       key.position.set(10, 18, 12);
       this.scene.add(key);
-      const rim = new THREE.DirectionalLight(0x38bdf8, 0.95);
-      rim.position.set(-14, 6, -18);
+      const rim = new THREE.DirectionalLight(0x38bdf8, 1.15);
+      rim.position.set(-14, 7, -18);
       this.scene.add(rim);
+
+      // 1 dynamic engine PointLight (lights up highway & hull underneath ship!) + 1 explosion flash PointLight
+      this.engineLight = new THREE.PointLight(0x22d3ee, 2.2, 16, 1.6);
+      this.engineLight.position.set(0, -0.35, 1.8);
+      this.scene.add(this.engineLight);
+
+      this.boomLight = new THREE.PointLight(0xfb923c, 0, 26, 1.5);
+      this.scene.add(this.boomLight);
 
       this.sectorTextures = SECTORS.map((s) => ({
         sky: makeNebulaSkyTexture(s),
@@ -729,7 +974,7 @@
       this.vortexTex = makeFallbackVortexTexture();
       const loader = new THREE.TextureLoader();
       loader.load(
-        './assets/wormhole.jpg?v=4.5',
+        './assets/wormhole.jpg?v=5.0',
         (tex) => {
           this.vortexTex = tex;
           if (this.activeWave) {
@@ -750,6 +995,7 @@
       this.magmaTex = makeLavaPlanetTexture();
       this.rockAstTex = makeAsteroidTexture(false);
       this.armoredAstTex = makeAsteroidTexture(true);
+      this.rockBumpTex = makeRockBumpTexture();
 
       // Sky dome
       this.skyMat = new THREE.MeshBasicMaterial({
@@ -757,35 +1003,43 @@
         side: THREE.BackSide,
         fog: false,
       });
-      this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(190, 20, 14), this.skyMat);
+      this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(190, 28, 18), this.skyMat);
       this.skyDome.renderOrder = -10;
       this.scene.add(this.skyDome);
 
-      // 4 Distinct planetary backdrops
+      // 4 Distinct planetary backdrops with GLSL Fresnel atmospheric halos & Cassini rings!
       this.planetSets = [];
 
-      // Sector 1: Ringed blue-amber Gas Giant + icy moon
+      // Sector 1: Ringed blue-amber Gas Giant (storm spot + Cassini ring + Fresnel rim) + icy moon
       const pSet1 = new THREE.Group();
       const s1Giant = new THREE.Group();
       s1Giant.add(
         new THREE.Mesh(
-          new THREE.SphereGeometry(13.5, 22, 16),
+          new THREE.SphereGeometry(13.5, 32, 22),
           new THREE.MeshPhongMaterial({
             map: makeBandedPlanetTexture([
-              '#0f3d5e', '#1d6f8a', '#e2b07e', '#0e7490', '#fb923c', '#1e3a5f', '#091529',
+              '#0b2e49', '#1d6f8a', '#e2b07e', '#0e7490', '#fb923c', '#1e3a5f', '#071224',
             ]),
-            shininess: 18,
+            shininess: 22,
             fog: false,
           })
         )
       );
+      s1Giant.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(14.55, 28, 20),
+          makeAtmosphereMaterial(0x38bdf8, 3.0, 0.92)
+        )
+      );
+      const s1RingTex = makePlanetRingTexture('rgba(186,230,253,0.9)', 'rgba(253,230,138,0.85)');
       const s1Ring = new THREE.Mesh(
-        new THREE.RingGeometry(17.5, 27, 42),
+        new THREE.RingGeometry(17.2, 28.5, 56),
         new THREE.MeshBasicMaterial({
-          color: 0x7dd3fc,
+          map: s1RingTex,
           transparent: true,
-          opacity: 0.36,
+          opacity: 0.72,
           side: THREE.DoubleSide,
+          depthWrite: false,
           fog: false,
         })
       );
@@ -794,9 +1048,25 @@
       s1Giant.add(s1Ring);
       s1Giant.position.set(42, 26, -142);
       pSet1.add(s1Giant);
-      const s1Moon = new THREE.Mesh(
-        new THREE.SphereGeometry(6.2, 16, 12),
-        new THREE.MeshPhongMaterial({ color: 0xe2e8f0, emissive: 0x0c4a6e, emissiveIntensity: 0.35, fog: false })
+      const s1Moon = new THREE.Group();
+      s1Moon.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(6.2, 22, 16),
+          new THREE.MeshPhongMaterial({
+            color: 0xe2e8f0,
+            bumpMap: this.rockBumpTex,
+            bumpScale: 0.14,
+            emissive: 0x0c4a6e,
+            emissiveIntensity: 0.35,
+            fog: false,
+          })
+        )
+      );
+      s1Moon.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(6.75, 20, 14),
+          makeAtmosphereMaterial(0x7dd3fc, 3.2, 0.65)
+        )
       );
       s1Moon.position.set(-46, 22, -134);
       pSet1.add(s1Moon);
@@ -804,30 +1074,52 @@
       this.scene.add(pSet1);
       this.planetSets.push(pSet1);
 
-      // Sector 2: Ringless Blazing Lava Planet + Binary Golden Sun
+      // Sector 2: Ringless Blazing Lava Planet (Fresnel fire rim) + Binary Golden Sun
       const pSet2 = new THREE.Group();
-      const s2Lava = new THREE.Mesh(
-        new THREE.SphereGeometry(20, 24, 18),
-        new THREE.MeshPhongMaterial({
-          map: makeLavaPlanetTexture(),
-          emissive: 0x9a3412,
-          emissiveIntensity: 0.45,
-          shininess: 10,
-          fog: false,
-        })
+      const s2Lava = new THREE.Group();
+      s2Lava.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(20, 32, 22),
+          new THREE.MeshPhongMaterial({
+            map: this.magmaTex,
+            bumpMap: this.rockBumpTex,
+            bumpScale: 0.18,
+            emissive: 0x9a3412,
+            emissiveIntensity: 0.55,
+            shininess: 14,
+            fog: false,
+          })
+        )
+      );
+      s2Lava.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(21.4, 28, 20),
+          makeAtmosphereMaterial(0xf97316, 2.7, 1.05)
+        )
       );
       s2Lava.position.set(-44, 10, -132);
       pSet2.add(s2Lava);
       const s2SunGroup = new THREE.Group();
-      s2SunGroup.add(new THREE.Mesh(new THREE.SphereGeometry(10.5, 20, 16), new THREE.MeshBasicMaterial({ color: 0xfde047, fog: false })));
       s2SunGroup.add(
         new THREE.Mesh(
-          new THREE.PlaneGeometry(52, 52),
+          new THREE.SphereGeometry(10.5, 26, 18),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false })
+        )
+      );
+      s2SunGroup.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(11.8, 24, 16),
+          makeAtmosphereMaterial(0xf59e0b, 2.2, 1.15)
+        )
+      );
+      s2SunGroup.add(
+        new THREE.Mesh(
+          new THREE.PlaneGeometry(58, 58),
           new THREE.MeshBasicMaterial({
             map: this.glowHaloTex,
             color: 0xf97316,
             transparent: true,
-            opacity: 0.78,
+            opacity: 0.82,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             fog: false,
@@ -835,8 +1127,8 @@
         )
       );
       const s2Sat = new THREE.Mesh(
-        new THREE.SphereGeometry(3.8, 14, 12),
-        new THREE.MeshPhongMaterial({ color: 0xfdba74, emissive: 0x7c2d12, emissiveIntensity: 0.3, fog: false })
+        new THREE.SphereGeometry(3.8, 18, 14),
+        new THREE.MeshPhongMaterial({ color: 0xfdba74, emissive: 0x7c2d12, emissiveIntensity: 0.35, fog: false })
       );
       s2Sat.position.set(-18, -5, 10);
       s2SunGroup.add(s2Sat);
@@ -847,52 +1139,59 @@
       this.scene.add(pSet2);
       this.planetSets.push(pSet2);
 
-      // Sector 3: Vertical Split-Ring Emerald Exoplanet + Cyan Crystal Moon
+      // Sector 3: Vertical Split-Ring Emerald Exoplanet (aurora + Fresnel halo) + Cyan Crystal Moon
       const pSet3 = new THREE.Group();
       const s3Exo = new THREE.Group();
       s3Exo.add(
         new THREE.Mesh(
-          new THREE.SphereGeometry(15, 24, 18),
+          new THREE.SphereGeometry(15, 32, 22),
           new THREE.MeshPhongMaterial({
             map: makeCrystalPlanetTexture(),
             emissive: 0x065f46,
-            emissiveIntensity: 0.38,
-            shininess: 35,
+            emissiveIntensity: 0.42,
+            shininess: 42,
             fog: false,
           })
         )
       );
+      s3Exo.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(16.2, 28, 20),
+          makeAtmosphereMaterial(0x34d399, 2.9, 0.96)
+        )
+      );
+      const s3RingTex = makePlanetRingTexture('rgba(110,231,183,0.9)', 'rgba(34,211,238,0.85)');
       const s3R1 = new THREE.Mesh(
-        new THREE.RingGeometry(19, 23.5, 42),
-        new THREE.MeshBasicMaterial({ color: 0x6ee7b7, transparent: true, opacity: 0.42, side: THREE.DoubleSide, fog: false })
+        new THREE.RingGeometry(19, 29.5, 56),
+        new THREE.MeshBasicMaterial({
+          map: s3RingTex,
+          transparent: true,
+          opacity: 0.68,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          fog: false,
+        })
       );
       s3R1.rotation.x = Math.PI / 3.2;
       s3R1.rotation.y = -0.65;
       s3Exo.add(s3R1);
-      const s3R2 = new THREE.Mesh(
-        new THREE.RingGeometry(25.5, 29, 42),
-        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.28, side: THREE.DoubleSide, fog: false })
-      );
-      s3R2.rotation.x = Math.PI / 3.2;
-      s3R2.rotation.y = -0.65;
-      s3Exo.add(s3R2);
       s3Exo.position.set(-40, 29, -142);
       pSet3.add(s3Exo);
       const s3MoonGroup = new THREE.Group();
       s3MoonGroup.add(
         new THREE.Mesh(
           new THREE.OctahedronGeometry(7.2, 1),
-          new THREE.MeshPhongMaterial({ color: 0xa7f3d0, emissive: 0x0891b2, emissiveIntensity: 0.55, flatShading: true, fog: false })
+          new THREE.MeshPhongMaterial({ color: 0xa7f3d0, emissive: 0x0891b2, emissiveIntensity: 0.62, flatShading: true, fog: false })
         )
       );
       s3MoonGroup.add(
         new THREE.Mesh(
-          new THREE.PlaneGeometry(26, 26),
+          new THREE.PlaneGeometry(30, 30),
           new THREE.MeshBasicMaterial({
             map: this.glowHaloTex,
             color: 0x34d399,
             transparent: true,
-            opacity: 0.5,
+            opacity: 0.56,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             fog: false,
@@ -906,25 +1205,47 @@
       this.scene.add(pSet3);
       this.planetSets.push(pSet3);
 
-      // Sector 4 (31+ · 5 Lanes!): Supermassive Black Hole Accretion Pulsar + Shattered Crimson Moons
+      // Sector 4 (31+ · 5 Lanes!): Supermassive Black Hole Accretion Pulsar + Relativistic Jets!
       const pSet4 = new THREE.Group();
       const bhGroup = new THREE.Group();
-      bhGroup.add(new THREE.Mesh(new THREE.SphereGeometry(12.5, 24, 18), new THREE.MeshBasicMaterial({ color: 0x020206, fog: false })));
+      bhGroup.add(new THREE.Mesh(new THREE.SphereGeometry(12.2, 32, 22), new THREE.MeshBasicMaterial({ color: 0x010104, fog: false })));
+      bhGroup.add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(13.8, 28, 20),
+          makeAtmosphereMaterial(0xfbbf24, 2.3, 1.25)
+        )
+      );
       const bhDisk = new THREE.Mesh(
-        new THREE.RingGeometry(13.8, 34, 48),
+        new THREE.RingGeometry(13.4, 38, 64),
         new THREE.MeshBasicMaterial({
-          color: 0xfbbf24,
+          map: makeAccretionDiskTexture(),
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.9,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
+          depthWrite: false,
           fog: false,
         })
       );
       bhDisk.rotation.x = Math.PI / 2.25;
       bhGroup.add(bhDisk);
+      // Dual vertical relativistic plasma jets shooting from the black hole poles
+      const jetMat = new THREE.MeshBasicMaterial({
+        color: 0xfde68a,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      [1, -1].forEach((dir) => {
+        const jet = new THREE.Mesh(new THREE.ConeGeometry(4.8, 62, 16, 1, true), jetMat);
+        jet.position.y = dir * 32;
+        jet.rotation.x = dir > 0 ? 0 : Math.PI;
+        bhGroup.add(jet);
+      });
       const bhHalo = new THREE.Mesh(
-        new THREE.PlaneGeometry(76, 76),
+        new THREE.PlaneGeometry(86, 86),
         new THREE.MeshBasicMaterial({
           map: this.fireballGlowTex,
           color: 0xf43f5e,
@@ -941,13 +1262,13 @@
       const s4Twin = new THREE.Group();
       const sm1 = new THREE.Mesh(
         new THREE.DodecahedronGeometry(6.5, 1),
-        new THREE.MeshPhongMaterial({ color: 0xfca5a5, emissive: 0xbe123c, emissiveIntensity: 0.5, flatShading: true, fog: false })
+        new THREE.MeshPhongMaterial({ color: 0xfca5a5, bumpMap: this.rockBumpTex, bumpScale: 0.14, emissive: 0xbe123c, emissiveIntensity: 0.55, flatShading: true, fog: false })
       );
       sm1.position.set(-56, 16, -135);
       s4Twin.add(sm1);
       const sm2 = new THREE.Mesh(
         new THREE.DodecahedronGeometry(5.5, 1),
-        new THREE.MeshPhongMaterial({ color: 0xfde68a, emissive: 0xb45309, emissiveIntensity: 0.5, flatShading: true, fog: false })
+        new THREE.MeshPhongMaterial({ color: 0xfde68a, bumpMap: this.rockBumpTex, bumpScale: 0.14, emissive: 0xb45309, emissiveIntensity: 0.55, flatShading: true, fog: false })
       );
       sm2.position.set(56, 20, -135);
       s4Twin.add(sm2);
@@ -957,29 +1278,52 @@
       this.scene.add(pSet4);
       this.planetSets.push(pSet4);
 
-      // Deep-space stars are now rendered as crisp round circles inside the 1024x512 skyDome
-      // (eliminates ALL WebGL gl.POINTS square star artifacts on iPad Safari & desktop GPUs!)
+      // Deep-space stars are rendered as crisp round circles inside the 1024x512 skyDome
 
       // Warp speed streaks
       this.streaks = [];
-      const streakGeo = new THREE.BoxGeometry(0.065, 0.065, 4.8);
-      this.streakMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55 });
-      for (let i = 0; i < 56; i++) {
+      const streakGeo = new THREE.BoxGeometry(0.055, 0.055, 5.2);
+      this.streakMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false });
+      for (let i = 0; i < 64; i++) {
         const m = new THREE.Mesh(streakGeo, this.streakMat);
         const side = i % 2 === 0 ? -1 : 1;
-        m.position.set(side * (11 + Math.random() * 22), (Math.random() - 0.25) * 20, -Math.random() * 140 + 10);
+        m.position.set(side * (12.5 + Math.random() * 24), (Math.random() - 0.25) * 20, -Math.random() * 140 + 6);
         this.scene.add(m);
         this.streaks.push(m);
       }
 
       // Shared highway materials & both 3-lane and 5-lane tracks!
-      this.railMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.52 });
-      this.outerRailMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.45 });
-      this.floorMat = new THREE.MeshBasicMaterial({ color: 0x06142e, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+      this.railMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 });
+      this.outerRailMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.76 });
+      this.railGlowMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.2,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      this.outerRailGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      this.floorMat = new THREE.MeshPhongMaterial({
+        color: 0x06142e,
+        emissive: 0x040b1e,
+        emissiveIntensity: 0.5,
+        shininess: 85,
+        specular: 0x38bdf8,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+      });
       this.chevMat = new THREE.MeshBasicMaterial({
         map: this.sectorTextures[0].chevron,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.52,
+        blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
 
@@ -989,35 +1333,77 @@
       this.scene.add(this.track3);
       this.scene.add(this.track5);
 
-      // Decorative drifting asteroids outside 5-lane margins
+      // Decorative drifting asteroids outside 5-lane margins (now with cratered bumpMap!)
       this.asteroids = [];
       const astGeo = new THREE.DodecahedronGeometry(1.1, 1);
-      this.astMat = new THREE.MeshPhongMaterial({ color: 0x64748b, flatShading: true, shininess: 14 });
-      for (let i = 0; i < 16; i++) {
+      this.astMat = new THREE.MeshPhongMaterial({
+        color: 0x64748b,
+        map: this.rockAstTex,
+        bumpMap: this.rockBumpTex,
+        bumpScale: 0.08,
+        flatShading: true,
+        shininess: 18,
+      });
+      for (let i = 0; i < 18; i++) {
         const m = new THREE.Mesh(astGeo, this.astMat);
         const s = 0.7 + Math.random() * 1.9;
         m.scale.set(s, s * 0.85, s);
         const side = i % 2 === 0 ? -1 : 1;
-        m.position.set(side * (13.5 + Math.random() * 19), (Math.random() - 0.35) * 14, -Math.random() * 135 - 5);
+        m.position.set(side * (14.5 + Math.random() * 19), (Math.random() - 0.35) * 14, -Math.random() * 135 - 5);
         m.userData = { rx: (Math.random() - 0.5) * 0.9, ry: (Math.random() - 0.5) * 0.9 };
         this.scene.add(m);
         this.asteroids.push(m);
       }
 
-      // Horizontal Hangar turntable ring
+      // Upgraded Holographic Hangar Launchpad (metallic ring + tick marks + soft glow beam)
       this.hangarRing = new THREE.Group();
+      const padDeck = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.45, 3.85, 0.24, 24),
+        new THREE.MeshPhongMaterial({ color: 0x0f172a, emissive: 0x071326, shininess: 80, specular: 0x64748b })
+      );
+      padDeck.position.y = -0.18;
+      this.hangarRing.add(padDeck);
+
       const ringA = new THREE.Mesh(
-        new THREE.TorusGeometry(3.25, 0.08, 8, 48),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+        new THREE.TorusGeometry(3.25, 0.085, 10, 56),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88 })
       );
       ringA.rotation.x = Math.PI / 2;
       this.hangarRing.add(ringA);
+
       const ringB = new THREE.Mesh(
-        new THREE.TorusGeometry(2.65, 0.05, 8, 36),
-        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.58 })
+        new THREE.TorusGeometry(2.62, 0.055, 8, 42),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.72 })
       );
       ringB.rotation.x = Math.PI / 2;
       this.hangarRing.add(ringB);
+
+      // Rotating segmented holographic compass ticks
+      const tickGeo = new THREE.BoxGeometry(0.1, 0.05, 0.36);
+      const tickMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65 });
+      for (let t = 0; t < 16; t++) {
+        const ang = (t / 16) * Math.PI * 2;
+        const tk = new THREE.Mesh(tickGeo, tickMat);
+        tk.position.set(Math.sin(ang) * 2.95, 0.02, Math.cos(ang) * 2.95);
+        tk.rotation.y = ang;
+        this.hangarRing.add(tk);
+      }
+
+      // Soft vertical holographic rim glow curtain
+      const holoBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.15, 3.22, 1.35, 36, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.08,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      holoBeam.position.y = 0.62;
+      this.hangarRing.add(holoBeam);
+
       this.hangarRing.position.set(0, -1.25, 0);
       this.scene.add(this.hangarRing);
 
@@ -1035,6 +1421,26 @@
       );
       this.muzzleSprite.position.set(0, 0.1, -2.5);
       this.shipContainer.add(this.muzzleSprite);
+
+      // Twin sleek wingtip ion contrail ribbons (brighten & elongate with speed!)
+      this.wingTrailGroup = new THREE.Group();
+      this.wingTrailMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const trailGeo = new THREE.PlaneGeometry(0.11, 3.8);
+      trailGeo.rotateX(-Math.PI / 2);
+      trailGeo.translate(0, 0, 1.9);
+      [-1.72, 1.72].forEach((tx) => {
+        const tr = new THREE.Mesh(trailGeo, this.wingTrailMat);
+        tr.position.set(tx, 0.0, 0.85);
+        this.wingTrailGroup.add(tr);
+      });
+      this.shipContainer.add(this.wingTrailGroup);
       this.scene.add(this.shipContainer);
 
       this.waveGroup = new THREE.Group();
@@ -1123,6 +1529,24 @@
           life: 0,
           maxLife: 0.78,
         });
+      }
+
+      // Fireball trailing embers pool
+      const emberGeo = new THREE.OctahedronGeometry(0.16, 0);
+      for (let i = 0; i < 36; i++) {
+        const e = new THREE.Mesh(
+          emberGeo,
+          new THREE.MeshBasicMaterial({
+            color: i % 2 === 0 ? 0xfb923c : 0xfef08a,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        e.visible = false;
+        this.scene.add(e);
+        this.embers.push({ mesh: e, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.48 });
       }
 
       // Hyperspace tunnel rings
@@ -1240,6 +1664,8 @@
 
       this.railMat.color.setHex(s.railColor);
       this.outerRailMat.color.setHex(s.outerRailColor);
+      if (this.railGlowMat) this.railGlowMat.color.setHex(s.railColor);
+      if (this.outerRailGlowMat) this.outerRailGlowMat.color.setHex(s.outerRailColor);
       this.chevMat.map = tex.chevron;
       this.chevMat.needsUpdate = true;
       this.streakMat.color.setHex(s.streakColor);
@@ -1268,11 +1694,22 @@
       if (this.shipData) this.shipContainer.remove(this.shipData.root);
       this.shipData = shipsApi.buildShipMesh(shipNum);
       this.shipContainer.add(this.shipData.root);
-      if (this.hangarRing && this.hangarRing.children[0]) {
-        this.hangarRing.children[0].material.color.set(this.shipData.def.glow);
+      const glow = this.shipData.def.glow;
+      if (this.hangarRing && this.hangarRing.children[1]) {
+        this.hangarRing.children[1].material.color.set(glow);
+      }
+      if (this.hangarRing && this.hangarRing.children.length > 0) {
+        const holo = this.hangarRing.children[this.hangarRing.children.length - 1];
+        if (holo && holo.material) holo.material.color.set(glow);
       }
       if (this.muzzleSprite) {
-        this.muzzleSprite.material.color.set(this.shipData.def.glow);
+        this.muzzleSprite.material.color.set(glow);
+      }
+      if (this.engineLight) {
+        this.engineLight.color.set(glow);
+      }
+      if (this.wingTrailMat) {
+        this.wingTrailMat.color.set(glow);
       }
     }
 
@@ -1613,6 +2050,34 @@
         const label = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 2.55), labelMat);
         label.position.set(0, 0, 0.28);
         label.renderOrder = 10;
+        const portalFrame = new THREE.Mesh(
+          new THREE.TorusGeometry(1.78, 0.055, 8, 36),
+          new THREE.MeshBasicMaterial({
+            color: sectorObj.railColor,
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        portalFrame.position.z = 0.08;
+        pGroup.add(portalFrame);
+
+        const floorGlow = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.5, 4.2),
+          new THREE.MeshBasicMaterial({
+            map: this.glowHaloTex,
+            color: sectorObj.vortexOuterTint,
+            transparent: true,
+            opacity: 0.34,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        floorGlow.rotation.x = -Math.PI / 2;
+        floorGlow.position.set(0, -1.94, 0.4);
+        pGroup.add(floorGlow);
+
         pGroup.add(label);
 
         waveHolder.add(pGroup);
@@ -1725,7 +2190,13 @@
       this._spawnBurst(x, y, z, 0xfb923c, big ? 30 : 22, true);
       this._spawnBurst(x, y, z, 0xfef08a, 10, true);
 
-      // 5. Micro camera punch for satisfying tactile hit
+      // 5. Dynamic explosion flash light + micro camera punch
+      if (this.boomLight) {
+        this.boomLight.position.set(x, y + 0.8, z);
+        this.boomLight.color.setHex(big ? 0x38bdf8 : 0xfb923c);
+        this.boomLight.intensity = big ? 7.5 : 5.5;
+        this.boomLightLife = 0.28;
+      }
       this.shakeTime = Math.max(this.shakeTime, 0.14);
       this.shakeMag = Math.max(this.shakeMag, big ? 0.28 : 0.18);
     }
@@ -1937,6 +2408,11 @@
         this.shipContainer.rotation.y += dt * 0.55;
         this.shipContainer.rotation.z = Math.sin(this.elapsed * 1.4) * 0.06;
         this.hangarRing.rotation.y -= dt * 0.35;
+        if (this.wingTrailGroup) this.wingTrailGroup.visible = false;
+        if (this.engineLight) {
+          this.engineLight.position.set(0, -0.35, 1.4);
+          this.engineLight.intensity = 2.0 + Math.sin(this.elapsed * 5) * 0.35;
+        }
       } else {
         const targetX = inLs ? 0 : laneXs[Math.max(0, Math.min(laneXs.length - 1, this.lane))];
         const dx = targetX - this.shipX;
@@ -1945,6 +2421,15 @@
         this.shipPitch += (Math.sin(this.elapsed * 3.8) * 0.035 - this.shipPitch) * Math.min(1, dt * 8);
         this.shipContainer.position.set(this.shipX, 0.12 + Math.sin(this.elapsed * 3.8) * 0.11, 0);
         this.shipContainer.rotation.set(this.shipPitch, -dx * 0.045, this.shipBank);
+        if (this.wingTrailGroup) {
+          this.wingTrailGroup.visible = true;
+          this.wingTrailGroup.scale.set(1, 1, 0.9 + speedNorm * 1.3 + this.warpSurge * 1.6 + (inLs ? 2.4 : 0));
+          this.wingTrailMat.opacity = Math.min(0.82, 0.3 + speedNorm * 0.28 + this.warpSurge * 0.3 + (inLs ? 0.35 : 0));
+        }
+        if (this.engineLight) {
+          this.engineLight.position.set(this.shipX, -0.45, 1.9);
+          this.engineLight.intensity = 2.4 + speedNorm * 1.1 + this.warpSurge * 2.0;
+        }
       }
 
       const flicker = 0.85 + Math.sin(this.elapsed * 38) * 0.18;
@@ -2065,6 +2550,24 @@
           m.tailOuter.scale.set(1, fl * 1.05, 1);
           m.tailMid.scale.set(1, fl, 1);
           m.tailCore.scale.set(1, fl * 0.98, 1);
+          if (Math.random() < dt * 28 && this.embers) {
+            for (const em of this.embers) {
+              if (em.life <= 0) {
+                em.life = em.maxLife * (0.7 + Math.random() * 0.5);
+                em.mesh.visible = true;
+                em.mesh.position.set(
+                  m.group.position.x + (Math.random() - 0.5) * 1.1,
+                  m.group.position.y + (Math.random() - 0.5) * 1.1,
+                  m.group.position.z - 1.2 - Math.random() * 2.2
+                );
+                em.vx = (Math.random() - 0.5) * 2.4;
+                em.vy = (Math.random() - 0.5) * 2.4 + 0.6;
+                em.vz = -4 - Math.random() * 6;
+                em.mesh.material.opacity = 0.95;
+                break;
+              }
+            }
+          }
         } else {
           if (m.warnRing) m.warnRing.rotation.z += dt * 2.2;
           if (m.armorRing && m.armorRing.visible) {
@@ -2135,6 +2638,35 @@
         for (const row of activeTrack.userData.chevrons) {
           row.position.z += moveSpeed * dt;
           if (row.position.z > 16) row.position.z -= 143;
+        }
+        if (activeTrack.userData.pylons) {
+          for (const pair of activeTrack.userData.pylons) {
+            pair.position.z += moveSpeed * dt;
+            if (pair.position.z > 20) pair.position.z -= 156;
+          }
+        }
+      }
+
+      if (this.boomLightLife > 0 && this.boomLight) {
+        this.boomLightLife = Math.max(0, this.boomLightLife - dt);
+        this.boomLight.intensity *= Math.pow(0.06, dt);
+        if (this.boomLightLife <= 0) this.boomLight.intensity = 0;
+      }
+
+      if (this.embers) {
+        for (const em of this.embers) {
+          if (em.life > 0) {
+            em.life -= dt;
+            if (em.life <= 0) em.mesh.visible = false;
+            else {
+              em.mesh.position.x += em.vx * dt;
+              em.mesh.position.y += em.vy * dt;
+              em.mesh.position.z += (em.vz + moveSpeed * 0.45) * dt;
+              const rem = Math.max(0, em.life / em.maxLife);
+              em.mesh.scale.set(rem, rem, rem);
+              em.mesh.material.opacity = rem;
+            }
+          }
         }
       }
 
