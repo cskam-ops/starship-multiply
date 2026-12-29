@@ -662,10 +662,16 @@
     }
 
     _recalcSpeed() {
-      const raw = Math.min(cfg.MAX_BASE_SPEED, cfg.BASE_SPEED + this.correctCount * cfg.SPEED_STEP);
+      const maxBase = cfg.MAX_BASE_SPEED || cfg.MAX_SPEED || 38;
+      const base = cfg.BASE_SPEED || 20;
+      const step = cfg.SPEED_STEP || 0.75;
+      const raw = Math.min(maxBase, base + this.correctCount * step);
       const gradeFactor =
-        this.gradeMode === 'beginner' ? cfg.BEGINNER_SPEED_FACTOR : cfg.STANDARD_SPEED_FACTOR;
-      const sectorFactor = cfg.SECTOR_SPEED_FACTORS[this.sector - 1] || 1.0;
+        this.gradeMode === 'beginner'
+          ? cfg.BEGINNER_SPEED_FACTOR || 0.8
+          : cfg.STANDARD_SPEED_FACTOR || 1.0;
+      const sectorFactors = cfg.SECTOR_SPEED_FACTORS || [1.0, 1.1, 1.21];
+      const sectorFactor = sectorFactors[this.sector - 1] || 1.0;
       this.speed = raw * gradeFactor * sectorFactor;
     }
 
@@ -1285,7 +1291,7 @@
         this.shipContainer.position.y = 0.25 + Math.sin(this.elapsed * 2.2) * 0.18;
         this.shipContainer.rotation.y += dt * 0.55;
         this.shipContainer.rotation.z = Math.sin(this.elapsed * 1.4) * 0.06;
-        this.hangarRing.rotation.z -= dt * 0.35;
+        this.hangarRing.rotation.y -= dt * 0.35;
       } else {
         const targetX = LANE_X[this.lane];
         const dx = targetX - this.shipX;

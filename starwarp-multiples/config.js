@@ -1,5 +1,9 @@
 /**
  * StarWarp: Multiples Run — Configuration (v2)
+ *
+ * 1) Deploy apps-script/Code.gs inside your Google Sheet as a Web App
+ *    (Execute as: Me | Who has access: Anyone).
+ * 2) Paste the generated /exec URL into SHEET_WEB_APP_URL below.
  */
 window.STARWARP_CONFIG = {
   GOOGLE_SHEET_ID: '1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY',
@@ -13,9 +17,9 @@ window.STARWARP_CONFIG = {
   BASE_SPEED: 20,
   SPEED_STEP: 0.75,
   MAX_BASE_SPEED: 38,
-  BEGINNER_SPEED_FACTOR: 0.8,
-  STANDARD_SPEED_FACTOR: 1.0,
-  SECTOR_SPEED_FACTORS: [1.0, 1.1, 1.21],
+  BEGINNER_SPEED_FACTOR: 0.8, // Primary 1-3: 20% slower
+  STANDARD_SPEED_FACTOR: 1.0, // Primary 4-6: normal speed
+  SECTOR_SPEED_FACTORS: [1.0, 1.1, 1.21], // Multiples 1-10, 11-20 (+10%), 21+ (+10% more)
   GATE_SPAWN_Z: -118,
   LOCAL_STORAGE_KEYS: {
     STUDENT_ID: 'starwarp_student_id_v1',

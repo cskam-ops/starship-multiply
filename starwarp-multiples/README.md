@@ -1,35 +1,20 @@
-# StarWarp: Multiples Run
+# StarWarp: Multiples Run (v2)
 
-3D galaxy spaceship multiplication runner built with **Three.js**, designed for **Grade 2–6** students on **iPad Safari**, hosted free on **GitHub Pages**, with live **Google Sheet** score storage & leaderboard.
+3D galaxy spaceship multiplication runner built with **Three.js**, designed for **Primary 1–6** students on **iPad Safari**, hosted free on **GitHub Pages**, with **Google Sheet** grade lookup & score storage.
 
-## Files
-- `index.html` — Main game page (Hangar, HUD, Game Over, Scoreboard)
-- `styles.css` — Responsive iPad Safari–optimized galaxy UI
-- `ships.js` — 8 distinct low-poly 3D battleships (`#2` to `#9`)
-- `game.js` — Three.js 3D runner engine, wormholes, speed curve, particles
-- `audio.js` — Procedural Web Audio SFX (unlocks on first tap, mute button)
-- `sheet.js` — Google Sheets API client with local fallback
-- `config.js` — Holds your Google Sheet ID & Apps Script `/exec` URL
-- `lib/three.min.js` — Local Three.js copy (works even if school Wi-Fi blocks CDNs)
-- `apps-script/Code.gs` — Backend script to paste into your Google Sheet
+## What's New in v2
+- **Student ID & Year 26–27 Grade Cross-Check**: Students enter IDs like `s26007` (Column B in the roster sheet, matched with `26-27` in Column A).
+  - **Primary 1–3 (`Beginner`)**: Shows `7 × 3 = ?` equation + runs **20% slower**.
+  - **Primary 4–6 (`Standard`)**: Shows `Multiples of 7` (no equation hint!) + full speed.
+- **Laser Firing & Meteor Obstacles**: Tap `FIRE 🔥` (or press `Space`/`W`/`↑`) to blast rocky meteors along the path to the wormholes.
+- **Shining Vortex Wormholes & Entry FX**: Multi-layer additive halos, volumetric funnels, orbiting energy shards, hyperspace tunnel rings, and full-screen warp flash.
+- **3 Galaxy Sectors**:
+  - Multiples `1–10`: **Azure Nebula** (`1.0×` sector speed)
+  - Multiples `11–20`: **Solar Frontier** (`1.10×`, +10% faster)
+  - Multiples `21+`: **Aurora Core** (`1.21×`, another +10% faster)
+- **Upgraded SFX & BGM**: Procedural sci-fi lasers, filtered noise explosions, vortex whoosh, FM chimes, reverb, and low-volume adaptive synthwave BGM (separate Music `🎵` and Sound `🔊` toggles).
 
-## 1. Connect Your Google Sheet
-Target Sheet: `https://docs.google.com/spreadsheets/d/1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY/edit?gid=0#gid=0`
-
-1. Open your Google Sheet → **Extensions** → **Apps Script**.
-2. Paste everything from `apps-script/Code.gs` and click **Save**.
-3. Click **Deploy** → **New deployment** → type **Web app**:
-   - **Execute as**: `Me`
-   - **Who has access**: `Anyone`
-4. Authorize and copy the generated `/exec` URL.
-5. Open `config.js` and paste that URL into `SHEET_WEB_APP_URL`.
-
-*(Note: Even before setting this URL, the game and scoreboard work locally on each iPad using `localStorage`.)*
-
-## 2. Publish Free on GitHub Pages
-1. Create a new **Public** repository on GitHub (e.g. `starwarp-multiples`).
-2. Click **Add file → Upload files**, and drag all files inside `galaxy-multiples/` (keeping `lib/` and `apps-script/` folders).
-3. Go to **Settings → Pages → Build and deployment**:
-   - **Source**: Deploy from a branch
-   - **Branch**: `main` / `/ (root)`
-4. Wait ~1 minute and share your permanent URL or QR Code with students!
+## Setup
+1. **Update Google Apps Script**: Open your Google Sheet → **Extensions → Apps Script** → replace `Code.gs` with `apps-script/Code.gs` → Save → **Deploy → Manage deployments → Edit → New version** (or New deployment → Web app, Execute as `Me`, Who has access `Anyone`).
+2. **Paste `/exec` URL**: Set `SHEET_WEB_APP_URL` in `config.js`.
+3. **Upload to GitHub Pages**: Upload all files inside `galaxy-multiples/` (keeping `lib/` and `apps-script/`).
