@@ -129,6 +129,7 @@ body {
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-muted);
+  white-space: pre-line;
 }
 
 .verify-card.denied p {
@@ -2321,5 +2322,133 @@ body {
   }
 }
 
+/* ================= v9.0: G1 PASS BADGES & PURPLE CHALLENGE MODE ================= */
+.ship-chip {
+  position: relative;
+}
 
+.ship-pass-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+  line-height: 1;
+}
 
+.ship-chip.passed .ship-pass-badge {
+  display: inline-flex;
+}
+
+.launch-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.btn-challenge {
+  background: linear-gradient(135deg, #7e22ce, #c026d3);
+  border-color: rgba(240, 171, 252, 0.75);
+  color: #fdf4ff;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 12px 18px;
+  min-height: 54px;
+  white-space: nowrap;
+  box-shadow: 0 0 22px rgba(192, 38, 211, 0.45), 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.btn-challenge:hover {
+  background: linear-gradient(135deg, #6b21a8, #a21caf);
+  border-color: rgba(245, 208, 254, 0.95);
+}
+
+.btn-challenge.unlocked {
+  animation: challengeGlow 1.9s ease-in-out infinite alternate;
+}
+
+@keyframes challengeGlow {
+  from {
+    box-shadow: 0 0 18px rgba(192, 38, 211, 0.45), 0 0 34px rgba(139, 92, 246, 0.32);
+  }
+  to {
+    box-shadow: 0 0 30px rgba(232, 121, 249, 0.85), 0 0 54px rgba(168, 85, 247, 0.58);
+  }
+}
+
+.btn-challenge.locked {
+  background: rgba(59, 7, 100, 0.62);
+  border-color: rgba(192, 132, 252, 0.38);
+  color: #d8b4fe;
+  box-shadow: none;
+  opacity: 0.9;
+}
+
+.verify-card.locked-info {
+  border-color: rgba(192, 132, 252, 0.85);
+}
+
+.verify-card.locked-info h2 {
+  color: #f0abfc;
+}
+
+.verify-icon.locked-info {
+  background: rgba(126, 34, 206, 0.28);
+  border: 2px solid rgba(216, 180, 254, 0.85);
+  color: #f5d0fe;
+}
+
+/* Purple accent HUD when running Challenge Mode */
+#hudScreen.challenge-mode .mission-box {
+  border-color: rgba(232, 121, 249, 0.78);
+  box-shadow: 0 8px 30px rgba(126, 34, 206, 0.48), inset 0 0 18px rgba(192, 38, 211, 0.2);
+}
+
+#hudScreen.challenge-mode .mission-label {
+  color: #f0abfc;
+}
+
+#hudScreen.challenge-mode .sector-tag {
+  background: rgba(126, 34, 206, 0.38);
+  border-color: rgba(232, 121, 249, 0.7);
+  color: #fdf4ff;
+}
+
+.challenge-filter-chip {
+  border-color: rgba(192, 132, 252, 0.55) !important;
+  color: #e9d5ff !important;
+}
+
+.challenge-filter-chip.active {
+  background: linear-gradient(135deg, #7e22ce, #c026d3) !important;
+  color: #ffffff !important;
+  border-color: rgba(245, 208, 254, 0.9) !important;
+}
+
+@media (max-width: 780px) {
+  .hangar-launch-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .launch-btn-group {
+    width: 100%;
+  }
+  .launch-btn-group .btn-challenge,
+  .launch-btn-group .launch-mission-btn {
+    flex: 1;
+    padding: 12px 10px;
+    font-size: 13px;
+  }
+}

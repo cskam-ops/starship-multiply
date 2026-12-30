@@ -131,8 +131,10 @@
     return null;
   }
 
+  const CHALLENGE_SHIP_ID = 10;
+
   /**
-   * Accumulate house totals counting ONLY EACH student's BEST score per multiplicand (ship).
+   * Accumulate house totals counting ONLY EACH student's BEST score per ship (#2–#9 + Challenge #10).
    */
   function computeHouseTotals(scores) {
     const totals = { blue: 0, green: 0, red: 0, yellow: 0 };
@@ -142,7 +144,8 @@
       const sidKey = String(r.studentId || '').trim().toLowerCase();
       const ship = Number(r.ship || 0);
       const sc = Number(r.score || 0);
-      if (!sidKey || ship < 2 || ship > 9 || !isFinite(sc) || sc <= 0) continue;
+      const validShip = (ship >= 2 && ship <= 9) || ship === CHALLENGE_SHIP_ID;
+      if (!sidKey || !validShip || !isFinite(sc) || sc <= 0) continue;
       const key = `${sidKey}|${ship}`;
       if (!bestPerStudentShip[key] || sc > bestPerStudentShip[key].score) {
         bestPerStudentShip[key] = { house: r.house, score: Math.round(sc) };
@@ -267,6 +270,9 @@
         grade: data.grade ? Number(data.grade) : null,
         mode: data.mode === 'standard' ? 'standard' : 'beginner',
         academicYear: data.academicYear || cfg.CURRENT_ACADEMIC_YEAR,
+        shipPBs: data.shipPBs && typeof data.shipPBs === 'object' ? data.shipPBs : {},
+        passedShips: data.passedShips && typeof data.passedShips === 'object' ? data.passedShips : {},
+        challengeUnlocked: Boolean(data.challengeUnlocked),
       };
     } catch (err) {
       return { ok: false, found: false, source: 'local', error: err.message || 'network' };
@@ -332,6 +338,10 @@
           source: 'sheet',
           scores: filterNum ? normalized.filter((r) => r.ship === filterNum) : normalized,
           houseTotals,
+          passedByStudent:
+            data && data.passedByStudent && typeof data.passedByStudent === 'object'
+              ? data.passedByStudent
+              : {},
         };
       } catch (err) {
         const fallback = readLocalScores().map(normalizeRow);
@@ -342,6 +352,7 @@
           error: err.message || 'Unable to load Google Sheet',
           scores: filterNum ? fallback.filter((r) => r.ship === filterNum) : fallback,
           houseTotals: computeHouseTotals(fallback),
+          passedByStudent: {},
         };
       }
     }
@@ -353,6 +364,7 @@
       source: 'local',
       scores: filterNum ? local.filter((r) => r.ship === filterNum) : local,
       houseTotals: computeHouseTotals(local),
+      passedByStudent: {},
     };
   }
 
@@ -368,11 +380,49 @@
     return best;
   }
 
+  /**
+   * Computes which ships (#2–#9) a student has passed (correctCount >= 10, i.e., finished G1 Azure Nebula),
+   * merging server-side passedShips (which also includes Col H–O manual PASS/✓ overrides).
+   */
+  function computePassedShips(scores, studentId, serverPassedShips) {
+    const passed = {};
+    for (let s = 2; s <= 9; s++) {
+      passed[s] = Boolean(serverPassedShips && serverPassedShips[s]);
+    }
+    const target = String(studentId || '').trim().toLowerCase();
+    if (target) {
+      const combined = (Array.isArray(scores) ? scores : []).concat(
+        readLocalScores().map(normalizeRow)
+      );
+      for (const r of combined) {
+        if (String(r.studentId || '').trim().toLowerCase() !== target) continue;
+        const sNum = Number(r.ship);
+        const cc = Number(r.correctCount || 0);
+        if (sNum >= 2 && sNum <= 9 && cc >= 10) {
+          passed[sNum] = true;
+        }
+      }
+    }
+    let passedCount = 0;
+    const missing = [];
+    for (let s = 2; s <= 9; s++) {
+      if (passed[s]) passedCount += 1;
+      else missing.push(s);
+    }
+    return {
+      passed,
+      passedCount,
+      missing,
+      challengeUnlocked: passedCount === 8,
+    };
+  }
+
   function getPersonalRecordsByShip(scores, studentId) {
     const byShip = {};
+    let challengeBest = null;
     let playedCount = 0;
     let totalBestScore = 0;
-    if (!studentId) return { byShip, playedCount, totalBestScore };
+    if (!studentId) return { byShip, challengeBest, playedCount, totalBestScore };
 
     const target = String(studentId).trim().toLowerCase();
     const combined = (Array.isArray(scores) ? scores : []).concat(
@@ -382,6 +432,12 @@
     for (const r of combined) {
       if (String(r.studentId || '').trim().toLowerCase() !== target) continue;
       const sNum = Number(r.ship);
+      if (sNum === CHALLENGE_SHIP_ID) {
+        if (!challengeBest || Number(r.score || 0) > Number(challengeBest.score || 0)) {
+          challengeBest = r;
+        }
+        continue;
+      }
       if (sNum < 2 || sNum > 9) continue;
       if (!byShip[sNum] || Number(r.score || 0) > Number(byShip[sNum].score || 0)) {
         byShip[sNum] = r;
@@ -395,15 +451,17 @@
       }
     }
 
-    return { byShip, playedCount, totalBestScore };
+    return { byShip, challengeBest, playedCount, totalBestScore };
   }
 
   window.STARWARP_SHEET = {
+    CHALLENGE_SHIP_ID,
     HOUSE_ORDER,
     HOUSE_PALETTE,
     resolveHouse,
     computeHouseTotals,
     dedupeBestPerStudent,
+    computePassedShips,
     getEndpointUrl,
     setEndpointUrlOverride,
     isLiveSheetConnected,

@@ -21,17 +21,17 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=8.2" />
+  <link rel="stylesheet" href="./styles.css?v=9.0" />
 </head>
 <body>
   <!-- DEVELOPER ENTERING LOGO SPLASH (C.M.S. ARCADE) -->
   <div id="splashScreen" class="splash-screen" role="presentation" aria-label="C.M.S. Arcade">
-    <img src="./assets/entering-logo.jpg?v=8.2" alt="C.M.S. Arcade" class="splash-logo" />
+    <img src="./assets/entering-logo.jpg?v=9.0" alt="C.M.S. Arcade" class="splash-logo" />
   </div>
 
   <!-- GAME COVER POSTER + PRESS TO START (shown after CMS logo fades out!) -->
   <div id="posterScreen" class="poster-screen" role="button" tabindex="0" aria-label="Starship Multiply Galaxy Run — Press to Start">
-    <img src="./assets/cover-poster.jpg?v=8.2" alt="Starship Multiply: Galaxy Run" class="poster-img" />
+    <img src="./assets/cover-poster.jpg?v=9.0" alt="Starship Multiply: Galaxy Run" class="poster-img" />
     <div class="poster-bottom-bar">
       <button id="pressStartBtn" class="press-start-btn" type="button">
         <span class="ps-glow"></span>
@@ -89,7 +89,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v8.2</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v9.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -133,7 +133,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Mission Hangar · v8.2</div>
+        <div class="subtitle">Mission Hangar · v9.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -202,9 +202,14 @@
 
         <div class="hangar-launch-bar">
           <div class="pilot-hint-text" id="gradeCheckBadge">Ready for launch · Select a multiplication ship</div>
-          <button id="launchBtn" class="btn btn-primary launch-mission-btn" type="button">
-            LAUNCH MISSION ▶
-          </button>
+          <div class="launch-btn-group">
+            <button id="challengeBtn" class="btn btn-challenge locked" type="button" aria-label="Challenge Mode">
+              🔒 CHALLENGE (0/8)
+            </button>
+            <button id="launchBtn" class="btn btn-primary launch-mission-btn" type="button">
+              LAUNCH MISSION ▶
+            </button>
+          </div>
         </div>
       </div>
     </main>
@@ -352,8 +357,8 @@
         <summary>Teacher Setup · Google Sheet Connection</summary>
         <div style="font-size:12px;color:#94a3b8;line-height:1.45;">
           Target Sheet ID: <code>1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY</code> (Year
-          <code>2627</code> Col A · Student ID Col B · Name Col C · Current Class &amp;No. Col E · House Col F · Password Col G).
-          Deploy updated <code>apps-script/Code.gs</code> (v6) as a Web App and verify your <code>/exec</code> URL:
+          <code>2627</code> Col A · Student ID Col B · Name Col C · Current Class &amp;No. Col E · House Col F · Password Col G · Multiplication 2–9 PBs Col H–O).
+          Deploy updated <code>apps-script/Code.gs</code> (v7) as a Web App and verify your <code>/exec</code> URL:
         </div>
         <input
           id="sheetUrlInput"
@@ -374,12 +379,12 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=8.2"></script>
-  <script src="./config.js?v=8.2"></script>
-  <script src="./audio.js?v=8.2"></script>
-  <script src="./sheet.js?v=8.2"></script>
-  <script src="./ships.js?v=8.2"></script>
-  <script src="./game.js?v=8.2"></script>
-  <script src="./app.js?v=8.2"></script>
+  <script src="./lib/three.min.js?v=9.0"></script>
+  <script src="./config.js?v=9.0"></script>
+  <script src="./audio.js?v=9.0"></script>
+  <script src="./sheet.js?v=9.0"></script>
+  <script src="./ships.js?v=9.0"></script>
+  <script src="./game.js?v=9.0"></script>
+  <script src="./app.js?v=9.0"></script>
 </body>
 </html>

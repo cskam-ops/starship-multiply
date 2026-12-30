@@ -16,7 +16,8 @@ window.STARWARP_CONFIG = {
   MAX_BASE_SPEED: 38,
   BEGINNER_SPEED_FACTOR: 0.8, // Primary 1-3: 20% slower
   STANDARD_SPEED_FACTOR: 1.0, // Primary 4-6: normal speed
-  SECTOR_SPEED_FACTORS: [1.0, 1.1, 1.21, 1.3], // G1(1-10): 1x, G2(11-20): +10%, G3(21-30): +21%, G4(31+): +30%
+  SECTOR_SPEED_FACTORS: [1.0, 1.1, 1.21, 1.28], // G1(1-10): 1x, G2(11-20): +10%, G3(21-30): +21%, G4(31+): +28%
+  CHALLENGE_SPEED_FACTORS: [1.1, 1.15, 1.2, 1.25], // S1(1-10): 1.1x, S2(11-20): 1.15x, S3(21-30): 1.2x, S4(31+): 1.25x
   GATE_SPAWN_Z: -118,
   LOCAL_STORAGE_KEYS: {
     STUDENT_ID: 'starwarp_student_id_v1',

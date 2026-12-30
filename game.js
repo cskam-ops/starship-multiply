@@ -6,8 +6,13 @@
  *     G1 (1-10):  Azure Nebula    | 3 lanes | 1.0x speed | 1-2 meteors
  *     G2 (11-20): Solar Frontier  | 3 lanes | 1.1x speed | 1-4 meteors
  *     G3 (21-30): Aurora Core     | 4 LANES | 1.21x spd  | 2-4 meteors + 1 Bulletproof Fireball
- *     G4 (31+):   Hypernova Abyss | 5 LANES | 1.3x speed | 5-6 meteors + 3-4 Bulletproof Fireballs
- * - Blazing Fireball Bulletproof Meteors (white-gold bow shock + orange-pink plasma tails)
+ *     G4 (31+):   Hypernova Abyss | 5 LANES | 1.28x spd  | 5-6 meteors + 3-4 Bulletproof Fireballs
+ * - Challenge Mode (Purple Void S1-S4, unlocked after passing #2-#9 G1):
+ *     S1 (1-10):  Violet Drift    | 3 lanes | 1.1x speed | (2-9)x(2-9)   | 1-3 meteors (no ice)
+ *     S2 (11-20): Nebula Rift     | 4 lanes | 1.15x spd  | (2-9)x(4-12)  | 2-4 meteors (w/ ice)
+ *     S3 (21-30): Pulsar Vortex   | 5 lanes | 1.2x speed | (4-9)x(11-20) | 3-5 meteors + 1-2 Fireballs
+ *     S4 (31+):   Singularity     | 6 LANES | 1.25x spd  | (11-20)x(11-20) | 3-5 meteors + 2-4 Fireballs
+ * - Blazing Fireball Bulletproof Meteors (1.3x stable speed; never share lane with normal/2-HP meteors)
  * - Correct popup: "Correct!" (row 1) / "2 × 2 = 4" (row 2)
  */
 (function () {
@@ -19,6 +24,7 @@
   const LANE_X_3 = [-LANE_W, 0, LANE_W];
   const LANE_X_4 = [-LANE_W * 1.5, -LANE_W * 0.5, LANE_W * 0.5, LANE_W * 1.5];
   const LANE_X_5 = [-LANE_W * 2, -LANE_W, 0, LANE_W, LANE_W * 2];
+  const LANE_X_6 = [-LANE_W * 2.5, -LANE_W * 1.5, -LANE_W * 0.5, LANE_W * 0.5, LANE_W * 1.5, LANE_W * 2.5];
   const SPAWN_Z = cfg.GATE_SPAWN_Z || -118;
 
   const SECTORS = [
@@ -111,6 +117,117 @@
       vortexOuterTint: 0xfde047,
     },
   ];
+
+  // Purple Challenge Mode Sectors (S1–S4): progressively richer violet-magenta skies + 3/4/5/6 lanes
+  const CHALLENGE_SECTORS = [
+    {
+      id: 1,
+      name: 'Violet Drift',
+      lanes: 3,
+      fog: 0x16062e,
+      skyBg: '#0c021c',
+      clouds: [
+        { x: 120, y: 95, r: 175, col: 'rgba(147, 51, 234, 0.42)' },
+        { x: 375, y: 110, r: 165, col: 'rgba(192, 38, 211, 0.34)' },
+        { x: 256, y: 150, r: 195, col: 'rgba(109, 40, 217, 0.32)' },
+        { x: 430, y: 65, r: 135, col: 'rgba(56, 189, 248, 0.22)' },
+        { x: 65, y: 175, r: 130, col: 'rgba(232, 121, 249, 0.26)' },
+      ],
+      railColor: 0xc084fc,
+      outerRailColor: 0xf0abfc,
+      chevronColor: 'rgba(192, 132, 252, 0.68)',
+      streakColor: 0xd8b4fe,
+      starColor: 0xf5f3ff,
+      floorColor: 0x14042c,
+      astColor: 0x6b4f8c,
+      vortexOuterTint: 0xd8b4fe,
+    },
+    {
+      id: 2,
+      name: 'Nebula Rift',
+      lanes: 4,
+      fog: 0x1c0538,
+      skyBg: '#110224',
+      clouds: [
+        { x: 105, y: 85, r: 185, col: 'rgba(168, 85, 247, 0.45)' },
+        { x: 390, y: 100, r: 180, col: 'rgba(217, 70, 239, 0.38)' },
+        { x: 256, y: 135, r: 200, col: 'rgba(126, 34, 206, 0.36)' },
+        { x: 435, y: 155, r: 145, col: 'rgba(236, 72, 153, 0.28)' },
+        { x: 75, y: 165, r: 140, col: 'rgba(34, 211, 238, 0.24)' },
+      ],
+      railColor: 0xe879f9,
+      outerRailColor: 0x818cf8,
+      chevronColor: 'rgba(232, 121, 249, 0.72)',
+      streakColor: 0xf0abfc,
+      starColor: 0xfdf4ff,
+      floorColor: 0x1b0436,
+      astColor: 0x764c9e,
+      vortexOuterTint: 0xf0abfc,
+    },
+    {
+      id: 3,
+      name: 'Pulsar Vortex',
+      lanes: 5,
+      fog: 0x22043f,
+      skyBg: '#140129',
+      clouds: [
+        { x: 256, y: 95, r: 205, col: 'rgba(192, 38, 211, 0.44)' },
+        { x: 100, y: 135, r: 185, col: 'rgba(139, 92, 246, 0.44)' },
+        { x: 410, y: 120, r: 180, col: 'rgba(236, 72, 153, 0.38)' },
+        { x: 256, y: 180, r: 165, col: 'rgba(56, 189, 248, 0.26)' },
+        { x: 65, y: 65, r: 145, col: 'rgba(250, 204, 21, 0.22)' },
+      ],
+      railColor: 0xf472b6,
+      outerRailColor: 0xc084fc,
+      chevronColor: 'rgba(244, 114, 182, 0.74)',
+      streakColor: 0xf9a8d4,
+      starColor: 0xfff1f2,
+      floorColor: 0x21043d,
+      astColor: 0x824b9c,
+      vortexOuterTint: 0xf9a8d4,
+    },
+    {
+      id: 4,
+      name: 'Singularity',
+      lanes: 6,
+      fog: 0x290444,
+      skyBg: '#18012e',
+      clouds: [
+        { x: 256, y: 90, r: 220, col: 'rgba(217, 70, 239, 0.48)' },
+        { x: 95, y: 130, r: 195, col: 'rgba(124, 58, 237, 0.48)' },
+        { x: 415, y: 130, r: 195, col: 'rgba(244, 63, 94, 0.40)' },
+        { x: 256, y: 175, r: 180, col: 'rgba(251, 191, 36, 0.26)' },
+        { x: 160, y: 55, r: 140, col: 'rgba(34, 211, 238, 0.28)' },
+        { x: 355, y: 55, r: 140, col: 'rgba(232, 121, 249, 0.34)' },
+      ],
+      railColor: 0xf0abfc,
+      outerRailColor: 0xfbbf24,
+      chevronColor: 'rgba(240, 171, 252, 0.76)',
+      streakColor: 0xfde68a,
+      starColor: 0xfdf4ff,
+      floorColor: 0x240440,
+      astColor: 0x8a4ca6,
+      vortexOuterTint: 0xf5d0fe,
+    },
+  ];
+
+  function randInt(min, max) {
+    return min + Math.floor(Math.random() * (max - min + 1));
+  }
+
+  function pickChallengeQuestion(step) {
+    let aMin = 2, aMax = 9, bMin = 2, bMax = 9;
+    if (step >= 31) {
+      aMin = 11; aMax = 20; bMin = 11; bMax = 20;
+    } else if (step >= 21) {
+      aMin = 4; aMax = 9; bMin = 11; bMax = 20;
+    } else if (step >= 11) {
+      aMin = 2; aMax = 9; bMin = 4; bMax = 12;
+    }
+    const a = randInt(aMin, aMax);
+    const b = randInt(bMin, bMax);
+    return { a, b, target: a * b };
+  }
 
   function makeNebulaSkyTexture(sector) {
     const c = document.createElement('canvas');
@@ -474,6 +591,122 @@
     return tex;
   }
 
+  function makeChallengeAccretionTexture(variant) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const cx = 128;
+    const cy = 128;
+    ctx.clearRect(0, 0, 256, 256);
+
+    const g = ctx.createRadialGradient(cx, cy, 34, cx, cy, 126);
+    if (variant === 'white') {
+      g.addColorStop(0.0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.18, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.36, 'rgba(186,230,253,0.72)');
+      g.addColorStop(0.58, 'rgba(192,132,252,0.42)');
+      g.addColorStop(0.82, 'rgba(126,34,206,0.16)');
+      g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    } else {
+      g.addColorStop(0.0, 'rgba(0,0,0,0)');
+      g.addColorStop(0.14, 'rgba(253,230,138,0.92)');
+      g.addColorStop(0.28, 'rgba(232,121,249,0.78)');
+      g.addColorStop(0.5, 'rgba(147,51,234,0.48)');
+      g.addColorStop(0.76, 'rgba(88,28,135,0.2)');
+      g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 126, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle concentric plasma filaments swirling around the horizon
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (let i = 0; i < 10; i++) {
+      const r = 46 + i * 7.2;
+      const start = i * 0.9;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, start, start + Math.PI * 1.15);
+      ctx.strokeStyle =
+        variant === 'white'
+          ? i % 2 === 0
+            ? 'rgba(224,242,254,0.48)'
+            : 'rgba(216,180,254,0.34)'
+          : i % 2 === 0
+            ? 'rgba(240,171,252,0.46)'
+            : 'rgba(253,230,138,0.3)';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeSpiralGalaxyCloudTexture(primary, secondary, coreColor) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const cx = 128;
+    const cy = 128;
+    ctx.clearRect(0, 0, 256, 256);
+
+    // Soft outer luminous halo
+    const base = ctx.createRadialGradient(cx, cy, 4, cx, cy, 122);
+    base.addColorStop(0, coreColor);
+    base.addColorStop(0.28, primary);
+    base.addColorStop(0.62, secondary);
+    base.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = base;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Swirling multi-arm spiral nebula wisps
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (let arm = 0; arm < 3; arm++) {
+      const a0 = (arm * Math.PI * 2) / 3;
+      for (let i = 0; i < 48; i++) {
+        const t = i / 48;
+        const r = 10 + t * 102;
+        const ang = a0 + t * 4.2;
+        const x = Math.cos(ang) * r;
+        const y = Math.sin(ang) * r;
+        const rad = 10 + t * 22;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+        g.addColorStop(0, arm % 2 === 0 ? primary : secondary);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.globalAlpha = (1 - t * 0.72) * 0.55;
+        ctx.beginPath();
+        ctx.arc(x, y, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    // Bright galactic nucleus
+    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, 24);
+    core.addColorStop(0, 'rgba(255,255,255,0.95)');
+    core.addColorStop(0.4, coreColor);
+    core.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   function makeChevronTexture(rgba) {
     const c = document.createElement('canvas');
     c.width = 128;
@@ -603,6 +836,10 @@
       this.cb = callbacks || {};
       this.mode = 'hangar';
       this.selectedShipNum = 2;
+      this.gameMode = 'classic'; // 'classic' | 'challenge'
+      this.challengeA = 2;
+      this.challengeB = 2;
+      this.lastSolvedEquation = '';
       this.gradeMode = 'beginner';
       this.gradeLabel = 'P1–P3';
       this.sector = 1;
@@ -646,6 +883,10 @@
       this.boomLightLife = 0;
       this.tunnelRings = [];
       this.lightspeedBeams = [];
+      this.ufos = [];
+      this.ufoSpawnTimer = 4.0;
+      this.challengeSets = [];
+      this.challengeTextures = [];
       this.divePortal = null;
       this.diveState = { active: false, timer: 0, duration: 0.62 };
       this.miniWarp = 0;
@@ -669,6 +910,7 @@
     }
 
     _getLaneXs() {
+      if (this.laneCount === 6) return LANE_X_6;
       if (this.laneCount === 5) return LANE_X_5;
       if (this.laneCount === 4) return LANE_X_4;
       return LANE_X_3;
@@ -917,6 +1159,10 @@
       this.scene.add(this.boomLight);
 
       this.sectorTextures = SECTORS.map((s) => ({
+        sky: makeNebulaSkyTexture(s),
+        chevron: makeChevronTexture(s.chevronColor),
+      }));
+      this.challengeTextures = CHALLENGE_SECTORS.map((s) => ({
         sky: makeNebulaSkyTexture(s),
         chevron: makeChevronTexture(s.chevronColor),
       }));
@@ -1271,6 +1517,270 @@
       this.scene.add(pSet4);
       this.planetSets.push(pSet4);
 
+      // ================= CHALLENGE MODE (S1–S4): PURPLE VOID, BLACK/WHITE HOLES, SPINNING GALAXY CLOUDS & UFOs =================
+      const bhAccTex = makeChallengeAccretionTexture('black');
+      const whAccTex = makeChallengeAccretionTexture('white');
+      const makeVoidHole = (radius, isWhite, hasJets) => {
+        const g = new THREE.Group();
+        const coreColor = isWhite ? 0xf8fafc : 0x02000a;
+        const rimColor = isWhite ? 0x93c5fd : 0xc084fc;
+        const haloColor = isWhite ? 0xe0f2fe : 0xd946ef;
+        g.add(
+          new THREE.Mesh(
+            new THREE.SphereGeometry(radius, 28, 20),
+            new THREE.MeshBasicMaterial({ color: coreColor, fog: false })
+          )
+        );
+        g.add(
+          new THREE.Mesh(
+            new THREE.SphereGeometry(radius * (isWhite ? 1.24 : 1.16), 24, 18),
+            makeAtmosphereMaterial(rimColor, isWhite ? 1.6 : 2.1, isWhite ? 1.45 : 1.2)
+          )
+        );
+        const disk = new THREE.Mesh(
+          new THREE.PlaneGeometry(radius * 6.2, radius * 6.2),
+          new THREE.MeshBasicMaterial({
+            map: isWhite ? whAccTex : bhAccTex,
+            transparent: true,
+            opacity: isWhite ? 0.86 : 0.84,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false,
+          })
+        );
+        disk.rotation.x = Math.PI / (isWhite ? 2.65 : 2.3);
+        disk.rotation.y = (Math.random() - 0.5) * 0.35;
+        g.add(disk);
+        const halo = new THREE.Mesh(
+          new THREE.PlaneGeometry(radius * 5.6, radius * 5.6),
+          new THREE.MeshBasicMaterial({
+            map: this.fireballGlowTex,
+            color: haloColor,
+            transparent: true,
+            opacity: isWhite ? 0.42 : 0.34,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false,
+          })
+        );
+        halo.position.z = -radius * 0.9;
+        g.add(halo);
+        if (hasJets) {
+          const jetMat = new THREE.MeshBasicMaterial({
+            color: isWhite ? 0xbae6fd : 0xf0abfc,
+            transparent: true,
+            opacity: 0.28,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false,
+          });
+          const jetLen = radius * 4.4;
+          [1, -1].forEach((dir) => {
+            const jet = new THREE.Mesh(
+              new THREE.ConeGeometry(radius * 0.32, jetLen, 14, 1, true),
+              jetMat
+            );
+            // Start strictly outside the event horizon sphere so no cone clips inside the core!
+            jet.position.y = dir * (radius * 1.05 + jetLen * 0.5);
+            jet.rotation.x = dir > 0 ? 0 : Math.PI;
+            g.add(jet);
+          });
+        }
+        g.userData = { disk, halo, isWhite, rotSpeed: (isWhite ? -0.58 : 0.46) * (0.85 + Math.random() * 0.35) };
+        return g;
+      };
+
+      const cloudPalettes = [
+        ['rgba(192,38,211,0.68)', 'rgba(56,189,248,0.44)', 'rgba(253,230,138,0.75)'],
+        ['rgba(147,51,234,0.72)', 'rgba(244,114,182,0.46)', 'rgba(255,255,255,0.72)'],
+        ['rgba(236,72,153,0.64)', 'rgba(129,140,248,0.46)', 'rgba(224,242,254,0.72)'],
+        ['rgba(34,211,238,0.58)', 'rgba(168,85,247,0.56)', 'rgba(254,240,138,0.72)'],
+        ['rgba(251,191,36,0.54)', 'rgba(217,70,239,0.54)', 'rgba(255,255,255,0.74)'],
+      ];
+      const cloudTexes = cloudPalettes.map((p) => makeSpiralGalaxyCloudTexture(p[0], p[1], p[2]));
+
+      const chSpecs = [
+        {
+          // S1: Giant end black hole + 1 side BH + 1 side WH + 2 spinning galaxy clouds
+          bhRadius: 11.4,
+          bhJets: false,
+          holes: [
+            { x: -46, y: 24, z: -128, r: 4.5, white: false },
+            { x: 48, y: 28, z: -134, r: 4.0, white: true },
+          ],
+          clouds: [
+            { x: -34, y: 36, z: -152, size: 50, tex: 0, spd: 0.14 },
+            { x: 38, y: 18, z: -156, size: 46, tex: 1, spd: -0.11 },
+          ],
+        },
+        {
+          // S2: Giant end black hole + 2 side BH + 1 side WH + 3 spinning galaxy clouds
+          bhRadius: 12.2,
+          bhJets: true,
+          holes: [
+            { x: -50, y: 22, z: -126, r: 4.8, white: false },
+            { x: 52, y: 26, z: -128, r: 4.5, white: true },
+            { x: -38, y: 42, z: -144, r: 3.4, white: false },
+          ],
+          clouds: [
+            { x: -38, y: 34, z: -152, size: 56, tex: 0, spd: 0.18 },
+            { x: 42, y: 22, z: -150, size: 52, tex: 2, spd: -0.15 },
+            { x: 8, y: 48, z: -164, size: 48, tex: 3, spd: 0.12 },
+          ],
+        },
+        {
+          // S3: Giant end black hole + 2 side BH + 2 side WH + 4 spinning galaxy clouds
+          bhRadius: 13.0,
+          bhJets: true,
+          holes: [
+            { x: -56, y: 24, z: -124, r: 5.0, white: false },
+            { x: 56, y: 26, z: -124, r: 4.8, white: true },
+            { x: -36, y: 44, z: -140, r: 3.9, white: true },
+            { x: 40, y: 44, z: -142, r: 4.0, white: false },
+          ],
+          clouds: [
+            { x: -46, y: 32, z: -152, size: 58, tex: 1, spd: 0.22 },
+            { x: 48, y: 28, z: -150, size: 58, tex: 3, spd: -0.2 },
+            { x: -16, y: 50, z: -162, size: 50, tex: 2, spd: 0.16 },
+            { x: 26, y: 12, z: -158, size: 44, tex: 4, spd: -0.14 },
+          ],
+        },
+        {
+          // S4 (6 Lanes!): Massive end black hole + 3 side BH + 3 side WH + 5 vivid spinning galaxy clouds!
+          bhRadius: 14.0,
+          bhJets: true,
+          holes: [
+            { x: -64, y: 24, z: -122, r: 5.2, white: false },
+            { x: 64, y: 26, z: -122, r: 5.0, white: true },
+            { x: -44, y: 46, z: -138, r: 4.2, white: true },
+            { x: 46, y: 46, z: -138, r: 4.2, white: false },
+            { x: -28, y: 12, z: -148, r: 3.0, white: false },
+            { x: 30, y: 14, z: -148, r: 3.0, white: true },
+          ],
+          clouds: [
+            { x: -50, y: 32, z: -152, size: 64, tex: 0, spd: 0.26 },
+            { x: 52, y: 32, z: -152, size: 64, tex: 2, spd: -0.24 },
+            { x: -24, y: 50, z: -162, size: 56, tex: 3, spd: 0.22 },
+            { x: 26, y: 48, z: -162, size: 54, tex: 4, spd: -0.2 },
+            { x: 0, y: 28, z: -176, size: 78, tex: 1, spd: 0.15 },
+          ],
+        },
+      ];
+
+      this.challengeSets = chSpecs.map((spec) => {
+        const set = new THREE.Group();
+        const giantBH = makeVoidHole(spec.bhRadius, false, spec.bhJets);
+        giantBH.position.set(0, 35, -162);
+        set.add(giantBH);
+
+        const animatedHoles = [giantBH];
+        spec.holes.forEach((h) => {
+          const mesh = makeVoidHole(h.r, h.white, false);
+          mesh.position.set(h.x, h.y, h.z);
+          set.add(mesh);
+          animatedHoles.push(mesh);
+        });
+
+        const animatedClouds = [];
+        spec.clouds.forEach((cl) => {
+          const disc = new THREE.Mesh(
+            new THREE.PlaneGeometry(cl.size, cl.size),
+            new THREE.MeshBasicMaterial({
+              map: cloudTexes[cl.tex % cloudTexes.length],
+              transparent: true,
+              opacity: 0.36,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+              fog: false,
+            })
+          );
+          disc.position.set(cl.x, cl.y, cl.z);
+          disc.rotation.z = Math.random() * Math.PI * 2;
+          set.add(disc);
+          animatedClouds.push({ mesh: disc, spd: cl.spd });
+        });
+
+        set.visible = false;
+        set.userData = { giantBH, holes: animatedHoles, clouds: animatedClouds, baseBy: 35 };
+        this.scene.add(set);
+        return set;
+      });
+
+      // Random atmospheric UFO fleet (visible only in Challenge Mode!)
+      this.ufos = [];
+      const ufoHullMat = new THREE.MeshPhongMaterial({
+        color: 0xcbd5e1,
+        specular: 0xf0abfc,
+        shininess: 95,
+        emissive: 0x3b0764,
+        emissiveIntensity: 0.35,
+        fog: false,
+      });
+      const ufoDomeMat = new THREE.MeshPhongMaterial({
+        color: 0x67e8f9,
+        emissive: 0x22d3ee,
+        emissiveIntensity: 0.72,
+        shininess: 120,
+        transparent: true,
+        opacity: 0.88,
+        fog: false,
+      });
+      const ufoRimMat = new THREE.MeshBasicMaterial({
+        color: 0xf0abfc,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      });
+      for (let u = 0; u < 3; u++) {
+        const ug = new THREE.Group();
+        const saucer = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 2.25, 0.55, 20), ufoHullMat);
+        ug.add(saucer);
+        const belly = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 0.9, 0.38, 20), ufoHullMat);
+        belly.position.y = -0.44;
+        ug.add(belly);
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.95, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          ufoDomeMat
+        );
+        dome.position.y = 0.2;
+        ug.add(dome);
+        const rimRing = new THREE.Group();
+        for (let b = 0; b < 8; b++) {
+          const ang = (b * Math.PI * 2) / 8;
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), ufoRimMat);
+          bulb.position.set(Math.cos(ang) * 2.0, -0.18, Math.sin(ang) * 2.0);
+          rimRing.add(bulb);
+        }
+        ug.add(rimRing);
+        const beamGlow = new THREE.Mesh(
+          new THREE.ConeGeometry(1.5, 4.2, 14, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.2,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            fog: false,
+          })
+        );
+        beamGlow.position.y = -2.4;
+        ug.add(beamGlow);
+        ug.visible = false;
+        this.scene.add(ug);
+        this.ufos.push({
+          group: ug,
+          rimRing,
+          active: false,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          baseY: 10,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+
       // Deep-space stars are rendered as crisp round circles inside the 1024x512 skyDome
 
       // Warp speed streaks
@@ -1336,11 +1846,14 @@
       this.track3 = this._buildTrackGroup(LANE_X_3);
       this.track4 = this._buildTrackGroup(LANE_X_4);
       this.track5 = this._buildTrackGroup(LANE_X_5);
+      this.track6 = this._buildTrackGroup(LANE_X_6);
       this.track4.visible = false;
       this.track5.visible = false;
+      this.track6.visible = false;
       this.scene.add(this.track3);
       this.scene.add(this.track4);
       this.scene.add(this.track5);
+      this.scene.add(this.track6);
 
       // Decorative drifting asteroids outside 5-lane margins (now with cratered bumpMap!)
       this.asteroids = [];
@@ -1966,20 +2479,29 @@
         this.gradeMode === 'beginner'
           ? cfg.BEGINNER_SPEED_FACTOR || 0.8
           : cfg.STANDARD_SPEED_FACTOR || 1.0;
-      const sectorFactors = cfg.SECTOR_SPEED_FACTORS || [1.0, 1.1, 1.21, 1.3];
+      const sectorFactors =
+        this.gameMode === 'challenge'
+          ? cfg.CHALLENGE_SPEED_FACTORS || [1.1, 1.15, 1.2, 1.25]
+          : cfg.SECTOR_SPEED_FACTORS || [1.0, 1.1, 1.21, 1.28];
       const sectorFactor = sectorFactors[this.sector - 1] || 1.0;
       this.speed = raw * gradeFactor * sectorFactor;
     }
 
+    _getActiveSectorDef(sectorNum) {
+      const idx = Math.max(0, Math.min(3, sectorNum - 1));
+      return this.gameMode === 'challenge' ? CHALLENGE_SECTORS[idx] : SECTORS[idx];
+    }
+
     applySectorTheme(sectorNum, announce) {
       const idx = Math.max(0, Math.min(3, sectorNum - 1));
-      const s = SECTORS[idx];
-      const tex = this.sectorTextures[idx];
+      const isChallenge = this.gameMode === 'challenge';
+      const s = isChallenge ? CHALLENGE_SECTORS[idx] : SECTORS[idx];
+      const tex = isChallenge ? this.challengeTextures[idx] : this.sectorTextures[idx];
       const prevLanes = this.laneCount;
       this.sector = s.id;
       this.laneCount = s.lanes;
 
-      // Smoothly preserve physical lane position when switching between 3, 4, and 5 lanes!
+      // Smoothly preserve physical lane position when switching between 3, 4, 5, and 6 lanes!
       if (this.laneCount !== prevLanes) {
         const newLaneXs = this._getLaneXs();
         let bestIdx = 0;
@@ -1998,6 +2520,7 @@
         this.track3.visible = this.laneCount === 3;
         if (this.track4) this.track4.visible = this.laneCount === 4;
         this.track5.visible = this.laneCount === 5;
+        if (this.track6) this.track6.visible = this.laneCount === 6;
       }
 
       this.scene.fog.color.setHex(s.fog);
@@ -2006,8 +2529,19 @@
       this.skyMat.needsUpdate = true;
 
       this.planetSets.forEach((ps, i) => {
-        ps.visible = i === idx;
+        ps.visible = !isChallenge && i === idx;
       });
+      if (this.challengeSets) {
+        this.challengeSets.forEach((cs, i) => {
+          cs.visible = isChallenge && i === idx;
+        });
+      }
+      if (!isChallenge && this.ufos) {
+        this.ufos.forEach((u) => {
+          u.active = false;
+          u.group.visible = false;
+        });
+      }
 
       this.railMat.color.setHex(s.railColor);
       this.outerRailMat.color.setHex(s.outerRailColor);
@@ -2025,11 +2559,19 @@
         this._triggerWormholeTunnel(s.railColor);
         if (this.cb.onFeedback) {
           let sub = '+10% SPEED';
-          if (s.id === 3) sub = '4 LANES OPEN · BULLETPROOF METEORS!';
-          if (s.id === 4) sub = '5 LANES OPEN · +30% SPEED!';
+          let title = `GALAXY ${s.id}: ${s.name.toUpperCase()}`;
+          if (isChallenge) {
+            title = `CHALLENGE S${s.id}: ${s.name.toUpperCase()}`;
+            if (s.id === 2) sub = '4 LANES · 2-HP ICE METEORS!';
+            if (s.id === 3) sub = '5 LANES · BULLETPROOF FIREBALLS!';
+            if (s.id === 4) sub = '6 LANES · SINGULARITY SURGE!';
+          } else {
+            if (s.id === 3) sub = '4 LANES OPEN · BULLETPROOF METEORS!';
+            if (s.id === 4) sub = '5 LANES OPEN · 1.28× SPEED!';
+          }
           this.cb.onFeedback({
             type: 'sector',
-            scoreText: `GALAXY ${s.id}: ${s.name.toUpperCase()}`,
+            scoreText: title,
             subText: sub,
           });
         }
@@ -2079,7 +2621,14 @@
         if (this.intro) this.intro.active = false;
         if (this.diveState) this.diveState.active = false;
         if (this.divePortal) this.divePortal.group.visible = false;
+        if (this.ufos) {
+          this.ufos.forEach((u) => {
+            u.active = false;
+            u.group.visible = false;
+          });
+        }
         this.miniWarp = 0;
+        this.gameMode = 'classic';
         this.shipContainer.position.set(0, 0.25, 0);
         this.shipContainer.rotation.set(0.08, 0.35, 0);
         this.hangarRing.visible = true;
@@ -2087,6 +2636,7 @@
         this.track3.visible = false;
         if (this.track4) this.track4.visible = false;
         this.track5.visible = false;
+        if (this.track6) this.track6.visible = false;
         this.applySectorTheme(1, false);
         audio.startHangarBgm();
         if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
@@ -2096,10 +2646,12 @@
         this.track3.visible = this.laneCount === 3;
         if (this.track4) this.track4.visible = this.laneCount === 4;
         this.track5.visible = this.laneCount === 5;
+        if (this.track6) this.track6.visible = this.laneCount === 6;
       }
     }
 
-    startGame(startStepOverride) {
+    startGame(startStepOverride, gameMode) {
+      this.gameMode = gameMode === 'challenge' ? 'challenge' : 'classic';
       const startStep = Math.max(1, Number(startStepOverride) || 1);
       const startSector =
         startStep >= 31 ? 4 : startStep >= 21 ? 3 : startStep >= 11 ? 2 : 1;
@@ -2109,6 +2661,7 @@
       if (this.divePortal) this.divePortal.group.visible = false;
       this.diveState = { active: false, timer: 0, duration: 0.62 };
       this.miniWarp = 0;
+      this.ufoSpawnTimer = 2.6;
       if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
 
       this.lives = cfg.MAX_LIVES || 3;
@@ -2119,15 +2672,16 @@
       this.attempts = startStep - 1;
       this.streak = 0;
       this.bestStreak = 0;
+      this.lastSolvedEquation = '';
       this.tier = 1 + Math.floor(this.correctCount / 5);
       this.lastCorrectLane = -1;
       this.warpSurge = 0;
       this.startTimeMs = performance.now();
 
       this.applySectorTheme(startSector, false);
-      this.lane = this.laneCount === 5 ? 2 : 1;
       const startXs = this._getLaneXs();
-      this.shipX = this.laneCount === 4 ? startXs[this.lane] : 0;
+      this.lane = Math.floor((this.laneCount - 1) / 2);
+      this.shipX = this.laneCount % 2 === 0 ? startXs[this.lane] : 0;
       this.shipBank = 0;
       this.shipPitch = 0;
       this._recalcSpeed();
@@ -2286,28 +2840,111 @@
     _spawnMeteorsForWave(correctLane) {
       const laneXs = this._getLaneXs();
       const numLanes = laneXs.length;
+      const isChallenge = this.gameMode === 'challenge';
       let normalCount = 1;
       let bulletproofCount = 0;
+      let allowIce = false;
 
-      if (this.step <= 10) {
-        normalCount = this.step === 1 ? 1 : 1 + Math.floor(Math.random() * 2); // 1-2
-      } else if (this.step <= 20) {
-        normalCount = 1 + Math.floor(Math.random() * 4); // 1-4
-      } else if (this.step <= 30) {
-        normalCount = 2 + Math.floor(Math.random() * 3); // 2-4
-        bulletproofCount = 1; // 1 fireball on 21-30
+      if (isChallenge) {
+        if (this.step <= 10) {
+          normalCount = 1 + Math.floor(Math.random() * 3); // S1: 1-3 (no ice)
+          allowIce = false;
+        } else if (this.step <= 20) {
+          normalCount = 2 + Math.floor(Math.random() * 3); // S2: 2-4 (w/ ice)
+          allowIce = true;
+        } else if (this.step <= 30) {
+          normalCount = 3 + Math.floor(Math.random() * 3); // S3: 3-5 (w/ ice)
+          bulletproofCount = 1 + Math.floor(Math.random() * 2); // 1-2 fireballs
+          allowIce = true;
+        } else {
+          normalCount = 3 + Math.floor(Math.random() * 3); // S4: 3-5 (w/ ice)
+          bulletproofCount = 2 + Math.floor(Math.random() * 3); // 2-4 fireballs
+          allowIce = true;
+        }
       } else {
-        normalCount = 5 + Math.floor(Math.random() * 2); // 5-6 on 31+!
-        bulletproofCount = 3 + Math.floor(Math.random() * 2); // 3-4 bulletproof fireballs on 31+!
+        if (this.step <= 10) {
+          normalCount = this.step === 1 ? 1 : 1 + Math.floor(Math.random() * 2); // G1: 1-2
+          allowIce = false;
+        } else if (this.step <= 20) {
+          normalCount = 1 + Math.floor(Math.random() * 4); // G2: 1-4
+          allowIce = true;
+        } else if (this.step <= 30) {
+          normalCount = 2 + Math.floor(Math.random() * 3); // G3: 2-4
+          bulletproofCount = 1; // 1 fireball on 21-30
+          allowIce = true;
+        } else {
+          normalCount = 5 + Math.floor(Math.random() * 2); // G4: 5-6 on 31+!
+          bulletproofCount = 3 + Math.floor(Math.random() * 2); // 3-4 bulletproof fireballs on 31+!
+          allowIce = true;
+        }
       }
 
-      // Blastable rocky meteors staggered cleanly ahead of the wormholes
+      // 1) Spawn Bulletproof Fireball Meteors FIRST so their lanes are strictly reserved.
+      //    Two fireballs MAY coexist in the same lane, while leaving non-fireball lanes open
+      //    for normal/2-HP meteors and safe player dodging!
+      const fireballLanes = new Set();
+      const laneFireCount = new Array(numLanes).fill(0);
+      const maxUniqueFireLanes =
+        bulletproofCount <= 1 ? Math.max(1, numLanes - 1) : Math.max(1, numLanes - 2);
+      for (let f = 0; f < bulletproofCount; f++) {
+        let candidates = [];
+        if (fireballLanes.size < maxUniqueFireLanes) {
+          // Prefer spreading fireballs across reserved lanes, occasionally pairing two in one lane
+          for (let l = 0; l < numLanes; l++) {
+            if (!fireballLanes.has(l)) candidates.push(l);
+          }
+          if (fireballLanes.size > 0 && Math.random() < 0.3) {
+            const paired = Array.from(fireballLanes).filter((l) => laneFireCount[l] < 2);
+            if (paired.length > 0) candidates = paired;
+          }
+        } else {
+          // Max unique fireball lanes reached: coexist a second fireball on one of those lanes!
+          candidates = Array.from(fireballLanes).filter((l) => laneFireCount[l] < 2);
+          if (candidates.length === 0) candidates = Array.from(fireballLanes);
+        }
+        const fLane = candidates[Math.floor(Math.random() * candidates.length)];
+        const stackIdx = laneFireCount[fLane];
+        fireballLanes.add(fLane);
+        laneFireCount[fLane] += 1;
+
+        const fm = this._createMeteorMesh(999, true);
+        const fz = -80 - f * 12 - stackIdx * 10;
+        fm.group.position.set(laneXs[fLane], 0.35, fz);
+        this.meteorGroup.add(fm.group);
+        this.meteors.push({
+          ...fm,
+          lane: fLane,
+          hp: 999,
+          maxHp: 999,
+          speedMult: 1.3, // Stable 1.3x speed across all modes & levels!
+          hitFlash: 0,
+          rx: 3.4,
+          ry: 2.5,
+        });
+      }
+
+      // 2) Spawn blastable Normal / 2-HP Ice Meteors STRICTLY in lanes WITHOUT fireballs!
+      const nonFireLanes = [];
+      for (let l = 0; l < numLanes; l++) {
+        if (!fireballLanes.has(l)) nonFireLanes.push(l);
+      }
+      if (nonFireLanes.length === 0) {
+        // Defensive safeguard (should never trigger since maxUniqueFireLanes <= numLanes - 1)
+        nonFireLanes.push(0);
+      }
+
+      const laneNormalCount = new Array(numLanes).fill(0);
       for (let i = 0; i < normalCount; i++) {
         const laneIdx =
-          i === 0 && Math.random() < 0.5 ? correctLane : Math.floor(Math.random() * numLanes);
-        const hp = this.step >= 11 && (i === 0 || Math.random() < 0.4) ? 2 : 1;
+          i === 0 && nonFireLanes.includes(correctLane) && Math.random() < 0.55
+            ? correctLane
+            : nonFireLanes[Math.floor(Math.random() * nonFireLanes.length)];
+        const stackIdx = laneNormalCount[laneIdx];
+        laneNormalCount[laneIdx] += 1;
+
+        const hp = allowIce && (i === 0 || Math.random() < 0.4) ? 2 : 1;
         const m = this._createMeteorMesh(hp, false);
-        const mz = -46 - i * 8.5 - Math.random() * 3.5;
+        const mz = -44 - i * 6.5 - stackIdx * 8.0 - Math.random() * 2.5;
         m.group.position.set(laneXs[laneIdx], 0.35, mz);
         this.meteorGroup.add(m.group);
         this.meteors.push({
@@ -2321,59 +2958,37 @@
           ry: 1.1 + Math.random() * 1.3,
         });
       }
-
-      // Bulletproof Fireball Meteors (guaranteed safe lane left open!)
-      const maxSimultaneous = numLanes - 1;
-      const usedFireLanes = [];
-      for (let f = 0; f < bulletproofCount; f++) {
-        let available = [];
-        for (let l = 0; l < numLanes; l++) {
-          if (!usedFireLanes.includes(l)) available.push(l);
-        }
-        if (usedFireLanes.length >= maxSimultaneous || available.length === 0) {
-          usedFireLanes.length = 0; // start a fresh staggered row leaving safe lanes!
-          for (let l = 0; l < numLanes; l++) available.push(l);
-        }
-        const fLane = available[Math.floor(Math.random() * available.length)];
-        usedFireLanes.push(fLane);
-        const fm = this._createMeteorMesh(999, true);
-        const fz = -82 - f * 15;
-        fm.group.position.set(laneXs[fLane], 0.35, fz);
-        this.meteorGroup.add(fm.group);
-        this.meteors.push({
-          ...fm,
-          lane: fLane,
-          hp: 999,
-          maxHp: 999,
-          speedMult: this.sector >= 4 ? 1.42 : 1.32,
-          hitFlash: 0,
-          rx: 3.4,
-          ry: 2.5,
-        });
-      }
     }
 
     _spawnWave() {
       this._clearWave();
-      const base = this.selectedShipNum;
-      const target = base * this.step;
+      let base = this.selectedShipNum;
+      let target = base * this.step;
+      if (this.gameMode === 'challenge') {
+        const q = pickChallengeQuestion(this.step);
+        this.challengeA = q.a;
+        this.challengeB = q.b;
+        base = q.a;
+        target = q.target;
+      }
+
       const laneXs = this._getLaneXs();
       const count = laneXs.length;
       const { values, correctLane } = this._generateChoices(base, target, count);
 
-      const sectorObj = SECTORS[this.sector - 1] || SECTORS[0];
+      const sectorObj = this._getActiveSectorDef(this.sector);
       const waveHolder = new THREE.Group();
       waveHolder.position.set(0, 0.35, SPAWN_Z);
 
       const portals = [];
-      const portalScale = count === 5 ? 0.92 : count === 4 ? 0.96 : 1.0;
+      const portalScale = count === 6 ? 0.84 : count === 5 ? 0.92 : count === 4 ? 0.96 : 1.0;
 
       for (let i = 0; i < count; i++) {
         const pGroup = new THREE.Group();
         pGroup.position.set(laneXs[i], 0, 0);
         pGroup.scale.set(portalScale, portalScale, portalScale);
 
-        // No dark coreBack disc! True alpha-cutout vortex spirals float transparently over every galaxy sky (G1-G4).
+        // No dark coreBack disc! True alpha-cutout vortex spirals float transparently over every galaxy sky.
         const halo = new THREE.Mesh(
           new THREE.PlaneGeometry(4.85, 4.85),
           new THREE.MeshBasicMaterial({
@@ -2636,11 +3251,17 @@
         const durationSec = Math.max(1, Math.round((performance.now() - this.startTimeMs) / 1000));
         const accuracy =
           this.attempts > 0 ? Math.round((this.correctCount / this.attempts) * 100) : 0;
+        const isChallenge = this.gameMode === 'challenge';
         const summary = {
-          ship: this.selectedShipNum,
+          ship: isChallenge ? 10 : this.selectedShipNum,
+          shipModel: this.selectedShipNum,
+          gameMode: this.gameMode,
           score: this.score,
-          maxMultiple:
-            this.correctCount > 0
+          maxMultiple: isChallenge
+            ? this.lastSolvedEquation
+              ? `S${this.sector} Q${this.correctCount} (${this.lastSolvedEquation})`
+              : `S${this.sector} Q0`
+            : this.correctCount > 0
               ? `${this.selectedShipNum} × ${this.step - 1} = ${this.selectedShipNum * (this.step - 1)}`
               : `${this.selectedShipNum} × 0`,
           correctCount: this.correctCount,
@@ -2664,8 +3285,10 @@
       if (!wave || wave.resolved) return;
       wave.resolved = true;
 
+      const isChallenge = this.gameMode === 'challenge';
       const chosen = wave.portals[this.lane];
-      const base = this.selectedShipNum;
+      const base = isChallenge ? this.challengeA : this.selectedShipNum;
+      const multB = isChallenge ? this.challengeB : this.step;
       const target = wave.target;
       this.attempts += 1;
 
@@ -2673,6 +3296,7 @@
         this.correctCount += 1;
         this.streak += 1;
         if (this.streak > this.bestStreak) this.bestStreak = this.streak;
+        this.lastSolvedEquation = `${base} × ${multB} = ${target}`;
 
         const gained = 100 + Math.min(this.streak - 1, 10) * 20 + (this.sector - 1) * 30;
         this.score += gained;
@@ -2686,12 +3310,12 @@
         this._recalcSpeed();
 
         this.shieldFlash = 0.72;
-        this.shieldFlashColor = 0x34d399;
-        // Multi-hue emerald/cyan/gold starlight surge on entering correct vortex
-        this._spawnBurst(this.shipX, 0.3, -0.5, 0x34d399, 24, false);
-        this._spawnBurst(this.shipX, 0.3, -0.5, 0x67e8f9, 16, true);
+        this.shieldFlashColor = isChallenge ? 0xd946ef : 0x34d399;
+        // Multi-hue starlight surge on entering correct vortex
+        this._spawnBurst(this.shipX, 0.3, -0.5, isChallenge ? 0xc084fc : 0x34d399, 24, false);
+        this._spawnBurst(this.shipX, 0.3, -0.5, isChallenge ? 0xf0abfc : 0x67e8f9, 16, true);
         this._spawnBurst(this.shipX, 0.3, -0.5, 0xfef08a, 10, true);
-        this._triggerWormholeTunnel(0x34d399);
+        this._triggerWormholeTunnel(isChallenge ? 0xc084fc : 0x34d399);
 
         if (sectorChanged) {
           this._clearMeteors();
@@ -2705,8 +3329,8 @@
               type: 'correct',
               scoreText: 'Correct!',
               subText:
-                this.gradeMode === 'beginner'
-                  ? `${base} × ${this.step - 1} = ${target}`
+                isChallenge || this.gradeMode === 'beginner'
+                  ? `${base} × ${multB} = ${target}`
                   : `Multiple ${target}!`,
             });
           }
@@ -2714,8 +3338,8 @@
         }
       } else {
         const msg =
-          this.gradeMode === 'beginner'
-            ? `Answer: ${target}  (${base} × ${this.step})`
+          isChallenge || this.gradeMode === 'beginner'
+            ? `Answer: ${target}  (${base} × ${multB})`
             : `Next multiple was ${target}`;
         if (this._handleShieldLoss(msg)) return;
         this.waveDelay = 0.55;
@@ -2727,8 +3351,13 @@
 
     _emitHud() {
       if (!this.cb.onHudUpdate) return;
-      const sObj = SECTORS[this.sector - 1] || SECTORS[0];
+      const isChallenge = this.gameMode === 'challenge';
+      const sObj = this._getActiveSectorDef(this.sector);
       this.cb.onHudUpdate({
+        gameMode: this.gameMode,
+        sectorPrefix: isChallenge ? 'S' : 'G',
+        qA: isChallenge ? this.challengeA : this.selectedShipNum,
+        qB: isChallenge ? this.challengeB : this.step,
         base: this.selectedShipNum,
         step: this.step,
         prevMultiple: this.step > 1 ? this.selectedShipNum * (this.step - 1) : 0,
@@ -2759,13 +3388,14 @@
       }
 
       const isNarrow = aspect < 1.05;
+      const isSix = this.laneCount === 6;
       const isFive = this.laneCount === 5;
       const isFour = this.laneCount === 4;
-      const baseFov = isFive ? (isNarrow ? 80 : 66) : isFour ? (isNarrow ? 76 : 62) : isNarrow ? 72 : 58;
-      const camZ = isFive ? (isNarrow ? 16.0 : 12.2) : isFour ? (isNarrow ? 14.4 : 10.9) : isNarrow ? 12.8 : 9.6;
-      const camY = isFive ? (isNarrow ? 7.2 : 5.4) : isFour ? (isNarrow ? 6.5 : 4.95) : isNarrow ? 5.8 : 4.45;
-      const trackMult = isFive ? 0.42 : isFour ? 0.5 : 0.58;
-      const lookMult = isFive ? 0.3 : isFour ? 0.36 : 0.42;
+      const baseFov = isSix ? (isNarrow ? 84 : 70) : isFive ? (isNarrow ? 80 : 66) : isFour ? (isNarrow ? 76 : 62) : isNarrow ? 72 : 58;
+      const camZ = isSix ? (isNarrow ? 17.8 : 13.6) : isFive ? (isNarrow ? 16.0 : 12.2) : isFour ? (isNarrow ? 14.4 : 10.9) : isNarrow ? 12.8 : 9.6;
+      const camY = isSix ? (isNarrow ? 8.0 : 6.0) : isFive ? (isNarrow ? 7.2 : 5.4) : isFour ? (isNarrow ? 6.5 : 4.95) : isNarrow ? 5.8 : 4.45;
+      const trackMult = isSix ? 0.36 : isFive ? 0.42 : isFour ? 0.5 : 0.58;
+      const lookMult = isSix ? 0.26 : isFive ? 0.3 : isFour ? 0.36 : 0.42;
       const finalCamX = this.shipX * trackMult;
       const finalLookX = this.shipX * lookMult;
 
@@ -3128,19 +3758,80 @@
       this.warpSurge = Math.max(0, this.warpSurge - dt * 1.15);
       const moveSpeed = (this.mode === 'playing' ? this.speed : 8) * (1 + this.warpSurge * 1.25);
 
-      const ps = this.planetSets[this.sector - 1];
-      if (ps) {
-        const ud = ps.userData;
-        ud.bodyA.rotation.y += dt * 0.055;
-        ud.bodyA.position.x = ud.baseAx + Math.sin(this.elapsed * 0.14) * 3.8;
-        ud.bodyA.position.y = ud.baseAy + Math.cos(this.elapsed * 0.19) * 2.1;
-        ud.bodyB.rotation.y -= dt * 0.08;
-        ud.bodyB.position.x = ud.baseBx + Math.cos(this.elapsed * 0.16) * 4.5;
-        ud.bodyB.position.y = ud.baseBy + Math.sin(this.elapsed * 0.22) * 2.4;
+      if (this.gameMode === 'challenge') {
+        const cs = this.challengeSets && this.challengeSets[this.sector - 1];
+        if (cs && cs.visible) {
+          const ud = cs.userData;
+          ud.holes.forEach((h, idx) => {
+            const hd = h.userData;
+            if (hd.disk) hd.disk.rotation.z += dt * hd.rotSpeed;
+            if (hd.halo) {
+              const pulse = 0.94 + Math.sin(this.elapsed * (hd.isWhite ? 3.2 : 2.1) + idx) * 0.08;
+              hd.halo.scale.set(pulse, pulse, 1);
+            }
+          });
+          ud.giantBH.position.y = ud.baseBy + Math.sin(this.elapsed * 0.25) * 1.8;
+          ud.clouds.forEach((cl) => {
+            cl.mesh.rotation.z += dt * cl.spd;
+          });
+        }
+
+        // Random UFO flybys across the purple sky!
+        if (this.mode === 'playing' && this.ufos && this.ufos.length > 0) {
+          this.ufoSpawnTimer -= dt;
+          if (this.ufoSpawnTimer <= 0) {
+            const idle = this.ufos.find((u) => !u.active);
+            if (idle) {
+              const fromLeft = Math.random() < 0.5;
+              const startX = fromLeft ? -58 : 58;
+              idle.baseY = 9 + Math.random() * 14;
+              const zPos = -48 - Math.random() * 44;
+              idle.group.position.set(startX, idle.baseY, zPos);
+              const spd = 16 + Math.random() * 14;
+              idle.vx = fromLeft ? spd : -spd;
+              idle.vz = -1 + Math.random() * 3.5;
+              const sc = 0.85 + Math.random() * 0.7;
+              idle.group.scale.set(sc, sc, sc);
+              idle.group.rotation.y = fromLeft ? 0.1 : -0.1;
+              idle.group.visible = true;
+              idle.active = true;
+            }
+            this.ufoSpawnTimer = 3.2 + Math.random() * 5.2;
+          }
+          for (const u of this.ufos) {
+            if (!u.active) continue;
+            u.group.position.x += u.vx * dt;
+            u.group.position.z += u.vz * dt;
+            u.group.position.y = u.baseY + Math.sin(this.elapsed * 2.6 + u.phase) * 1.3;
+            u.group.rotation.z = Math.sin(this.elapsed * 1.8 + u.phase) * 0.1;
+            if (u.rimRing) u.rimRing.rotation.y += dt * 4.2;
+            if (Math.abs(u.group.position.x) > 74 || u.group.position.z > 10) {
+              u.active = false;
+              u.group.visible = false;
+            }
+          }
+        }
+      } else {
+        const ps = this.planetSets[this.sector - 1];
+        if (ps) {
+          const ud = ps.userData;
+          ud.bodyA.rotation.y += dt * 0.055;
+          ud.bodyA.position.x = ud.baseAx + Math.sin(this.elapsed * 0.14) * 3.8;
+          ud.bodyA.position.y = ud.baseAy + Math.cos(this.elapsed * 0.19) * 2.1;
+          ud.bodyB.rotation.y -= dt * 0.08;
+          ud.bodyB.position.x = ud.baseBx + Math.cos(this.elapsed * 0.16) * 4.5;
+          ud.bodyB.position.y = ud.baseBy + Math.sin(this.elapsed * 0.22) * 2.4;
+        }
       }
 
       const activeTrack =
-        this.laneCount === 5 ? this.track5 : this.laneCount === 4 ? this.track4 : this.track3;
+        this.laneCount === 6
+          ? this.track6
+          : this.laneCount === 5
+            ? this.track5
+            : this.laneCount === 4
+              ? this.track4
+              : this.track3;
       if (activeTrack && activeTrack.visible) {
         for (const row of activeTrack.userData.chevrons) {
           row.position.z += moveSpeed * dt;
@@ -3300,7 +3991,8 @@
     }
 
     _triggerLightspeedJump(targetSector) {
-      const sObj = SECTORS[Math.max(0, Math.min(3, targetSector - 1))];
+      const isChallenge = this.gameMode === 'challenge';
+      const sObj = this._getActiveSectorDef(targetSector);
       this.lightspeed.active = true;
       this.lightspeed.timer = 0;
       this.lightspeed.duration = 3.2;
@@ -3317,8 +4009,15 @@
       audio.playLightspeedJump();
 
       let sub = `GALAXY ${sObj.id} · ${sObj.name.toUpperCase()} · +10% SPEED`;
-      if (sObj.id === 3) sub = `GALAXY 3 · ${sObj.name.toUpperCase()} · 4 LANES · BULLETPROOF METEORS!`;
-      if (sObj.id === 4) sub = `GALAXY 4 · ${sObj.name.toUpperCase()} · 5 LANES · +30% SPEED!`;
+      if (isChallenge) {
+        sub = `CHALLENGE S${sObj.id} · ${sObj.name.toUpperCase()}`;
+        if (sObj.id === 2) sub = `CHALLENGE S2 · ${sObj.name.toUpperCase()} · 4 LANES · 2-HP ICE METEORS!`;
+        if (sObj.id === 3) sub = `CHALLENGE S3 · ${sObj.name.toUpperCase()} · 5 LANES · FIREBALLS!`;
+        if (sObj.id === 4) sub = `CHALLENGE S4 · ${sObj.name.toUpperCase()} · 6 LANES · SINGULARITY!`;
+      } else {
+        if (sObj.id === 3) sub = `GALAXY 3 · ${sObj.name.toUpperCase()} · 4 LANES · BULLETPROOF METEORS!`;
+        if (sObj.id === 4) sub = `GALAXY 4 · ${sObj.name.toUpperCase()} · 5 LANES · 1.28× SPEED!`;
+      }
 
       if (this.cb.onLightspeedStart) {
         this.cb.onLightspeedStart({ sector: sObj.id, sub });

@@ -59,6 +59,7 @@
     studentIdInput: document.getElementById('studentIdInput'),
     pwToggleBtn: document.getElementById('pwToggleBtn'),
     loginError: document.getElementById('loginError'),
+    challengeBtn: document.getElementById('challengeBtn'),
     launchBtn: document.getElementById('launchBtn'),
     openBoardBtn: document.getElementById('openBoardBtn'),
     bgmBtnHangar: document.getElementById('bgmBtnHangar'),
@@ -126,7 +127,11 @@
   let boardFilter = 'all';
   let cachedScores = [];
   let cachedHouseTotals = { blue: 0, green: 0, red: 0, yellow: 0 };
-  let pilotRecords = { byShip: {}, playedCount: 0, totalBestScore: 0 };
+  let pilotRecords = { byShip: {}, challengeBest: null, playedCount: 0, totalBestScore: 0 };
+  let serverPassedShips = {};
+  let passedByStudentMap = {};
+  let passedState = { passed: {}, passedCount: 0, missing: [2, 3, 4, 5, 6, 7, 8, 9], challengeUnlocked: false };
+  let activeGameMode = 'classic';
   let toastTimer = null;
   let lookupSeq = 0;
 
@@ -137,12 +142,13 @@
     if (savedMode === 'standard' || savedMode === 'beginner') currentGradeMode = savedMode;
   } catch (e) {}
 
-  // Optional teacher/dev preview flags: ?mode=standard & ?step=31 & ?house=red
+  // Optional teacher/dev preview flags: ?mode=standard & ?step=31 & ?house=red & ?challenge=1
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get('mode');
   const urlStep = Number(params.get('step')) || 1;
   const urlHouse = (params.get('house') || '').trim();
   const urlName = (params.get('name') || '').trim();
+  const urlChallenge = params.get('challenge') === '1';
   if (urlMode === 'standard' || urlMode === 'beginner') {
     currentGradeMode = urlMode;
     currentGradeLabel = urlMode === 'standard' ? 'P4–P6' : 'P1–P3';
@@ -267,8 +273,38 @@
     el.hudScreen.classList.toggle('active', name === 'playing');
   }
 
+  function updateChallengeButton() {
+    if (!el.challengeBtn) return;
+    if (urlChallenge || passedState.challengeUnlocked) {
+      el.challengeBtn.className = 'btn btn-challenge unlocked';
+      el.challengeBtn.textContent = '⚡ CHALLENGE MODE ▶';
+    } else {
+      el.challengeBtn.className = 'btn btn-challenge locked';
+      el.challengeBtn.textContent = `🔒 CHALLENGE (${passedState.passedCount}/8)`;
+    }
+  }
+
+  function showChallengeLockedModal() {
+    const missingList = passedState.missing.map((n) => `×${n}`).join(', ');
+    setVerifyState(
+      'locked-info',
+      'CHALLENGE MODE LOCKED',
+      `Pass G1 Azure Nebula (10+ correct) on all ships #2–#9 to unlock Purple Void Challenge Mode!\nProgress: ${passedState.passedCount}/8 passed · Still needed: ${missingList || 'None'}`
+    );
+    el.verifyRetryBtn.style.display = 'none';
+    el.verifyCloseBtn.textContent = 'Got It';
+  }
+
   function renderPilotProfile() {
     pilotRecords = sheet.getPersonalRecordsByShip(cachedScores, verifiedStudentId);
+    const sidKey = String(verifiedStudentId || '').trim().toLowerCase();
+    const mergedServerPassed = Object.assign(
+      {},
+      passedByStudentMap && sidKey ? passedByStudentMap[sidKey] : {},
+      serverPassedShips || {}
+    );
+    passedState = sheet.computePassedShips(cachedScores, verifiedStudentId, mergedServerPassed);
+
     if (el.pilotIdText) el.pilotIdText.textContent = verifiedStudentId || '—';
     if (el.pilotNameText) {
       if (verifiedStudentName) {
@@ -300,6 +336,7 @@
     if (el.pilotTotalStat) el.pilotTotalStat.textContent = pilotRecords.totalBestScore.toLocaleString();
     updateShipCardRecords();
     updateSelectedShipPb();
+    updateChallengeButton();
   }
 
   function updateShipCardRecords() {
@@ -307,6 +344,8 @@
     el.shipGrid.querySelectorAll('.ship-chip').forEach((btn) => {
       const sNum = Number(btn.dataset.ship);
       const rec = pilotRecords.byShip[sNum];
+      const isPassed = Boolean(urlChallenge || (passedState.passed && passedState.passed[sNum]));
+      btn.classList.toggle('passed', isPassed);
       const pbEl = btn.querySelector('.ship-pb');
       const gateEl = btn.querySelector('.ship-gate-tag');
       if (rec) {
@@ -344,9 +383,19 @@
 
   function setVerifyState(state, title, sub) {
     el.verifyOverlay.classList.add('active');
-    el.verifyCard.className = 'verify-card' + (state === 'denied' ? ' denied' : state === 'granted' ? ' granted' : '');
+    el.verifyCard.className =
+      'verify-card' +
+      (state === 'denied'
+        ? ' denied'
+        : state === 'granted'
+          ? ' granted'
+          : state === 'locked-info'
+            ? ' locked-info'
+            : '');
     el.verifyTitle.textContent = title;
     el.verifySub.textContent = sub;
+    el.verifyRetryBtn.style.display = '';
+    el.verifyCloseBtn.textContent = 'Cancel';
 
     if (state === 'loading') {
       el.verifySpinner.style.display = 'block';
@@ -358,6 +407,12 @@
       el.verifyIcon.className = 'verify-icon granted';
       el.verifyIcon.textContent = '✓';
       el.verifyActions.style.display = 'none';
+    } else if (state === 'locked-info') {
+      el.verifySpinner.style.display = 'none';
+      el.verifyIcon.style.display = 'flex';
+      el.verifyIcon.className = 'verify-icon locked-info';
+      el.verifyIcon.textContent = '🔒';
+      el.verifyActions.style.display = 'flex';
     } else {
       el.verifySpinner.style.display = 'none';
       el.verifyIcon.style.display = 'flex';
@@ -504,6 +559,7 @@
     const res = await sheet.fetchScores('all');
     cachedScores = res.scores || [];
     cachedHouseTotals = res.houseTotals || sheet.computeHouseTotals(cachedScores);
+    passedByStudentMap = res.passedByStudent || {};
     renderPilotProfile();
     renderHomeBoard();
     renderHouseTotalsStrip(el.modalHouseTotals);
@@ -545,6 +601,7 @@
       btn.dataset.ship = String(s.num);
       btn.style.setProperty('--ship-color', s.glow);
       btn.innerHTML = `
+        <span class="ship-pass-badge" title="G1 Passed">✓</span>
         <span class="num" style="color:${s.glow};">${s.num}</span>
         <span class="ship-stars" aria-label="Difficulty ${stars} of 3">${'★'.repeat(stars)}</span>
         <span class="mini-name">${s.name}</span>
@@ -564,13 +621,16 @@
 
   function buildBoardFilters() {
     el.boardFilters.innerHTML = '';
-    const items = [{ value: 'all', label: 'All Ships' }].concat(
-      ships.map((s) => ({ value: String(s.num), label: `#${s.num} ${s.name}` }))
-    );
+    const items = [{ value: 'all', label: 'All Ships' }]
+      .concat(ships.map((s) => ({ value: String(s.num), label: `#${s.num} ${s.name}` })))
+      .concat([{ value: String(sheet.CHALLENGE_SHIP_ID || 10), label: '⚡ Challenge', extraClass: 'challenge-filter-chip' }]);
     items.forEach((item) => {
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'filter-chip' + (boardFilter === item.value ? ' active' : '');
+      chip.className =
+        'filter-chip' +
+        (item.extraClass ? ` ${item.extraClass}` : '') +
+        (boardFilter === item.value ? ' active' : '');
       chip.dataset.filter = item.value;
       chip.textContent = item.label;
       chip.addEventListener('click', () => {
@@ -587,13 +647,31 @@
   }
 
   function renderHud(data) {
+    const isChallenge = data.gameMode === 'challenge';
+    el.hudScreen.classList.toggle('challenge-mode', isChallenge);
     el.hudScore.textContent = data.score.toLocaleString();
     const laneTxt = data.laneCount >= 4 ? ` · ${data.laneCount}-LANE` : '';
-    el.hudSector.textContent = `G${data.sector} · ${data.sectorName.split(' ')[0].toUpperCase()}${laneTxt}`;
-    el.hudModeBadge.textContent =
-      data.gradeMode === 'beginner' ? `${data.gradeLabel} · BEG` : `${data.gradeLabel} · STD`;
+    const prefix = data.sectorPrefix || (isChallenge ? 'S' : 'G');
+    el.hudSector.textContent = `${prefix}${data.sector} · ${data.sectorName.split(' ')[0].toUpperCase()}${laneTxt}`;
+    el.hudModeBadge.textContent = isChallenge
+      ? `CHALLENGE · ${data.gradeLabel}`
+      : data.gradeMode === 'beginner'
+        ? `${data.gradeLabel} · BEG`
+        : `${data.gradeLabel} · STD`;
 
-    if (data.gradeMode === 'beginner') {
+    if (isChallenge) {
+      el.hudMissionLabel.textContent = `Challenge S${data.sector} · Question ${data.step}`;
+      el.hudEquation.textContent = `${data.qA} × ${data.qB} = ?`;
+      const rangeHint =
+        data.sector === 4
+          ? '(11–20) × (11–20) · 6 Lanes'
+          : data.sector === 3
+            ? '(4–9) × (11–20) · Fireballs!'
+            : data.sector === 2
+              ? '(2–9) × (4–12) · 2-HP Ice Meteors'
+              : '(2–9) × (2–9) · Purple Void';
+      el.hudPrev.textContent = rangeHint;
+    } else if (data.gradeMode === 'beginner') {
       el.hudMissionLabel.textContent = 'Enter Next Multiple';
       el.hudEquation.textContent = `${data.base} × ${data.step} = ?`;
       el.hudPrev.textContent =
@@ -627,6 +705,9 @@
     if (colorHex === 0xfbbf24 || colorHex === 0xf97316) {
       el.warpFlash.style.background =
         'radial-gradient(circle, rgba(255,247,237,0.82) 0%, rgba(249,115,22,0.5) 40%, rgba(190,18,60,0) 78%)';
+    } else if (activeGameMode === 'challenge' || colorHex === 0xc084fc || colorHex === 0xd946ef) {
+      el.warpFlash.style.background =
+        'radial-gradient(circle, rgba(255,255,255,0.82) 0%, rgba(217,70,239,0.54) 38%, rgba(126,34,206,0) 76%)';
     } else {
       el.warpFlash.style.background =
         'radial-gradient(circle, rgba(255,255,255,0.75) 0%, rgba(52,211,153,0.48) 38%, rgba(14,165,233,0) 76%)';
@@ -731,7 +812,10 @@
     verifiedHouse = '';
     verifiedHouseTheme = null;
     verifiedClassValue = '';
-    pilotRecords = { byShip: {}, playedCount: 0, totalBestScore: 0 };
+    serverPassedShips = {};
+    activeGameMode = 'classic';
+    pilotRecords = { byShip: {}, challengeBest: null, playedCount: 0, totalBestScore: 0 };
+    passedState = { passed: {}, passedCount: 0, missing: [2, 3, 4, 5, 6, 7, 8, 9], challengeUnlocked: false };
     el.studentIdInput.value = '';
     el.studentIdInput.type = 'password';
     if (el.pwToggleBtn) {
@@ -747,16 +831,18 @@
     selectShip(currentShipNum);
     updateShipCardRecords();
     updateSelectedShipPb();
+    updateChallengeButton();
     closeHangarGate();
     showScreen('login');
     setTimeout(() => el.studentIdInput.focus(), 180);
   }
 
-  function beginGameplay() {
+  function beginGameplay(gameMode) {
     if (!verifiedStudentId && !urlMode) {
       showScreen('login');
       return;
     }
+    activeGameMode = gameMode === 'challenge' ? 'challenge' : 'classic';
     el.gameOverModal.classList.remove('active');
     el.boardModal.classList.remove('active');
     hideVerifyOverlay();
@@ -767,7 +853,7 @@
       window.__starwarpHintTimer = setTimeout(() => el.controlHint.classList.add('fade-out'), 5000);
     }
     audio.playLaunch();
-    engine.startGame(urlStep);
+    engine.startGame(urlStep, activeGameMode);
   }
 
   async function handlePilotLogin() {
@@ -786,6 +872,7 @@
       verifiedStudentId = 's26003';
       verifiedStudentName = urlName || 'Alexander Christopher Wong';
       verifiedClassValue = urlMode === 'standard' ? '6C14' : '2A22';
+      serverPassedShips = urlChallenge ? { 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true } : {};
       applyHouseColorToEngine(urlHouse || 'red');
       setGradeMode(urlMode, urlMode === 'standard' ? 'P4–P6' : 'P1–P3', 'Preview Mode', true);
       hbBand = currentGradeMode;
@@ -843,6 +930,7 @@
       verifiedHouse = '';
       verifiedHouseTheme = null;
       verifiedClassValue = '';
+      serverPassedShips = {};
       engine.setHouseColor(null);
       updateShipCardColors();
       setVerifyState(
@@ -854,10 +942,11 @@
       return;
     }
 
-    // Verified! Display Student ID, Name, Current Class &No., Grade & HOUSE COLOR (recolors spacecraft & ramp!)
+    // Verified! Display Student ID, Name, Current Class &No., Grade, HOUSE COLOR & Col H–O pass status!
     verifiedStudentId = res.studentId || '';
     verifiedStudentName = res.studentName || '';
     verifiedClassValue = res.classValue || '';
+    serverPassedShips = res.passedShips || {};
     applyHouseColorToEngine(res.house || '');
     const modeName = res.mode === 'standard' ? 'Standard Mode' : 'Beginner Mode';
     const clsPart = verifiedClassValue ? ` (${verifiedClassValue})` : '';
@@ -882,12 +971,14 @@
     const studentId = verifiedStudentId || getCleanStudentId() || 'guest';
     const studentName = verifiedStudentName || '';
     const house = verifiedHouse || '';
+    const isChallenge = summary.gameMode === 'challenge' || Number(summary.ship) === (sheet.CHALLENGE_SHIP_ID || 10);
+    const modelNum = summary.shipModel || (isChallenge ? currentShipNum : summary.ship);
     const def =
       window.STARWARP_SHIPS.getEffectiveDef
-        ? window.STARWARP_SHIPS.getEffectiveDef(summary.ship, verifiedHouseTheme)
-        : ships.find((s) => s.num === summary.ship) || ships[0];
+        ? window.STARWARP_SHIPS.getEffectiveDef(modelNum, verifiedHouseTheme)
+        : ships.find((s) => s.num === modelNum) || ships[0];
 
-    el.goShipBadge.textContent = `#${def.num} ${def.name}`;
+    el.goShipBadge.textContent = isChallenge ? `⚡ Challenge · #${def.num}` : `#${def.num} ${def.name}`;
     const nameLabel = studentName ? `${studentName} (${studentId})` : `Pilot ${studentId}`;
     const houseLabel = verifiedHouseTheme ? ` · ${verifiedHouseTheme.label} House` : '';
     el.goPlayerLabel.textContent = `${nameLabel}${houseLabel} · ${currentGradeLabel}`;
@@ -897,7 +988,7 @@
     el.goMeteors.textContent = String(summary.meteorsBlasted || 0);
     el.goStreak.textContent = `${summary.bestStreak}×`;
     el.goAccuracy.textContent = `${summary.accuracy}%`;
-    el.goSector.textContent = `Galaxy ${summary.sectorReached || 1}`;
+    el.goSector.textContent = isChallenge ? `Void S${summary.sectorReached || 1}` : `Galaxy ${summary.sectorReached || 1}`;
     el.syncStatusPill.className = 'sync-pill';
     el.syncStatusPill.textContent = 'Saving score...';
     el.gameOverModal.classList.add('active');
@@ -965,7 +1056,10 @@
       el.pbBanner.style.display = 'flex';
       el.pbId.textContent = verifiedStudentName ? `${verifiedStudentName} (${currentId})` : currentId;
       el.pbScore.textContent = pb.score.toLocaleString();
-      el.pbDetail.textContent = `Ship #${pb.ship} · ${pb.maxMultiple}`;
+      el.pbDetail.textContent =
+        Number(pb.ship) === (sheet.CHALLENGE_SHIP_ID || 10)
+          ? `⚡ Challenge · ${pb.maxMultiple}`
+          : `Ship #${pb.ship} · ${pb.maxMultiple}`;
     } else {
       el.pbBanner.style.display = 'none';
     }
@@ -985,8 +1079,9 @@
         const isMe =
           currentId &&
           String(r.studentId).trim().toLowerCase() === currentId.toLowerCase();
-        const shipDef = ships.find((s) => s.num === Number(r.ship));
-        const shipLabel = shipDef ? `#${shipDef.num} ${shipDef.name}` : `#${r.ship}`;
+        const isChallengeRow = Number(r.ship) === (sheet.CHALLENGE_SHIP_ID || 10);
+        const shipDef = !isChallengeRow ? ships.find((s) => s.num === Number(r.ship)) : null;
+        const shipLabel = isChallengeRow ? '⚡ Challenge' : shipDef ? `#${shipDef.num} ${shipDef.name}` : `#${r.ship}`;
         const nameText = r.studentName || '—';
         const isLong = nameText.length > 18;
         const classText = r.classValue || '—';
@@ -1056,9 +1151,21 @@
       el.switchPilotBtn.addEventListener('click', handleSwitchPilot);
     }
 
+    if (el.challengeBtn) {
+      el.challengeBtn.addEventListener('click', () => {
+        audio.unlock();
+        audio.playTap();
+        if (urlChallenge || passedState.challengeUnlocked) {
+          beginGameplay('challenge');
+        } else {
+          showChallengeLockedModal();
+        }
+      });
+    }
+
     el.launchBtn.addEventListener('click', () => {
       audio.unlock();
-      beginGameplay();
+      beginGameplay('classic');
     });
 
     el.verifyRetryBtn.addEventListener('click', () => {
@@ -1133,7 +1240,7 @@
 
     el.playAgainBtn.addEventListener('click', () => {
       audio.unlock();
-      beginGameplay();
+      beginGameplay(activeGameMode);
     });
     el.changeShipBtn.addEventListener('click', () => {
       audio.unlock();
