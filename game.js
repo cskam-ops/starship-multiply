@@ -25,6 +25,8 @@
   const LANE_X_4 = [-LANE_W * 1.5, -LANE_W * 0.5, LANE_W * 0.5, LANE_W * 1.5];
   const LANE_X_5 = [-LANE_W * 2, -LANE_W, 0, LANE_W, LANE_W * 2];
   const LANE_X_6 = [-LANE_W * 2.5, -LANE_W * 1.5, -LANE_W * 0.5, LANE_W * 0.5, LANE_W * 1.5, LANE_W * 2.5];
+  const LANE_W_7 = 2.75;
+  const LANE_X_7 = [-LANE_W_7 * 3, -LANE_W_7 * 2, -LANE_W_7, 0, LANE_W_7, LANE_W_7 * 2, LANE_W_7 * 3];
   const SPAWN_Z = cfg.GATE_SPAWN_Z || -118;
 
   const SECTORS = [
@@ -961,6 +963,7 @@
     }
 
     _getLaneXs() {
+      if (this.laneCount === 7) return LANE_X_7;
       if (this.laneCount === 6) return LANE_X_6;
       if (this.laneCount === 5) return LANE_X_5;
       if (this.laneCount === 4) return LANE_X_4;
@@ -1884,13 +1887,66 @@
       this.track4 = this._buildTrackGroup(LANE_X_4);
       this.track5 = this._buildTrackGroup(LANE_X_5);
       this.track6 = this._buildTrackGroup(LANE_X_6);
+      this.track7 = this._buildTrackGroup(LANE_X_7);
       this.track4.visible = false;
       this.track5.visible = false;
       this.track6.visible = false;
+      this.track7.visible = false;
       this.scene.add(this.track3);
       this.scene.add(this.track4);
       this.scene.add(this.track5);
       this.scene.add(this.track6);
+      this.scene.add(this.track7);
+
+      // Multiplayer fleet groups:
+      //  - mpSolidFleetGroup (inside main scene) -> Teacher macro view shows all student ships solidly!
+      //  - ghostScene + ghostRT (offscreen render target) -> Student view renders ALL peers solid into
+      //    ghostRT and composites ONE flat fullscreen quad at opacity 0.30 (70% transparent) so overlapping
+      //    ships NEVER stack opacity or turn opaque!
+      this.mpActive = false;
+      this.mpRole = null; // 'teacher' | 'student'
+      this.mpLocalId = '';
+      this.mpStage = 1;
+      this.mpPaused = false;
+      this.mpIsDrone = false;
+      this.mpQuestions = null;
+      this.mpMeteorHits = {};
+      this.mpPeerCount = 1;
+      this.mpPeers = {}; // id -> { group, shipData, targetX, x, targetZ, z, house, name, shipNum, drone, alive, lane }
+      this.mpSolidFleetGroup = new THREE.Group();
+      this.mpSolidFleetGroup.visible = false;
+      this.scene.add(this.mpSolidFleetGroup);
+
+      this.ghostScene = new THREE.Scene();
+      const gAmb = new THREE.HemisphereLight(0xe0f2fe, 0x1e1b4b, 1.15);
+      this.ghostScene.add(gAmb);
+      const gKey = new THREE.DirectionalLight(0xffffff, 1.1);
+      gKey.position.set(10, 18, 12);
+      this.ghostScene.add(gKey);
+      this.ghostFleetGroup = new THREE.Group();
+      this.ghostScene.add(this.ghostFleetGroup);
+
+      const gw = Math.max(128, Math.floor(window.innerWidth * 0.75));
+      const gh = Math.max(128, Math.floor(window.innerHeight * 0.75));
+      this.ghostRT = new THREE.WebGLRenderTarget(gw, gh, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        depthBuffer: true,
+        stencilBuffer: false,
+      });
+      this.ghostOrthoScene = new THREE.Scene();
+      this.ghostOrthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      this.ghostQuadMat = new THREE.MeshBasicMaterial({
+        map: this.ghostRT.texture,
+        transparent: true,
+        opacity: 0.30, // Exact uniform 70% transparent regardless of how many ships overlap!
+        depthTest: false,
+        depthWrite: false,
+      });
+      this.ghostQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ghostQuadMat);
+      this.ghostOrthoScene.add(this.ghostQuad);
+      this.renderer.autoClear = false;
 
       // Decorative drifting asteroids outside 5-lane margins (now with cratered bumpMap!)
       this.asteroids = [];
@@ -3004,6 +3060,9 @@
         this.camera.aspect = w / h;
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.MAX_PIXEL_RATIO || 1.5));
         this.renderer.setSize(w, h, false);
+        if (this.ghostRT) {
+          this.ghostRT.setSize(Math.max(128, Math.floor(w * 0.75)), Math.max(128, Math.floor(h * 0.75)));
+        }
         this.camera.updateProjectionMatrix();
       };
       window.addEventListener('resize', this._onResize);
@@ -3021,6 +3080,12 @@
       const base = cfg.BASE_SPEED || 20;
       const step = cfg.SPEED_STEP || 0.75;
       const raw = Math.min(maxBase, base + this.correctCount * step);
+      if (this.mpActive) {
+        const mpApi = window.STARWARP_MP;
+        const st = mpApi ? mpApi.getStageForQuestion(this.step) : { speedMult: 1.0 };
+        this.speed = Math.min(maxBase, base + Math.max(0, this.step - 1) * 0.48) * (st.speedMult || 1.0);
+        return;
+      }
       const gradeFactor =
         this.gradeMode === 'beginner'
           ? cfg.BEGINNER_SPEED_FACTOR || 0.8
@@ -3045,9 +3110,15 @@
       const tex = isChallenge ? this.challengeTextures[idx] : this.sectorTextures[idx];
       const prevLanes = this.laneCount;
       this.sector = s.id;
-      this.laneCount = s.lanes;
+      if (this.mpActive) {
+        const mpApi = window.STARWARP_MP;
+        const st = mpApi ? mpApi.getStageForQuestion(this.step) : { lanes: 6 };
+        this.laneCount = st.lanes || 6;
+      } else {
+        this.laneCount = s.lanes;
+      }
 
-      // Smoothly preserve physical lane position when switching between 3, 4, 5, and 6 lanes!
+      // Smoothly preserve physical lane position when switching between 3, 4, 5, 6, and 7 lanes!
       if (this.laneCount !== prevLanes) {
         const newLaneXs = this._getLaneXs();
         let bestIdx = 0;
@@ -3067,6 +3138,7 @@
         if (this.track4) this.track4.visible = this.laneCount === 4;
         this.track5.visible = this.laneCount === 5;
         if (this.track6) this.track6.visible = this.laneCount === 6;
+        if (this.track7) this.track7.visible = this.laneCount === 7;
       }
 
       this.scene.fog.color.setHex(s.fog);
@@ -3462,6 +3534,9 @@
         if (this.track4) this.track4.visible = false;
         this.track5.visible = false;
         if (this.track6) this.track6.visible = false;
+        if (this.track7) this.track7.visible = false;
+        if (this.mpSolidFleetGroup) this.mpSolidFleetGroup.visible = false;
+        if (this.ghostFleetGroup) this.ghostFleetGroup.visible = false;
         this.applySectorTheme(1, false);
         audio.startHangarBgm();
         if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
@@ -3469,17 +3544,253 @@
         this.takeoff = null;
         if (this.asteroids) this.asteroids.forEach((a) => (a.visible = true));
         if (this.streaks) this.streaks.forEach((s) => (s.visible = true));
-        this.shipContainer.visible = true;
+        // Hide local pilot ship ONLY on Teacher big-screen macro view!
+        this.shipContainer.visible = !(this.mpActive && this.mpRole === 'teacher');
         this.hangarRing.visible = false;
         if (this.mothershipGroup) this.mothershipGroup.visible = false;
         this.track3.visible = this.laneCount === 3;
         if (this.track4) this.track4.visible = this.laneCount === 4;
         this.track5.visible = this.laneCount === 5;
         if (this.track6) this.track6.visible = this.laneCount === 6;
+        if (this.track7) this.track7.visible = this.laneCount === 7;
+        if (this.mpSolidFleetGroup) this.mpSolidFleetGroup.visible = Boolean(this.mpActive && this.mpRole === 'teacher');
+        if (this.ghostFleetGroup) this.ghostFleetGroup.visible = Boolean(this.mpActive && this.mpRole === 'student');
       }
     }
 
+    _makeHpBarTex(hp, maxHp) {
+      const c = document.createElement('canvas');
+      c.width = 160;
+      c.height = 36;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 160, 36);
+      const frac = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+      ctx.fillRect(6, 8, 148, 20);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(6, 8, 148, 20);
+      ctx.fillStyle = frac > 0.5 ? '#22c55e' : frac > 0.25 ? '#facc15' : '#ef4444';
+      ctx.fillRect(9, 11, Math.round(142 * frac), 14);
+      ctx.font = '900 13px "Arial", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${Math.max(0, hp)} / ${maxHp}`, 80, 18);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    _updateMeteorHpBar(m) {
+      if (!m || !m.hpBarMat) return;
+      if (m.hpBarMat.map) m.hpBarMat.map.dispose();
+      m.hpBarMat.map = this._makeHpBarTex(m.hp, m.maxHp);
+      m.hpBarMat.needsUpdate = true;
+    }
+
+    _clearMpPeers() {
+      Object.values(this.mpPeers || {}).forEach((p) => {
+        if (p.group && p.group.parent) p.group.parent.remove(p.group);
+      });
+      this.mpPeers = {};
+    }
+
+    _houseThemeForName(houseName) {
+      const sheetApi = window.STARWARP_SHEET;
+      if (sheetApi && sheetApi.resolveHouse) return sheetApi.resolveHouse(houseName || '');
+      return null;
+    }
+
+    updateMpPeers(playersArray) {
+      if (!this.mpActive) return;
+      const list = Array.isArray(playersArray) ? playersArray : [];
+      this.mpPeerCount = Math.max(1, list.length);
+      const targetParent = this.mpRole === 'teacher' ? this.mpSolidFleetGroup : this.ghostFleetGroup;
+      if (!targetParent) return;
+      const laneXs = this._getLaneXs();
+      const aliveIds = new Set();
+
+      list.forEach((p, idx) => {
+        if (!p || !p.id) return;
+        if (this.mpRole === 'student' && p.id === this.mpLocalId) return; // Never duplicate self as ghost!
+        aliveIds.add(p.id);
+        let peer = this.mpPeers[p.id];
+        if (!peer) {
+          const shipNum = Number(p.shipNum) || 2;
+          const hTheme = this._houseThemeForName(p.house);
+          const built = shipsApi.buildShipMesh(shipNum, hTheme);
+          const holder = new THREE.Group();
+          holder.add(built.root);
+          const sc = p.drone ? 0.52 : shipNum === 10 ? 0.72 : 0.78;
+          holder.scale.set(sc, sc, sc);
+          targetParent.add(holder);
+          const laneIdx = Math.max(0, Math.min(laneXs.length - 1, Number(p.lane) || (idx % laneXs.length)));
+          const sx = laneXs[laneIdx];
+          const sz = (idx % 3) * 1.15 - 0.6;
+          holder.position.set(sx, 0.3, sz);
+          peer = {
+            id: p.id,
+            group: holder,
+            shipData: built,
+            x: sx,
+            targetX: sx,
+            z: sz,
+            targetZ: sz,
+            name: p.name || p.id,
+            house: p.house || 'Blue',
+            shipNum,
+            drone: Boolean(p.drone),
+            alive: p.alive !== false && !p.drone,
+            lane: laneIdx,
+            jitter: ((idx * 37) % 10 - 5) * 0.14,
+          };
+          this.mpPeers[p.id] = peer;
+        }
+        const laneIdx = Math.max(0, Math.min(laneXs.length - 1, Number(p.lane) || 0));
+        peer.lane = laneIdx;
+        peer.drone = Boolean(p.drone);
+        peer.alive = p.alive !== false && !p.drone;
+        peer.name = p.name || peer.name;
+        peer.targetX = laneXs[laneIdx] + (this.mpRole === 'teacher' ? peer.jitter : 0);
+        peer.targetZ = peer.drone
+          ? -5.8 - (idx % 3) * 1.4
+          : this.mpRole === 'teacher'
+            ? -4.6 + (idx % 4) * 2.55
+            : (idx % 4) * 1.05 - 1.0;
+        const wantScale = peer.drone ? 0.48 : peer.shipNum === 10 ? 0.72 : 0.78;
+        peer.group.scale.lerp(new THREE.Vector3(wantScale, wantScale, wantScale), 0.3);
+      });
+
+      // Remove disconnected peers
+      Object.keys(this.mpPeers).forEach((id) => {
+        if (!aliveIds.has(id)) {
+          const old = this.mpPeers[id];
+          if (old.group && old.group.parent) old.group.parent.remove(old.group);
+          delete this.mpPeers[id];
+        }
+      });
+    }
+
+    syncMpMeteorHits(hitsMap) {
+      if (!this.mpActive || !hitsMap) return;
+      this.mpMeteorHits = hitsMap;
+      for (let i = this.meteors.length - 1; i >= 0; i--) {
+        const m = this.meteors[i];
+        if (!m || m.isBulletproof || m.mpIdx === undefined) continue;
+        const key = `${this.step}_${m.mpIdx}`;
+        const totalHits = Number(hitsMap[key]) || 0;
+        const newHp = Math.max(0, m.maxHp - totalHits);
+        if (newHp < m.hp) {
+          m.hp = newHp;
+          if (m.hp <= 0) {
+            this._spawnMeteorExplosion(m.group.position.x, m.group.position.y, m.group.position.z, m.maxHp >= 6);
+            audio.playMeteorBoom(true);
+            this.meteorGroup.remove(m.group);
+            this.meteors.splice(i, 1);
+          } else {
+            m.hitFlash = 0.25;
+            this._updateMeteorHpBar(m);
+          }
+        }
+      }
+    }
+
+    startMultiplayerGame(opts) {
+      this._clearMpPeers();
+      this.mpActive = true;
+      this.mpRole = opts.role === 'teacher' ? 'teacher' : 'student';
+      this.mpLocalId = opts.localPlayerId || '';
+      this.mpQuestions = Array.isArray(opts.questions) ? opts.questions : [];
+      this.mpStage = 1;
+      this.mpPaused = false;
+      this.mpIsDrone = false;
+      this.mpMeteorHits = {};
+      this.gameMode = 'challenge'; // Purple Void aesthetic!
+
+      if (opts.shipNum) {
+        this.classicShipNum = opts.shipNum === 10 ? this.classicShipNum : opts.shipNum;
+        this.setShip(opts.shipNum);
+      }
+
+      if (this.lightspeed) this.lightspeed.active = false;
+      if (this.lightspeedGroup) this.lightspeedGroup.visible = false;
+      if (this.divePortal) this.divePortal.group.visible = false;
+      this.diveState = { active: false, timer: 0, duration: 0.62 };
+      this.miniWarp = 0;
+      this.ufoSpawnTimer = 18 + Math.random() * 14;
+      this.pendingChallengeQ = null;
+      if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
+
+      this.lives = cfg.MAX_LIVES || 3;
+      this.score = 0;
+      this.step = 1;
+      this.correctCount = 0;
+      this.meteorsBlasted = 0;
+      this.attempts = 0;
+      this.streak = 0;
+      this.bestStreak = 0;
+      this.lastSolvedEquation = '';
+      this.tier = 1;
+      this.warpSurge = 0;
+      this.startTimeMs = performance.now();
+
+      this.applySectorTheme(1, false);
+      const startXs = this._getLaneXs();
+      this.lane = Math.floor((this.laneCount - 1) / 2);
+      this.shipX = startXs[this.lane] || 0;
+      this.shipBank = 0;
+      this.shipPitch = 0;
+      this._recalcSpeed();
+      this.setMode('playing');
+      this.updateMpPeers(opts.players || []);
+      this._clearWave();
+      this._clearMeteors();
+      this._clearLasers();
+      this._spawnWave();
+
+      // Cinematic fleet entry animation showcasing ALL real players' chosen ships!
+      this.intro = { active: true, timer: 0, duration: 3.6, launched: false };
+      this.shipContainer.position.set(this.shipX, 0.25, 22);
+      this.camera.position.set(0, this.mpRole === 'teacher' ? 6.8 : 2.8, this.mpRole === 'teacher' ? 19.0 : -11.5);
+      this.camera.lookAt(0, 0.25, this.mpRole === 'teacher' ? -10 : 18);
+      this.camera.fov = this.mpRole === 'teacher' ? 64 : 52;
+      this.camera.updateProjectionMatrix();
+
+      if (audio.startChallengeBgm) audio.startChallengeBgm();
+      else audio.startBgm();
+      this._emitHud();
+    }
+
+    resumeMpStage(nextStage) {
+      if (!this.mpActive) return;
+      this.mpStage = nextStage;
+      this.mpPaused = false;
+      this.step = nextStage === 2 ? 11 : nextStage === 3 ? 21 : this.step;
+      this._clearWave();
+      this._clearMeteors();
+      this._clearLasers();
+      this._triggerLightspeedJump(Math.min(4, nextStage));
+      this._recalcSpeed();
+      this.waveDelay = 2.6;
+      this._emitHud();
+    }
+
+    stopMultiplayerGame() {
+      this._clearMpPeers();
+      this.mpActive = false;
+      this.mpRole = null;
+      this.mpPaused = false;
+      this.mpIsDrone = false;
+      this.mpQuestions = null;
+      this.mpMeteorHits = {};
+      if (this.mpSolidFleetGroup) this.mpSolidFleetGroup.visible = false;
+      if (this.ghostFleetGroup) this.ghostFleetGroup.visible = false;
+      if (this.cb.onMpNameTags) this.cb.onMpNameTags([]);
+    }
+
     startGame(startStepOverride, gameMode) {
+      this.stopMultiplayerGame();
       this.gameMode = gameMode === 'challenge' ? 'challenge' : 'classic';
       // Always pilot Ultimate Flagship Omega-X (10) in Challenge Mode!
       if (this.gameMode === 'challenge') {
@@ -3545,17 +3856,22 @@
 
     moveLane(dir) {
       if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
+      if (this.mpActive && this.mpRole === 'teacher') return;
       const maxIdx = this.laneCount - 1;
       const next = Math.max(0, Math.min(maxIdx, this.lane + dir));
       if (next !== this.lane) {
         this.lane = next;
         this.shipBank += dir * -0.22;
         audio.playShift(dir);
+        if (this.mpActive && this.mpRole === 'student' && this.cb.onMpPlayerSync) {
+          this.cb.onMpPlayerSync({ lane: this.lane });
+        }
       }
     }
 
     fireLaser() {
       if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
+      if (this.mpActive && this.mpRole === 'teacher') return;
       const now = performance.now();
       if (now - this.lastFireTime < 155) return;
       this.lastFireTime = now;
@@ -3800,11 +4116,82 @@
       }
     }
 
+    _spawnMpMeteors(mpQ) {
+      const laneXs = this._getLaneXs();
+      const mpApi = window.STARWARP_MP;
+      const list = mpQ && Array.isArray(mpQ.meteors) ? mpQ.meteors : [];
+      const playerCount = Math.max(1, this.mpPeerCount || 1);
+
+      list.forEach((def, idx) => {
+        const laneIdx = Math.max(0, Math.min(laneXs.length - 1, Number(def.lane) || 0));
+        if (def.kind === 'fireball') {
+          const fm = this._createMeteorMesh(999, true);
+          fm.group.position.set(laneXs[laneIdx], 0.35, -72 - (def.depth || idx * 10));
+          this.meteorGroup.add(fm.group);
+          this.meteors.push({
+            ...fm,
+            mpIdx: def.idx !== undefined ? def.idx : idx,
+            lane: laneIdx,
+            hp: 999,
+            maxHp: 999,
+            speedMult: 1.3,
+            hitFlash: 0,
+            rx: 1.6,
+            ry: 1.4,
+          });
+          return;
+        }
+        const isIce = def.kind === 'ice';
+        const maxHp = mpApi ? mpApi.scaleMeteorHp(isIce, playerCount) : isIce ? 4 : 2;
+        const hitsAlready = Number((this.mpMeteorHits || {})[`${this.step}_${def.idx !== undefined ? def.idx : idx}`]) || 0;
+        const hp = Math.max(0, maxHp - hitsAlready);
+        if (hp <= 0) return;
+        const m = this._createMeteorMesh(isIce ? 2 : 1, false);
+        const hpBarMat = new THREE.MeshBasicMaterial({
+          map: this._makeHpBarTex(hp, maxHp),
+          transparent: true,
+          depthTest: false,
+        });
+        const hpBar = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.54), hpBarMat);
+        hpBar.position.set(0, 1.95, 0.4);
+        hpBar.renderOrder = 14;
+        m.group.add(hpBar);
+        m.group.position.set(laneXs[laneIdx], 0.35, -42 - (def.depth || idx * 7));
+        this.meteorGroup.add(m.group);
+        this.meteors.push({
+          ...m,
+          hpBar,
+          hpBarMat,
+          mpIdx: def.idx !== undefined ? def.idx : idx,
+          lane: laneIdx,
+          hp,
+          maxHp,
+          speedMult: 1.0,
+          hitFlash: 0,
+          rx: 1.35 + Math.random() * 1.1,
+          ry: 1.05 + Math.random() * 1.1,
+        });
+      });
+    }
+
     _spawnWave() {
       this._clearWave();
       let base = this.selectedShipNum;
       let target = base * this.step;
-      if (this.gameMode === 'challenge') {
+      let mpQ = null;
+      if (this.mpActive && this.mpQuestions && this.mpQuestions[this.step - 1]) {
+        mpQ = this.mpQuestions[this.step - 1];
+        this.challengeA = mpQ.a;
+        this.challengeB = mpQ.b;
+        base = mpQ.a;
+        target = mpQ.target;
+        this.laneCount = mpQ.lanes || 6;
+        if (this.track3) this.track3.visible = this.laneCount === 3;
+        if (this.track4) this.track4.visible = this.laneCount === 4;
+        if (this.track5) this.track5.visible = this.laneCount === 5;
+        if (this.track6) this.track6.visible = this.laneCount === 6;
+        if (this.track7) this.track7.visible = this.laneCount === 7;
+      } else if (this.gameMode === 'challenge') {
         const q = this.pendingChallengeQ || pickChallengeQuestion(this.step);
         this.pendingChallengeQ = null;
         this.challengeA = q.a;
@@ -3815,14 +4202,17 @@
 
       const laneXs = this._getLaneXs();
       const count = laneXs.length;
-      const { values, correctLane } = this._generateChoices(base, target, count);
+      const choicePack = mpQ
+        ? { values: mpQ.choices, correctLane: mpQ.correctLane }
+        : this._generateChoices(base, target, count);
+      const { values, correctLane } = choicePack;
 
       const sectorObj = this._getActiveSectorDef(this.sector);
       const waveHolder = new THREE.Group();
       waveHolder.position.set(0, 0.35, SPAWN_Z);
 
       const portals = [];
-      const portalScale = count === 6 ? 0.84 : count === 5 ? 0.92 : count === 4 ? 0.96 : 1.0;
+      const portalScale = count === 7 ? 0.74 : count === 6 ? 0.84 : count === 5 ? 0.92 : count === 4 ? 0.96 : 1.0;
 
       for (let i = 0; i < count; i++) {
         const pGroup = new THREE.Group();
@@ -3891,7 +4281,8 @@
 
       this.waveGroup.add(waveHolder);
       this.activeWave = { holder: waveHolder, portals, target, correctLane, resolved: false };
-      this._spawnMeteorsForWave(correctLane);
+      if (mpQ) this._spawnMpMeteors(mpQ);
+      else this._spawnMeteorsForWave(correctLane);
       this._emitHud();
     }
 
@@ -4059,6 +4450,9 @@
     }
 
     _handleShieldLoss(reasonText) {
+      if (this.mpActive && (this.mpRole === 'teacher' || this.mpIsDrone)) {
+        return false;
+      }
       this.lives = Math.max(0, this.lives - 1);
       this.streak = 0;
       this.shakeTime = 0.58;
@@ -4084,6 +4478,19 @@
       }
 
       if (this.lives <= 0) {
+        if (this.mpActive && this.mpRole === 'student') {
+          this.mpIsDrone = true;
+          this.shipContainer.scale.set(0.62, 0.62, 0.62);
+          if (this.cb.onFeedback) {
+            this.cb.onFeedback({ type: 'sector', scoreText: 'SUPPORT DRONE', subText: 'KEEP BLASTING TO HELP!' });
+          }
+          if (this.cb.onMpPlayerSync) {
+            this.cb.onMpPlayerSync({ lives: 0, drone: true, alive: false, score: this.score, correct: this.correctCount, force: true });
+          }
+          if (this.cb.onMpDroneEnter) this.cb.onMpDroneEnter();
+          this._emitHud();
+          return false;
+        }
         this._clearWave();
         this._clearMeteors();
         this._clearLasers();
@@ -4118,6 +4525,9 @@
         if (this.cb.onGameOver) this.cb.onGameOver(summary);
         return true;
       }
+      if (this.mpActive && this.mpRole === 'student' && this.cb.onMpPlayerSync) {
+        this.cb.onMpPlayerSync({ lives: this.lives, score: this.score, drone: false, alive: true, force: true });
+      }
       this._emitHud();
       return false;
     }
@@ -4134,7 +4544,49 @@
       const target = wave.target;
       this.attempts += 1;
 
-      if (chosen && chosen.isCorrect) {
+      const isMpTeacher = this.mpActive && this.mpRole === 'teacher';
+      const isMpDrone = this.mpActive && this.mpIsDrone;
+
+      if (this.mpActive && (isMpTeacher || isMpDrone || (chosen && chosen.isCorrect))) {
+        if (!isMpTeacher && chosen && chosen.isCorrect && !isMpDrone) {
+          this.correctCount += 1;
+          this.streak += 1;
+          if (this.streak > this.bestStreak) this.bestStreak = this.streak;
+          this.lastSolvedEquation = `${base} × ${multB} = ${target}`;
+          const gained = 100 + Math.min(this.streak - 1, 10) * 20 + (this.mpStage - 1) * 30;
+          this.score += gained;
+          audio.playWormholeCorrect(this.streak);
+          if (this.cb.onFeedback) {
+            this.cb.onFeedback({ type: 'correct', scoreText: 'Correct!', subText: `${base} × ${multB} = ${target}` });
+          }
+        }
+        const completedStep = this.step;
+        this.step += 1;
+        if (this.cb.onMpPlayerSync && !isMpTeacher) {
+          this.cb.onMpPlayerSync({ score: this.score, correct: this.correctCount, lives: this.lives, drone: this.mpIsDrone, alive: !this.mpIsDrone, force: true });
+        }
+        if (isMpTeacher && this.cb.onMpHostWave) {
+          this.cb.onMpHostWave(Math.min(30, this.step));
+        }
+
+        // Check M1 -> M2 (after Q10), M2 -> M3 (after Q20), and Match Finish (after Q30)
+        if (completedStep === 10 || completedStep === 20 || completedStep >= 30) {
+          this._clearWave();
+          this._clearMeteors();
+          this._clearLasers();
+          this.mpPaused = true;
+          const finishedStage = completedStep >= 30 ? 3 : completedStep >= 20 ? 2 : 1;
+          if (completedStep >= 30) {
+            if (this.cb.onMpMatchComplete) this.cb.onMpMatchComplete();
+          } else {
+            if (this.cb.onMpStageComplete) this.cb.onMpStageComplete(finishedStage);
+          }
+          this._emitHud();
+          return;
+        }
+        this._recalcSpeed();
+        this.waveDelay = 0.45;
+      } else if (chosen && chosen.isCorrect) {
         this.correctCount += 1;
         this.streak += 1;
         if (this.streak > this.bestStreak) this.bestStreak = this.streak;
@@ -4184,10 +4636,31 @@
             ? `Answer: ${target}  (${base} × ${multB})`
             : `Next multiple was ${target}`;
         if (this._handleShieldLoss(msg)) return;
+        if (this.mpActive) {
+          const completedStep = this.step;
+          this.step += 1;
+          if (completedStep === 10 || completedStep === 20 || completedStep >= 30) {
+            this._clearWave();
+            this._clearMeteors();
+            this._clearLasers();
+            this.mpPaused = true;
+            if (completedStep >= 30) {
+              if (this.cb.onMpMatchComplete) this.cb.onMpMatchComplete();
+            } else {
+              if (this.cb.onMpStageComplete) this.cb.onMpStageComplete(completedStep >= 20 ? 2 : 1);
+            }
+            this._emitHud();
+            return;
+          }
+        }
         this.waveDelay = 0.55;
       }
 
-      if (isChallenge) {
+      if (this.mpActive && this.mpQuestions && this.mpQuestions[this.step - 1]) {
+        const nextQ = this.mpQuestions[this.step - 1];
+        this.challengeA = nextQ.a;
+        this.challengeB = nextQ.b;
+      } else if (isChallenge) {
         const nextQ = pickChallengeQuestion(this.step);
         this.pendingChallengeQ = nextQ;
         this.challengeA = nextQ.a;
@@ -4203,8 +4676,12 @@
       const isChallenge = this.gameMode === 'challenge';
       const sObj = this._getActiveSectorDef(this.sector);
       this.cb.onHudUpdate({
+        mpActive: Boolean(this.mpActive),
+        mpRole: this.mpRole,
+        mpStage: this.mpStage,
+        mpIsDrone: Boolean(this.mpIsDrone),
         gameMode: this.gameMode,
-        sectorPrefix: isChallenge ? 'S' : 'G',
+        sectorPrefix: this.mpActive ? 'M' : isChallenge ? 'S' : 'G',
         qA: isChallenge ? this.challengeA : this.selectedShipNum,
         qB: isChallenge ? this.challengeB : this.step,
         base: this.selectedShipNum,
@@ -4215,8 +4692,8 @@
         maxLives: cfg.MAX_LIVES || 3,
         streak: this.streak,
         tier: this.tier,
-        sector: this.sector,
-        sectorName: sObj.name,
+        sector: this.mpActive ? this.mpStage : this.sector,
+        sectorName: this.mpActive ? (this.mpStage === 3 ? 'Singularity' : this.mpStage === 2 ? 'Crystal' : 'Vanguard') : sObj.name,
         laneCount: this.laneCount,
         gradeMode: this.gradeMode,
         gradeLabel: this.gradeLabel,
@@ -4258,14 +4735,22 @@
       }
 
       const isNarrow = aspect < 1.05;
+      const isTeacherMacro = this.mpActive && this.mpRole === 'teacher' && !(this.intro && this.intro.active);
+      const isSeven = this.laneCount === 7;
       const isSix = this.laneCount === 6;
       const isFive = this.laneCount === 5;
       const isFour = this.laneCount === 4;
-      const baseFov = isSix ? (isNarrow ? 84 : 70) : isFive ? (isNarrow ? 80 : 66) : isFour ? (isNarrow ? 76 : 62) : isNarrow ? 72 : 58;
-      const camZ = isSix ? (isNarrow ? 17.8 : 13.6) : isFive ? (isNarrow ? 16.0 : 12.2) : isFour ? (isNarrow ? 14.4 : 10.9) : isNarrow ? 12.8 : 9.6;
-      const camY = isSix ? (isNarrow ? 8.0 : 6.0) : isFive ? (isNarrow ? 7.2 : 5.4) : isFour ? (isNarrow ? 6.5 : 4.95) : isNarrow ? 5.8 : 4.45;
-      const trackMult = isSix ? 0.36 : isFive ? 0.42 : isFour ? 0.5 : 0.58;
-      const lookMult = isSix ? 0.26 : isFive ? 0.3 : isFour ? 0.36 : 0.42;
+      const baseFov = isTeacherMacro
+        ? isSeven ? 72 : 66
+        : isSeven ? (isNarrow ? 86 : 74) : isSix ? (isNarrow ? 84 : 70) : isFive ? (isNarrow ? 80 : 66) : isFour ? (isNarrow ? 76 : 62) : isNarrow ? 72 : 58;
+      const camZ = isTeacherMacro
+        ? isSeven ? 20.5 : 18.6
+        : isSeven ? (isNarrow ? 18.6 : 14.6) : isSix ? (isNarrow ? 17.8 : 13.6) : isFive ? (isNarrow ? 16.0 : 12.2) : isFour ? (isNarrow ? 14.4 : 10.9) : isNarrow ? 12.8 : 9.6;
+      const camY = isTeacherMacro
+        ? isSeven ? 8.8 : 7.8
+        : isSeven ? (isNarrow ? 8.6 : 6.4) : isSix ? (isNarrow ? 8.0 : 6.0) : isFive ? (isNarrow ? 7.2 : 5.4) : isFour ? (isNarrow ? 6.5 : 4.95) : isNarrow ? 5.8 : 4.45;
+      const trackMult = isTeacherMacro ? 0 : isSeven ? 0.3 : isSix ? 0.36 : isFive ? 0.42 : isFour ? 0.5 : 0.58;
+      const lookMult = isTeacherMacro ? 0 : isSeven ? 0.2 : isSix ? 0.26 : isFive ? 0.3 : isFour ? 0.36 : 0.42;
       const finalCamX = this.shipX * trackMult;
       const finalLookX = this.shipX * lookMult;
 
@@ -4610,6 +5095,9 @@
 
             m.hp -= 1;
             m.hitFlash = 0.25;
+            if (this.mpActive && m.mpIdx !== undefined && this.cb.onMpMeteorHit) {
+              this.cb.onMpMeteorHit(this.step, m.mpIdx, 1);
+            }
             if (m.hp <= 0) {
               this.meteorsBlasted += 1;
               this.score += 25;
@@ -4624,11 +5112,16 @@
               this.meteors.splice(j, 1);
               this._emitHud();
               if (this.cb.onFeedback) {
-                this.cb.onFeedback({ type: 'blast', scoreText: '+25', subText: 'METEOR BLAST!' });
+                this.cb.onFeedback({
+                  type: 'blast',
+                  scoreText: '+25',
+                  subText: this.mpActive ? 'TEAM BLAST!' : 'METEOR BLAST!',
+                });
               }
             } else {
+              if (m.hpBarMat) this._updateMeteorHpBar(m);
               // Armored meteor cracked! Shatter outer cyan ring & shift warning glow to amber
-              if (m.armorRing) m.armorRing.visible = false;
+              if (m.armorRing && m.hp <= 1) m.armorRing.visible = false;
               if (m.warnRingMat) m.warnRingMat.color.setHex(0xfb923c);
               this._spawnBurst(
                 m.group.position.x,
@@ -4801,7 +5294,9 @@
       }
 
       const activeTrack =
-        this.laneCount === 6
+        this.laneCount === 7
+          ? this.track7
+          : this.laneCount === 6
           ? this.track6
           : this.laneCount === 5
             ? this.track5
@@ -4942,6 +5437,7 @@
     _updateWave(dt) {
       if (this.mode !== 'playing') return;
 
+      if (this.mpActive && this.mpPaused) return;
       if (!this.activeWave) {
         this.waveDelay -= dt;
         if (this.waveDelay <= 0) this._spawnWave();
@@ -5074,6 +5570,55 @@
       }
     }
 
+    _updateMpPeers(dt) {
+      if (!this.mpActive || this.mode !== 'playing') return;
+      const inIntro = this.intro && this.intro.active;
+      const flyP = inIntro ? Math.min(1, this.intro.timer / Math.max(0.1, this.intro.duration * 0.56)) : 1;
+      const entryZ = inIntro ? 22 * Math.pow(1 - flyP, 3) : 0;
+      const peers = Object.values(this.mpPeers || {});
+      const isTeacher = this.mpRole === 'teacher';
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const tags = isTeacher && this.cb.onMpNameTags ? [] : null;
+      const projV = tags ? new THREE.Vector3() : null;
+
+      peers.forEach((p, idx) => {
+        p.x += (p.targetX - p.x) * Math.min(1, dt * 6.5);
+        const wantZ = p.targetZ + entryZ + (inIntro ? (idx % 5) * 1.4 : 0);
+        p.z += (wantZ - p.z) * Math.min(1, dt * 6.5);
+        const bob = Math.sin(this.elapsed * (p.drone ? 4.2 : 2.6) + idx) * (p.drone ? 0.24 : 0.14);
+        p.group.position.set(p.x, (p.drone ? 1.05 : 0.35) + bob, p.z);
+        p.group.rotation.z = Math.max(-0.45, Math.min(0.45, (p.x - p.targetX) * 0.16));
+        if (p.shipData && p.shipData.spinners) {
+          p.shipData.spinners.forEach((sp) => {
+            sp.mesh.rotation[sp.axis] += dt * sp.speed;
+          });
+        }
+        if (tags && p.group.visible && Math.abs(p.z) < 28) {
+          projV.set(p.x, (p.drone ? 2.15 : 1.55) + bob, p.z);
+          projV.project(this.camera);
+          if (projV.z > -1 && projV.z < 1) {
+            const sx = (projV.x * 0.5 + 0.5) * w;
+            const sy = (-projV.y * 0.5 + 0.5) * h;
+            if (sx > 24 && sx < w - 24 && sy > 70 && sy < h - 75) {
+              tags.push({
+                id: p.id,
+                name: p.name,
+                house: p.house,
+                drone: p.drone,
+                x: Math.round(sx),
+                y: Math.round(sy),
+              });
+            }
+          }
+        }
+      });
+
+      if (tags && this.cb.onMpNameTags) {
+        this.cb.onMpNameTags(tags);
+      }
+    }
+
     _startLoop() {
       const tick = (now) => {
         this.rafId = requestAnimationFrame(tick);
@@ -5082,13 +5627,31 @@
         this.elapsed += dt;
 
         this._updateShip(dt);
+        this._updateMpPeers(dt);
         this._updateLightspeed(dt);
         this._updateLasersAndMeteors(dt);
         this._updateEnvironment(dt);
         this._updateWave(dt);
         this._updateCamera(dt);
 
+        // Main scene pass
+        this.renderer.setRenderTarget(null);
+        this.renderer.clear();
         this.renderer.render(this.scene, this.camera);
+
+        // Offscreen Ghost RenderTarget pass (Students ONLY):
+        // Renders ALL classmates' ships SOLID into ghostRT, then composites ONE flat quad at
+        // EXACTLY 30% opacity (70% transparent) so overlapping ships NEVER become opaque!
+        if (this.mpActive && this.mpRole === 'student' && this.ghostRT && Object.keys(this.mpPeers || {}).length > 0 && this.mode === 'playing') {
+          this.renderer.setRenderTarget(this.ghostRT);
+          this.renderer.setClearAlpha(0);
+          this.renderer.clear(true, true, false);
+          this.renderer.render(this.ghostScene, this.camera);
+          this.renderer.setRenderTarget(null);
+          this.renderer.setClearAlpha(1);
+          this.renderer.clearDepth();
+          this.renderer.render(this.ghostOrthoScene, this.ghostOrthoCam);
+        }
       };
       this.rafId = requestAnimationFrame(tick);
     }

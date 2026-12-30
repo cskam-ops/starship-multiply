@@ -89,7 +89,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v13.1</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v14.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -133,7 +133,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Hall of Armor · v13.1</div>
+        <div class="subtitle">Hall of Armor · v14.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -223,6 +223,7 @@
 
   <!-- GAMEPLAY HUD -->
   <section id="hudScreen" class="screen">
+    <div id="mpNameOverlay" class="mp-name-overlay" aria-hidden="true"></div>
     <div class="hud-top">
       <div class="hud-left">
         <div class="pill" aria-label="Shields">
@@ -246,6 +247,7 @@
       </div>
 
       <div class="hud-right interactive">
+        <span id="mpHudAlivePill" class="mp-alive-pill" style="display:none;">0 ALIVE</span>
         <span id="hudSector" class="sector-tag">G1 · AZURE</span>
         <span id="hudModeBadge" class="speed-tier-tag">P1–P3</span>
         <button id="bgmBtnHud" class="btn btn-icon" type="button" aria-label="Toggle Music" title="Music">🎶</button>
@@ -382,16 +384,157 @@
             style="text-decoration:none;"
           >Open Google Sheet ↗</a>
         </div>
+        <div style="font-size:12px;color:#94a3b8;line-height:1.45;margin-top:10px;border-top:1px solid rgba(148,163,184,0.2);padding-top:10px;">
+          <strong>Classroom Multiplayer (Firebase Realtime DB)</strong> — Paste your free Firebase DB URL
+          (<code>https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app</code>). Leave blank to use built-in Classroom Demo Fleet mode.
+        </div>
+        <input
+          id="firebaseUrlInput"
+          type="url"
+          placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app"
+        />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="saveFirebaseUrlBtn" class="btn" type="button">Save Multiplayer URL</button>
+          <span id="firebaseStatusBadge" class="sync-pill">Demo Mode</span>
+        </div>
       </details>
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=11.0"></script>
-  <script src="./config.js?v=11.0"></script>
-  <script src="./audio.js?v=11.0"></script>
-  <script src="./sheet.js?v=11.0"></script>
-  <script src="./ships.js?v=11.0"></script>
-  <script src="./game.js?v=11.0"></script>
-  <script src="./app.js?v=11.0"></script>
+  <!-- MULTIPLAYER 1: KAHOOT-STYLE TEACHER HOST WAITING HALL -->
+  <div id="mpHostLobby" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card mp-lobby-card">
+      <div class="mp-lobby-top">
+        <div class="mp-pin-box">
+          <div class="mp-pin-label">JOIN WITH ROOM PIN</div>
+          <div id="mpHostPin" class="mp-pin-code">0000</div>
+        </div>
+        <div class="mp-lobby-meta">
+          <span id="mpHostModeBadge" class="sync-pill">DEMO FLEET</span>
+          <div class="mp-count-big"><span id="mpHostCount">0</span><small> / 50 PILOTS</small></div>
+          <div class="mp-stage-preview">M1 (6L · 1.0×) → M2 (6L · 1.1×) → M3 (7L · 1.2×)</div>
+        </div>
+      </div>
+
+      <div id="mpHostPlayerGrid" class="mp-player-grid">
+        <div class="mp-empty-hint">Waiting for students to join with the 4-digit PIN...</div>
+      </div>
+
+      <div class="mp-lobby-actions">
+        <button id="mpHostCloseBtn" class="btn" type="button">Close Room</button>
+        <button id="mpHostAddBotsBtn" class="btn" type="button">+ Add Demo Class (12)</button>
+        <button id="mpHostStartBtn" class="btn btn-primary mp-start-btn" type="button">START MISSION ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTIPLAYER 2: STUDENT 4-DIGIT PIN JOIN MODAL -->
+  <div id="mpJoinModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card mp-join-card">
+      <div class="modal-header">
+        <h2>Join Multiplayer</h2>
+        <span id="mpJoinShipChip" class="speed-tier-tag">#2 Twin-Dart</span>
+      </div>
+      <p class="mp-join-sub">Enter the 4-digit PIN shown on your teacher's screen.</p>
+      <input
+        id="mpJoinPinInput"
+        class="mp-pin-input"
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]*"
+        maxlength="4"
+        autocomplete="off"
+        placeholder="0000"
+      />
+      <div id="mpJoinError" class="error-msg"></div>
+      <div class="modal-actions">
+        <button id="mpJoinCancelBtn" class="btn" type="button">Cancel</button>
+        <button id="mpJoinSubmitBtn" class="btn btn-primary" type="button">JOIN ROOM ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTIPLAYER 3: STUDENT WAITING HALL -->
+  <div id="mpStudentWait" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card mp-join-card">
+      <div class="mp-pin-label">ROOM PIN</div>
+      <div id="mpWaitPin" class="mp-pin-code small">0000</div>
+      <div id="mpWaitPilotChip" class="mp-wait-chip">Pilot Ready</div>
+      <p id="mpWaitStatus" class="mp-join-sub">Connected! Waiting for your teacher to start the mission...</p>
+      <div class="mp-wait-count"><span id="mpWaitCount">1</span> pilots in hangar</div>
+      <div class="modal-actions">
+        <button id="mpWaitLeaveBtn" class="btn" type="button">Leave Room</button>
+        <button id="mpWaitDemoStartBtn" class="btn btn-primary" type="button" style="display:none;">START DEMO ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTIPLAYER 4: MID-STAGE INTERMISSION SUMMARY (M1 -> M2 -> M3) -->
+  <div id="mpIntermissionModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card mp-intermission-card">
+      <div class="modal-header">
+        <h2 id="mpIntTitle">M1 Complete!</h2>
+        <span id="mpIntBadge" class="speed-tier-tag">INTERMISSION</span>
+      </div>
+      <div class="mp-int-hero">
+        <div class="mp-int-stat">
+          <div id="mpIntAlive" class="val green">0</div>
+          <div class="lbl">Surviving Pilots</div>
+        </div>
+        <div class="mp-int-stat">
+          <div id="mpIntDrones" class="val cyan">0</div>
+          <div class="lbl">Support Drones</div>
+        </div>
+        <div class="mp-int-stat">
+          <div id="mpIntHits" class="val amber">0</div>
+          <div class="lbl">Team Hits</div>
+        </div>
+      </div>
+      <div id="mpIntHouses" class="mp-house-grid"></div>
+      <p id="mpIntWaitText" class="mp-join-sub" style="display:none;">Awesome teamwork! Waiting for your teacher to continue...</p>
+      <div class="modal-actions">
+        <button id="mpIntEndBtn" class="btn" type="button">End Match</button>
+        <button id="mpIntContinueBtn" class="btn btn-primary" type="button">CONTINUE TO M2 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTIPLAYER 5: FINAL PODIUM & HOUSE SUMMARY -->
+  <div id="mpSummaryModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card wide mp-summary-card">
+      <div class="modal-header">
+        <h2>Mission Complete · Fleet Results</h2>
+        <span id="mpSumBadge" class="speed-tier-tag">M1–M3</span>
+      </div>
+      <div class="mp-int-hero">
+        <div class="mp-int-stat">
+          <div id="mpSumAlive" class="val green">0</div>
+          <div class="lbl">Survivors</div>
+        </div>
+        <div class="mp-int-stat">
+          <div id="mpSumDrones" class="val cyan">0</div>
+          <div class="lbl">Support Drones</div>
+        </div>
+        <div class="mp-int-stat">
+          <div id="mpSumHits" class="val amber">0</div>
+          <div class="lbl">Co-op Hits</div>
+        </div>
+      </div>
+      <div id="mpSumHouses" class="mp-house-grid"></div>
+      <ol id="mpSumPodium" class="mp-podium-list"></ol>
+      <div class="modal-actions">
+        <button id="mpSumBackBtn" class="btn btn-primary" type="button">Back to Hangar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./lib/three.min.js?v=14.0"></script>
+  <script src="./config.js?v=14.0"></script>
+  <script src="./audio.js?v=14.0"></script>
+  <script src="./sheet.js?v=14.0"></script>
+  <script src="./ships.js?v=14.0"></script>
+  <script src="./multiplayer.js?v=14.0"></script>
+  <script src="./game.js?v=14.0"></script>
+  <script src="./app.js?v=14.0"></script>
 </body>
 </html>

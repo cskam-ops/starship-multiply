@@ -189,6 +189,37 @@
       audio.playTap();
       selectShip(shipNum);
     },
+    onMpMeteorHit: (qNum, mIdx, dmg) => {
+      if (window.STARWARP_MP && window.STARWARP_MP.client) {
+        window.STARWARP_MP.client.reportMeteorHit(qNum, mIdx, dmg);
+      }
+    },
+    onMpPlayerSync: (patch) => {
+      if (window.STARWARP_MP && window.STARWARP_MP.client) {
+        window.STARWARP_MP.client.syncLocalPlayer(patch);
+      }
+    },
+    onMpHostWave: (waveNum) => {
+      if (window.STARWARP_MP && window.STARWARP_MP.client) {
+        window.STARWARP_MP.client.updateHostWave(waveNum);
+      }
+    },
+    onMpStageComplete: (stage) => {
+      handleMpStageComplete(stage);
+    },
+    onMpMatchComplete: () => {
+      handleMpMatchComplete();
+    },
+    onMpDroneEnter: () => {
+      const pill = document.getElementById('mpHudAlivePill');
+      if (pill) {
+        pill.style.display = 'inline-flex';
+        pill.textContent = 'DRONE · ASSIST';
+      }
+    },
+    onMpNameTags: (tags) => {
+      renderMpNameTags(tags);
+    },
   });
 
   function initSplash() {
@@ -347,26 +378,414 @@
     showShipLockedModal(10);
   }
 
-  function showHostMultiplayerModal() {
-    setVerifyState(
-      'locked-info',
-      'MULTIPLAYER HOST ROOM',
-      'Teacher Hosting Mode is ready for the upcoming multiplayer update!\nSoon you will be able to generate a room code and view up to 50 students flying live on your screen.'
-    );
-    el.verifyIcon.textContent = '🌐';
-    el.verifyRetryBtn.style.display = 'none';
-    el.verifyCloseBtn.textContent = 'Got It';
+  /* ================= v14.0: CLASSROOM MULTIPLAYER UI CONTROLLER ================= */
+  const mp = window.STARWARP_MP;
+  const mpEl = {
+    nameOverlay: document.getElementById('mpNameOverlay'),
+    alivePill: document.getElementById('mpHudAlivePill'),
+    hostLobby: document.getElementById('mpHostLobby'),
+    hostPin: document.getElementById('mpHostPin'),
+    hostModeBadge: document.getElementById('mpHostModeBadge'),
+    hostCount: document.getElementById('mpHostCount'),
+    hostGrid: document.getElementById('mpHostPlayerGrid'),
+    hostCloseBtn: document.getElementById('mpHostCloseBtn'),
+    hostAddBotsBtn: document.getElementById('mpHostAddBotsBtn'),
+    hostStartBtn: document.getElementById('mpHostStartBtn'),
+    joinModal: document.getElementById('mpJoinModal'),
+    joinShipChip: document.getElementById('mpJoinShipChip'),
+    joinPinInput: document.getElementById('mpJoinPinInput'),
+    joinError: document.getElementById('mpJoinError'),
+    joinCancelBtn: document.getElementById('mpJoinCancelBtn'),
+    joinSubmitBtn: document.getElementById('mpJoinSubmitBtn'),
+    waitModal: document.getElementById('mpStudentWait'),
+    waitPin: document.getElementById('mpWaitPin'),
+    waitPilotChip: document.getElementById('mpWaitPilotChip'),
+    waitStatus: document.getElementById('mpWaitStatus'),
+    waitCount: document.getElementById('mpWaitCount'),
+    waitLeaveBtn: document.getElementById('mpWaitLeaveBtn'),
+    waitDemoStartBtn: document.getElementById('mpWaitDemoStartBtn'),
+    intModal: document.getElementById('mpIntermissionModal'),
+    intTitle: document.getElementById('mpIntTitle'),
+    intBadge: document.getElementById('mpIntBadge'),
+    intAlive: document.getElementById('mpIntAlive'),
+    intDrones: document.getElementById('mpIntDrones'),
+    intHits: document.getElementById('mpIntHits'),
+    intHouses: document.getElementById('mpIntHouses'),
+    intWaitText: document.getElementById('mpIntWaitText'),
+    intEndBtn: document.getElementById('mpIntEndBtn'),
+    intContinueBtn: document.getElementById('mpIntContinueBtn'),
+    sumModal: document.getElementById('mpSummaryModal'),
+    sumAlive: document.getElementById('mpSumAlive'),
+    sumDrones: document.getElementById('mpSumDrones'),
+    sumHits: document.getElementById('mpSumHits'),
+    sumHouses: document.getElementById('mpSumHouses'),
+    sumPodium: document.getElementById('mpSumPodium'),
+    sumBackBtn: document.getElementById('mpSumBackBtn'),
+    fbInput: document.getElementById('firebaseUrlInput'),
+    fbSaveBtn: document.getElementById('saveFirebaseUrlBtn'),
+    fbBadge: document.getElementById('firebaseStatusBadge'),
+  };
+  let mpLastCmdTs = 0;
+
+  function houseStyleFor(houseName) {
+    const t = sheet.resolveHouse(houseName || 'Blue');
+    return {
+      bg: t ? t.bg : 'rgba(37, 99, 235, 0.85)',
+      text: t ? t.text : '#f8fafc',
+      key: t ? t.key : 'blue',
+    };
+  }
+
+  function renderMpHouseGrid(targetEl, byHouse) {
+    if (!targetEl) return;
+    targetEl.innerHTML = ['Red', 'Blue', 'Green', 'Yellow']
+      .map((hName) => {
+        const hs = houseStyleFor(hName);
+        const st = (byHouse && byHouse[hName]) || { alive: 0, total: 0, score: 0 };
+        return `<div class="mp-house-card" style="background:${hs.bg};color:${hs.text};">
+          <span>${hName.toUpperCase()}</span>
+          <strong>${st.alive}/${st.total} · ${st.score.toLocaleString()}</strong>
+        </div>`;
+      })
+      .join('');
+  }
+
+  function renderMpNameTags(tags) {
+    if (!mpEl.nameOverlay) return;
+    if (!tags || !tags.length) {
+      if (mpEl.nameOverlay.innerHTML) mpEl.nameOverlay.innerHTML = '';
+      return;
+    }
+    mpEl.nameOverlay.innerHTML = tags
+      .slice(0, 50)
+      .map((t) => {
+        const hCls = `house-${String(t.house || 'blue').toLowerCase()}`;
+        const dCls = t.drone ? ' is-drone' : '';
+        const lbl = t.drone ? `${escapeHtml(t.name)} · ASSIST` : escapeHtml(t.name);
+        return `<div class="mp-name-tag ${hCls}${dCls}" style="left:${t.x}px;top:${t.y}px;">${lbl}</div>`;
+      })
+      .join('');
+  }
+
+  function renderMpHostLobby(room) {
+    if (!room || !mp) return;
+    const players = mp.client.getPlayersArray();
+    if (mpEl.hostPin) mpEl.hostPin.textContent = room.pin || '----';
+    if (mpEl.hostModeBadge) {
+      mpEl.hostModeBadge.className = room.mode === 'live' ? 'sync-pill live' : 'sync-pill';
+      mpEl.hostModeBadge.textContent = room.mode === 'live' ? 'FIREBASE LIVE' : 'DEMO FLEET';
+    }
+    if (mpEl.hostCount) mpEl.hostCount.textContent = String(players.length);
+    if (mpEl.hostGrid) {
+      if (!players.length) {
+        mpEl.hostGrid.innerHTML = '<div class="mp-empty-hint">Waiting for students to join with the 4-digit PIN...</div>';
+      } else {
+        mpEl.hostGrid.innerHTML = players
+          .map((p) => {
+            const hs = houseStyleFor(p.house);
+            const sGlyph = Number(p.shipNum) === 10 ? 'X' : `#${p.shipNum || 2}`;
+            return `<div class="mp-player-chip" style="background:${hs.bg};color:${hs.text};">
+              <span>${escapeHtml(p.name || p.id)}</span>
+              <span class="mp-ship-mini">${sGlyph}</span>
+            </div>`;
+          })
+          .join('');
+      }
+    }
+  }
+
+  function closeAllMpModals() {
+    [mpEl.hostLobby, mpEl.joinModal, mpEl.waitModal, mpEl.intModal, mpEl.sumModal].forEach((m) => {
+      if (m) m.classList.remove('active');
+    });
+  }
+
+  function showMpIntermission(stageNum) {
+    if (!mp) return;
+    const stats = mp.client.getSummaryStats();
+    const isTeacher = mp.client.role === 'teacher';
+    const nextStage = stageNum + 1;
+    if (mpEl.intTitle) mpEl.intTitle.textContent = `M${stageNum} Complete!`;
+    if (mpEl.intBadge) mpEl.intBadge.textContent = `NEXT: M${nextStage}`;
+    if (mpEl.intAlive) mpEl.intAlive.textContent = `${stats.alive}/${stats.total}`;
+    if (mpEl.intDrones) mpEl.intDrones.textContent = String(stats.drones);
+    if (mpEl.intHits) mpEl.intHits.textContent = stats.totalHits.toLocaleString();
+    renderMpHouseGrid(mpEl.intHouses, stats.byHouse);
+    if (mpEl.intContinueBtn) {
+      mpEl.intContinueBtn.style.display = isTeacher ? 'inline-flex' : 'none';
+      mpEl.intContinueBtn.textContent = `CONTINUE TO M${nextStage} ▶`;
+      mpEl.intContinueBtn.dataset.nextStage = String(nextStage);
+    }
+    if (mpEl.intEndBtn) mpEl.intEndBtn.style.display = isTeacher ? 'inline-flex' : 'none';
+    if (mpEl.intWaitText) mpEl.intWaitText.style.display = isTeacher ? 'none' : 'block';
+    if (mpEl.intModal) mpEl.intModal.classList.add('active');
+  }
+
+  function showMpFinalSummary() {
+    if (!mp) return;
+    const stats = mp.client.getSummaryStats();
+    closeAllMpModals();
+    if (mpEl.sumAlive) mpEl.sumAlive.textContent = `${stats.alive}/${stats.total}`;
+    if (mpEl.sumDrones) mpEl.sumDrones.textContent = String(stats.drones);
+    if (mpEl.sumHits) mpEl.sumHits.textContent = stats.totalHits.toLocaleString();
+    renderMpHouseGrid(mpEl.sumHouses, stats.byHouse);
+    if (mpEl.sumPodium) {
+      mpEl.sumPodium.innerHTML = stats.ranked
+        .slice(0, 8)
+        .map((p, i) => {
+          const hs = houseStyleFor(p.house);
+          const tag = p.drone ? ' · ASSIST' : '';
+          return `<li class="mp-podium-row" style="background:${hs.bg};color:${hs.text};">
+            <span class="left"><span>#${i + 1}</span><span>${escapeHtml(p.name || p.id)}${tag}</span></span>
+            <span>${(Number(p.score) || 0).toLocaleString()}</span>
+          </li>`;
+        })
+        .join('');
+    }
+    if (mpEl.sumModal) mpEl.sumModal.classList.add('active');
+    renderMpNameTags([]);
+  }
+
+  function handleMpStageComplete(stageNum) {
+    if (!mp || !mp.client.room) return;
+    if (mp.client.role === 'teacher') {
+      mp.client.hostSetIntermission(stageNum);
+    }
+    showMpIntermission(stageNum);
+  }
+
+  function handleMpMatchComplete() {
+    if (!mp || !mp.client.room) return;
+    if (mp.client.role === 'teacher') {
+      mp.client.hostFinishMatch();
+    }
+    showMpFinalSummary();
+  }
+
+  function launchMpGameplay(room) {
+    if (!room || !mp) return;
+    closeAllMpModals();
+    showScreen('playing');
+    const isTeacher = mp.client.role === 'teacher';
+    if (el.leftBtn) el.leftBtn.style.visibility = isTeacher ? 'hidden' : 'visible';
+    if (el.rightBtn) el.rightBtn.style.visibility = isTeacher ? 'hidden' : 'visible';
+    if (el.controlHint) {
+      el.controlHint.textContent = isTeacher
+        ? `ROOM ${room.pin} · Teacher Macro Fleet View`
+        : 'Tap anywhere to FIRE at shared rocks · ◀ ▶ to steer';
+    }
+    engine.startMultiplayerGame({
+      role: mp.client.role,
+      localPlayerId: mp.client.playerId,
+      shipNum: isTeacher ? currentShipNum : getMpChosenShip(),
+      questions: room.questions,
+      players: mp.client.getPlayersArray(),
+    });
+  }
+
+  if (mp) {
+    mp.client.onUpdate((room) => {
+      if (!room) return;
+      const players = mp.client.getPlayersArray();
+      if (mpEl.waitCount) mpEl.waitCount.textContent = String(players.length);
+      if (mp.client.role === 'teacher' && mpEl.hostLobby && mpEl.hostLobby.classList.contains('active')) {
+        renderMpHostLobby(room);
+      }
+      if (engine.mpActive) {
+        engine.updateMpPeers(players);
+        engine.syncMpMeteorHits(room.meteorHits || {});
+        if (mpEl.alivePill) {
+          const st = mp.client.getSummaryStats();
+          mpEl.alivePill.style.display = 'inline-flex';
+          mpEl.alivePill.textContent =
+            engine.mpIsDrone ? 'DRONE · ASSIST' : `${st.alive}/${st.total} ALIVE`;
+        }
+      }
+      const cmd = room.hostCmd;
+      if (cmd && cmd.ts && cmd.ts > mpLastCmdTs) {
+        mpLastCmdTs = cmd.ts;
+        if (cmd.type === 'start' && !engine.mpActive && mp.client.role === 'student') {
+          launchMpGameplay(room);
+        } else if (cmd.type === 'continue' && engine.mpActive) {
+          if (mpEl.intModal) mpEl.intModal.classList.remove('active');
+          engine.resumeMpStage(Number(cmd.stage) || 2);
+        } else if (cmd.type === 'intermission' && engine.mpActive && mp.client.role === 'student') {
+          engine.mpPaused = true;
+          showMpIntermission(Number(cmd.stage) || 1);
+        } else if (cmd.type === 'finish' && engine.mpActive) {
+          showMpFinalSummary();
+        }
+      }
+    });
+  }
+
+  function refreshFirebaseBadge() {
+    if (!mp || !mpEl.fbBadge || !mpEl.fbInput) return;
+    const url = mp.getFirebaseDbUrl();
+    mpEl.fbInput.value = url;
+    mpEl.fbBadge.className = url ? 'sync-pill live' : 'sync-pill';
+    mpEl.fbBadge.textContent = url ? 'Live Connected' : 'Demo Mode';
+  }
+  refreshFirebaseBadge();
+
+  if (mpEl.fbSaveBtn) {
+    mpEl.fbSaveBtn.addEventListener('click', () => {
+      if (!mp || !mpEl.fbInput) return;
+      mp.setFirebaseDbUrl(mpEl.fbInput.value);
+      refreshFirebaseBadge();
+      audio.playTap();
+    });
+  }
+
+  async function showHostMultiplayerModal() {
+    if (!mp) return;
+    audio.unlock();
+    audio.playTap();
+    mpLastCmdTs = 0;
+    const res = await mp.client.createRoom({
+      id: verifiedStudentId || 'Teacher1',
+      name: verifiedStudentName || 'Teacher',
+    });
+    if (res && res.ok) {
+      renderMpHostLobby(res.room);
+      if (mpEl.hostAddBotsBtn) {
+        mpEl.hostAddBotsBtn.style.display = 'inline-flex';
+      }
+      if (mpEl.hostLobby) mpEl.hostLobby.classList.add('active');
+    }
+  }
+
+  function getMpChosenShip() {
+    if (isShipUnlocked(currentShipNum)) return currentShipNum;
+    if (classicShipNum && isShipUnlocked(classicShipNum)) return classicShipNum;
+    return 2;
   }
 
   function showJoinMultiplayerModal() {
-    setVerifyState(
-      'locked-info',
-      'JOIN MULTIPLAYER MISSION',
-      'Student Multiplayer Join Mode is coming soon!\nWhen your teacher hosts a room, enter the room code here to race together.'
-    );
-    el.verifyIcon.textContent = '🤝';
-    el.verifyRetryBtn.style.display = 'none';
-    el.verifyCloseBtn.textContent = 'Got It';
+    if (!mp) return;
+    audio.unlock();
+    audio.playTap();
+    const chosen = getMpChosenShip();
+    const sDef = window.STARWARP_SHIPS.getEffectiveDef
+      ? window.STARWARP_SHIPS.getEffectiveDef(chosen, verifiedHouseTheme)
+      : ships.find((s) => s.num === chosen) || ships[0];
+    if (mpEl.joinShipChip) {
+      mpEl.joinShipChip.textContent = chosen === 10 ? 'UNIT X · Omega-X' : `#${sDef.num} ${sDef.name}`;
+    }
+    if (mpEl.joinError) mpEl.joinError.textContent = '';
+    if (mpEl.joinPinInput) {
+      mpEl.joinPinInput.value = '';
+      setTimeout(() => mpEl.joinPinInput.focus(), 100);
+    }
+    if (mpEl.joinModal) mpEl.joinModal.classList.add('active');
+  }
+
+  if (mpEl.hostCloseBtn) {
+    mpEl.hostCloseBtn.addEventListener('click', () => {
+      audio.playTap();
+      if (mp) mp.client.leave();
+      closeAllMpModals();
+    });
+  }
+  if (mpEl.hostAddBotsBtn) {
+    mpEl.hostAddBotsBtn.addEventListener('click', () => {
+      audio.playTap();
+      if (mp) mp.client.addDemoPlayers(12);
+    });
+  }
+  if (mpEl.hostStartBtn) {
+    mpEl.hostStartBtn.addEventListener('click', async () => {
+      if (!mp || !mp.client.room) return;
+      audio.playLaunch();
+      if (!mp.client.getPlayersArray().length) {
+        mp.client.addDemoPlayers(6);
+      }
+      await mp.client.hostStartMatch();
+      launchMpGameplay(mp.client.room);
+    });
+  }
+  if (mpEl.joinCancelBtn) {
+    mpEl.joinCancelBtn.addEventListener('click', () => {
+      audio.playTap();
+      if (mpEl.joinModal) mpEl.joinModal.classList.remove('active');
+    });
+  }
+  if (mpEl.joinSubmitBtn) {
+    mpEl.joinSubmitBtn.addEventListener('click', async () => {
+      if (!mp) return;
+      audio.unlock();
+      audio.playTap();
+      const pin = (mpEl.joinPinInput && mpEl.joinPinInput.value) || '';
+      const chosen = getMpChosenShip();
+      mpLastCmdTs = 0;
+      const res = await mp.client.joinRoom(pin, {
+        id: verifiedStudentId || 's26003',
+        name: verifiedStudentName || verifiedStudentId || 'Pilot',
+        house: verifiedHouse || 'Blue',
+        shipNum: chosen,
+      });
+      if (!res || !res.ok) {
+        if (mpEl.joinError) mpEl.joinError.textContent = (res && res.error) || 'Could not join room.';
+        audio.playWrong();
+        return;
+      }
+      if (mpEl.joinModal) mpEl.joinModal.classList.remove('active');
+      if (mpEl.waitPin) mpEl.waitPin.textContent = res.pin;
+      const hs = houseStyleFor(verifiedHouse || 'Blue');
+      if (mpEl.waitPilotChip) {
+        mpEl.waitPilotChip.textContent = `${verifiedStudentName || verifiedStudentId} · ${chosen === 10 ? 'UNIT X' : '#' + chosen}`;
+        mpEl.waitPilotChip.style.background = hs.bg;
+        mpEl.waitPilotChip.style.color = hs.text;
+      }
+      if (mpEl.waitDemoStartBtn) {
+        mpEl.waitDemoStartBtn.style.display = res.mode === 'demo' ? 'inline-flex' : 'none';
+      }
+      if (mpEl.waitModal) mpEl.waitModal.classList.add('active');
+    });
+  }
+  if (mpEl.waitLeaveBtn) {
+    mpEl.waitLeaveBtn.addEventListener('click', () => {
+      audio.playTap();
+      if (mp) mp.client.leave();
+      closeAllMpModals();
+    });
+  }
+  if (mpEl.waitDemoStartBtn) {
+    mpEl.waitDemoStartBtn.addEventListener('click', () => {
+      if (!mp || !mp.client.room) return;
+      audio.playLaunch();
+      mp.client.demoStudentAutoStart();
+      launchMpGameplay(mp.client.room);
+    });
+  }
+  if (mpEl.intContinueBtn) {
+    mpEl.intContinueBtn.addEventListener('click', async () => {
+      if (!mp) return;
+      audio.playLaunch();
+      const ns = Number(mpEl.intContinueBtn.dataset.nextStage) || 2;
+      if (mpEl.intModal) mpEl.intModal.classList.remove('active');
+      await mp.client.hostContinueNextStage(ns);
+      engine.resumeMpStage(ns);
+    });
+  }
+  if (mpEl.intEndBtn) {
+    mpEl.intEndBtn.addEventListener('click', () => {
+      audio.playTap();
+      handleMpMatchComplete();
+    });
+  }
+  if (mpEl.sumBackBtn) {
+    mpEl.sumBackBtn.addEventListener('click', () => {
+      audio.playTap();
+      closeAllMpModals();
+      if (mp) mp.client.leave();
+      engine.stopMultiplayerGame();
+      if (el.leftBtn) el.leftBtn.style.visibility = 'visible';
+      if (el.rightBtn) el.rightBtn.style.visibility = 'visible';
+      if (mpEl.alivePill) mpEl.alivePill.style.display = 'none';
+      engine.setMode('hangar');
+      enterHangar();
+    });
   }
 
   function renderPilotProfile() {
@@ -884,19 +1303,31 @@
   }
 
   function renderHud(data) {
+    const isMp = Boolean(data.mpActive);
     const isChallenge = data.gameMode === 'challenge';
     el.hudScreen.classList.toggle('challenge-mode', isChallenge);
-    el.hudScore.textContent = data.score.toLocaleString();
+    el.hudScore.textContent = isMp && data.mpRole === 'teacher' ? 'HOST' : data.score.toLocaleString();
     const laneTxt = data.laneCount >= 4 ? ` · ${data.laneCount}-LANE` : '';
     const prefix = data.sectorPrefix || (isChallenge ? 'S' : 'G');
     el.hudSector.textContent = `${prefix}${data.sector} · ${data.sectorName.split(' ')[0].toUpperCase()}${laneTxt}`;
-    el.hudModeBadge.textContent = isChallenge
-      ? `CHALLENGE · ${data.gradeLabel}`
-      : data.gradeMode === 'beginner'
-        ? `${data.gradeLabel} · BEG`
-        : `${data.gradeLabel} · STD`;
+    el.hudModeBadge.textContent = isMp
+      ? data.mpRole === 'teacher'
+        ? 'TEACHER MACRO'
+        : data.mpIsDrone
+          ? 'SUPPORT DRONE'
+          : 'MULTIPLAYER'
+      : isChallenge
+        ? `CHALLENGE · ${data.gradeLabel}`
+        : data.gradeMode === 'beginner'
+          ? `${data.gradeLabel} · BEG`
+          : `${data.gradeLabel} · STD`;
 
-    if (isChallenge) {
+    if (isMp) {
+      el.hudMissionLabel.textContent = `Multiplayer M${data.mpStage || 1} · Question ${Math.min(30, data.step)}`;
+      el.hudEquation.textContent = `${data.qA} × ${data.qB} = ?`;
+      el.hudPrev.textContent = '';
+      el.hudPrev.style.display = 'none';
+    } else if (isChallenge) {
       el.hudMissionLabel.textContent = `Challenge S${data.sector} · Question ${data.step}`;
       el.hudEquation.textContent = `${data.qA} × ${data.qB} = ?`;
       el.hudPrev.textContent = '';
@@ -1555,6 +1986,13 @@
     el.exitBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playTap();
+      if (mp && mp.client.room) mp.client.leave();
+      engine.stopMultiplayerGame();
+      closeAllMpModals();
+      if (el.leftBtn) el.leftBtn.style.visibility = 'visible';
+      if (el.rightBtn) el.rightBtn.style.visibility = 'visible';
+      if (mpEl.alivePill) mpEl.alivePill.style.display = 'none';
+      if (mpEl.nameOverlay) mpEl.nameOverlay.innerHTML = '';
       engine.setMode('hangar');
       enterHangar();
       refreshScoresCache();

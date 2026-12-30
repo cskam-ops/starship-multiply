@@ -18,6 +18,15 @@ window.STARWARP_CONFIG = {
   STANDARD_SPEED_FACTOR: 1.0, // Primary 4-6: normal speed
   SECTOR_SPEED_FACTORS: [1.0, 1.1, 1.21, 1.28], // G1(1-10): 1x, G2(11-20): +10%, G3(21-30): +21%, G4(31+): +28%
   CHALLENGE_SPEED_FACTORS: [1.1, 1.15, 1.2, 1.25], // S1(1-10): 1.1x, S2(11-20): 1.15x, S3(21-30): 1.2x, S4(31+): 1.25x
+  // Firebase Realtime Database URL for live classroom multiplayer (free Spark tier, up to 100 concurrent iPads)
+  // Leave blank to run in Built-in Classroom Demo / Simulated Fleet mode until connected.
+  FIREBASE_DB_URL: '',
+  MP_MAX_PLAYERS: 50,
+  MP_STAGES: [
+    { id: 1, code: 'M1', name: 'M1 · Nebula Vanguard', qFrom: 1, qTo: 10, lanes: 6, speedMult: 1.0, aMin: 2, aMax: 9, bMin: 2, bMax: 9, minMeteors: 3, maxMeteors: 5, allowIce: false, allowFire: false },
+    { id: 2, code: 'M2', name: 'M2 · Crystal Gauntlet', qFrom: 11, qTo: 20, lanes: 6, speedMult: 1.1, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 5, maxMeteors: 7, allowIce: true, allowFire: false },
+    { id: 3, code: 'M3', name: 'M3 · Singularity Storm', qFrom: 21, qTo: 30, lanes: 7, speedMult: 1.2, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 5, maxMeteors: 7, allowIce: true, allowFire: true },
+  ],
   GATE_SPAWN_Z: -118,
   LOCAL_STORAGE_KEYS: {
     STUDENT_ID: 'starwarp_student_id_v1',
@@ -27,5 +36,6 @@ window.STARWARP_CONFIG = {
     GRADE_MODE: 'starwarp_grade_mode_v2',
     SCORES: 'starwarp_local_scores_v1',
     SHEET_URL_OVERRIDE: 'starwarp_sheet_webapp_url_v1',
+    FIREBASE_URL_OVERRIDE: 'starwarp_firebase_db_url_v1',
   },
 };
