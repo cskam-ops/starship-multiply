@@ -2036,10 +2036,15 @@
       }
     }
 
+    setHouseColor(houseTheme) {
+      this.houseTheme = houseTheme || null;
+      this.setShip(this.selectedShipNum);
+    }
+
     setShip(shipNum) {
       this.selectedShipNum = shipNum;
       if (this.shipData) this.shipContainer.remove(this.shipData.root);
-      this.shipData = shipsApi.buildShipMesh(shipNum);
+      this.shipData = shipsApi.buildShipMesh(shipNum, this.houseTheme);
       this.shipContainer.add(this.shipData.root);
       const glow = this.shipData.def.glow;
       if (this.hangarRing && this.hangarRing.children[1]) {
@@ -2057,6 +2062,9 @@
       }
       if (this.wingTrailMat) {
         this.wingTrailMat.color.set(glow);
+      }
+      if (this._laserSheathMat) {
+        this._laserSheathMat.color.set(glow);
       }
     }
 

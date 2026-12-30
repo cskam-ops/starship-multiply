@@ -1,9 +1,143 @@
 /**
- * StarWarp: Multiples Run — Google Sheets & Local Scoreboard Client (v2)
+ * Starship Multiply: Galaxy Run — Google Sheets, House Colors & Local Scoreboard Client (v3)
  */
 (function () {
   const cfg = window.STARWARP_CONFIG;
   const KEYS = cfg.LOCAL_STORAGE_KEYS;
+
+  // Exact house colors sampled from the school's house color sample image
+  const HOUSE_ORDER = ['blue', 'green', 'red', 'yellow'];
+  const HOUSE_PALETTE = {
+    blue: {
+      key: 'blue',
+      label: 'Blue',
+      bg: '#1e099f',
+      text: '#ffffff',
+      textShadow: '0 1px 2px rgba(0, 0, 0, 0.35)',
+      primary: '#2c18c4',
+      secondary: '#60a5fa',
+      accent: '#e0f2fe',
+      glow: '#38bdf8',
+      cockpit: '#0b1854',
+    },
+    green: {
+      key: 'green',
+      label: 'Green',
+      bg: '#13750d',
+      text: '#ffffff',
+      textShadow: '0 1px 2px rgba(0, 0, 0, 0.35)',
+      primary: '#168f10',
+      secondary: '#6ee7b7',
+      accent: '#ecfdf5',
+      glow: '#4ade80',
+      cockpit: '#052e16',
+    },
+    red: {
+      key: 'red',
+      label: 'Red',
+      bg: '#a10f0f',
+      text: '#ffffff',
+      textShadow: '0 1px 2px rgba(0, 0, 0, 0.35)',
+      primary: '#c21414',
+      secondary: '#fca5a5',
+      accent: '#fef2f2',
+      glow: '#fb7185',
+      cockpit: '#450a0a',
+    },
+    yellow: {
+      key: 'yellow',
+      label: 'Yellow',
+      bg: '#dfb400',
+      text: '#ffffff',
+      textShadow: '0 1px 2px rgba(0, 0, 0, 0.72), 0 0 5px rgba(92, 58, 0, 0.55)',
+      primary: '#e6bc00',
+      secondary: '#fef08a',
+      accent: '#fefce8',
+      glow: '#fde047',
+      cockpit: '#422006',
+    },
+  };
+
+  function adjustHex(hex, factor) {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    const r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * factor)));
+    const g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * factor)));
+    const b = Math.min(255, Math.max(0, Math.round((n & 255) * factor)));
+    return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+  }
+
+  function resolveHouse(rawHouse) {
+    const raw = String(rawHouse || '').trim();
+    if (!raw) return null;
+    const s = raw.toLowerCase();
+
+    if (s.includes('blue') || s.includes('藍') || s === 'b') return HOUSE_PALETTE.blue;
+    if (s.includes('green') || s.includes('綠') || s === 'g') return HOUSE_PALETTE.green;
+    if (s.includes('red') || s.includes('紅') || s === 'r') return HOUSE_PALETTE.red;
+    if (s.includes('yellow') || s.includes('gold') || s.includes('amber') || s.includes('黃') || s === 'y') {
+      return HOUSE_PALETTE.yellow;
+    }
+
+    // Extra named colors if a school adds more houses later
+    const extras = {
+      purple: { bg: '#6b21a8', label: 'Purple' },
+      violet: { bg: '#6d28d9', label: 'Violet' },
+      orange: { bg: '#c2410c', label: 'Orange' },
+      pink: { bg: '#be185d', label: 'Pink' },
+      cyan: { bg: '#0e7490', label: 'Cyan' },
+    };
+    for (const k of Object.keys(extras)) {
+      if (s.includes(k)) {
+        const bg = extras[k].bg;
+        return {
+          key: k,
+          label: raw,
+          bg,
+          text: '#ffffff',
+          textShadow: '0 1px 2px rgba(0, 0, 0, 0.4)',
+          primary: adjustHex(bg, 1.15),
+          secondary: adjustHex(bg, 1.55),
+          accent: '#f8fafc',
+          glow: adjustHex(bg, 1.7),
+          cockpit: adjustHex(bg, 0.42),
+        };
+      }
+    }
+
+    // Direct hex color support (e.g. "#1e099f" in Column F)
+    if (/^#[0-9a-f]{6}$/i.test(raw)) {
+      const hex = raw.toLowerCase();
+      return {
+        key: hex,
+        label: raw.toUpperCase(),
+        bg: hex,
+        text: '#ffffff',
+        textShadow: '0 1px 3px rgba(0, 0, 0, 0.45)',
+        primary: adjustHex(hex, 1.18),
+        secondary: adjustHex(hex, 1.55),
+        accent: '#f8fafc',
+        glow: adjustHex(hex, 1.75),
+        cockpit: adjustHex(hex, 0.4),
+      };
+    }
+
+    return null;
+  }
+
+  function computeHouseTotals(scores) {
+    const totals = { blue: 0, green: 0, red: 0, yellow: 0 };
+    if (!Array.isArray(scores)) return totals;
+    for (const r of scores) {
+      const h = resolveHouse(r.house);
+      const sc = Number(r.score || 0);
+      if (h && isFinite(sc) && sc > 0) {
+        totals[h.key] = (totals[h.key] || 0) + Math.round(sc);
+      }
+    }
+    return totals;
+  }
 
   function getEndpointUrl() {
     try {
@@ -48,6 +182,8 @@
   function normalizeRow(row) {
     return {
       studentId: String(row.studentId || row.StudentID || row.student_id || 'guest').trim(),
+      studentName: String(row.studentName || row.StudentName || row.name || '').trim(),
+      house: String(row.house || row.House || row.houseColor || '').trim(),
       ship: Number(row.ship || row.Ship || 2),
       score: Number(row.score || row.Score || 0),
       maxMultiple: String(row.maxMultiple || row.MaxMultiple || '-'),
@@ -63,8 +199,8 @@
   }
 
   /**
-   * Cross-check student grade from Google Sheet roster
-   * (Column A = 26-27 academic year, Column B = Student ID like s26007).
+   * Cross-check student grade, name, and house color from Google Sheet roster
+   * (Col A = 26-27 year, Col B = Student ID, Col C/D = Name, Col E = Grade, Col F = House Color).
    */
   async function lookupStudent(studentId) {
     const cleanId = String(studentId || '').trim();
@@ -88,6 +224,8 @@
         found: Boolean(data && data.found),
         source: 'sheet',
         studentId: data.studentId || cleanId,
+        studentName: String(data.studentName || '').trim(),
+        house: String(data.house || '').trim(),
         classValue: data.classValue || '',
         grade: data.grade ? Number(data.grade) : null,
         mode: data.mode === 'standard' ? 'standard' : 'beginner',
@@ -147,10 +285,15 @@
         const rows = Array.isArray(data) ? data : data.scores || [];
         const normalized = rows.map(normalizeRow);
         normalized.sort((a, b) => b.score - a.score);
+        const houseTotals =
+          data && data.houseTotals && typeof data.houseTotals === 'object'
+            ? data.houseTotals
+            : computeHouseTotals(normalized);
         return {
           ok: true,
           source: 'sheet',
           scores: filterNum ? normalized.filter((r) => r.ship === filterNum) : normalized,
+          houseTotals,
         };
       } catch (err) {
         const fallback = readLocalScores().map(normalizeRow);
@@ -160,6 +303,7 @@
           source: 'local',
           error: err.message || 'Unable to load Google Sheet',
           scores: filterNum ? fallback.filter((r) => r.ship === filterNum) : fallback,
+          houseTotals: computeHouseTotals(fallback),
         };
       }
     }
@@ -170,6 +314,7 @@
       ok: true,
       source: 'local',
       scores: filterNum ? local.filter((r) => r.ship === filterNum) : local,
+      houseTotals: computeHouseTotals(local),
     };
   }
 
@@ -216,6 +361,10 @@
   }
 
   window.STARWARP_SHEET = {
+    HOUSE_ORDER,
+    HOUSE_PALETTE,
+    resolveHouse,
+    computeHouseTotals,
     getEndpointUrl,
     setEndpointUrlOverride,
     isLiveSheetConnected,

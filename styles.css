@@ -1916,4 +1916,312 @@ body {
   }
 }
 
+/* ================= v8.1: HOUSE COLOR LEADERBOARDS, STUDENT NAMES & HOUSE TOTALS ================= */
+@media (min-width: 901px) {
+  .pilot-profile-bar {
+    flex-wrap: nowrap;
+    gap: 9px;
+    padding: 6px 10px;
+    max-width: 680px;
+  }
+  .pilot-mini-stat {
+    padding: 0 7px;
+  }
+  .pilot-profile-bar .btn-sm {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+.pilot-name-line {
+  font-size: 11px;
+  font-weight: 700;
+  color: #bae6fd;
+  max-width: 135px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.house-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Widened Hangar Top 10 Honor Roll panel with clean clearance below top bar */
+.home-board {
+  top: calc(92px + var(--safe-top));
+  width: min(410px, calc(100vw - 32px));
+  max-height: calc(100dvh - 300px);
+  padding: 12px 12px 10px;
+}
+
+/* Accumulated House Points strip (both Hangar panel & Full Scoreboard modal) */
+.house-totals-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.house-totals-strip.modal-strip {
+  gap: 8px;
+}
+
+.ht-card {
+  border-radius: 10px;
+  padding: 5px 6px;
+  text-align: center;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  position: relative;
+}
+
+.ht-card.leader {
+  border: 2px solid #fef08a;
+  box-shadow: 0 0 12px rgba(254, 240, 138, 0.45);
+}
+
+.ht-card .ht-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.94;
+}
+
+.ht-card .ht-val {
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  margin-top: 1px;
+}
+
+.modal-strip .ht-card {
+  padding: 9px 10px;
+  border-radius: 13px;
+}
+
+.modal-strip .ht-card .ht-label {
+  font-size: 11px;
+}
+
+.modal-strip .ht-card .ht-val {
+  font-size: 17px;
+}
+
+/* Column header inside compact Hangar Honor Roll */
+.hb-col-head {
+  display: grid;
+  grid-template-columns: 24px 62px minmax(0, 1fr) 52px 60px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #93c5fd;
+}
+
+.hb-col-head .hb-ch-score {
+  text-align: right;
+}
+
+.hb-col-head .hb-ch-house {
+  text-align: center;
+}
+
+/* Hangar Top 10 rows: full solid House Color background + crisp white text */
+.hb-item {
+  display: grid;
+  grid-template-columns: 24px 62px minmax(0, 1fr) 52px 60px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-size: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-variant-numeric: tabular-nums;
+}
+
+.hb-item.house-row {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.hb-item.house-row .hb-rank,
+.hb-item.house-row .hb-id,
+.hb-item.house-row .hb-name,
+.hb-item.house-row .hb-house-cell,
+.hb-item.house-row .hb-score {
+  color: #ffffff;
+}
+
+.hb-item.house-row.me {
+  border: 2px solid #fef08a;
+  box-shadow: 0 0 12px rgba(254, 240, 138, 0.55);
+}
+
+.hb-item .hb-id {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hb-item .hb-name {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.18;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+}
+
+.hb-item .hb-name.long-name {
+  font-size: 9.8px;
+  line-height: 1.12;
+}
+
+.hb-item .hb-house-cell {
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 999px;
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+
+.hb-item .hb-score {
+  font-weight: 900;
+  text-align: right;
+  font-size: 12px;
+}
+
+.hb-item.house-row.top1 .hb-rank { color: #fef08a; }
+.hb-item.house-row.top2 .hb-rank { color: #f1f5f9; }
+.hb-item.house-row.top3 .hb-rank { color: #fed7aa; }
+
+/* Keep Hangar Honor Roll visible on standard iPad portrait/landscape widths too */
+@media (max-width: 1040px) and (min-width: 781px) {
+  .home-board {
+    width: 360px;
+  }
+}
+
+/* Widened Full Scoreboard Modal & solid house-color rows */
+.modal-card.wide {
+  max-width: 1080px;
+}
+
+#boardFilters .filter-chip {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.board-table {
+  font-size: 13.5px;
+}
+
+.board-table th {
+  white-space: nowrap;
+  padding: 10px 9px;
+}
+
+.board-table td {
+  padding: 8px 9px;
+  vertical-align: middle;
+}
+
+.board-table .name-cell {
+  min-width: 135px;
+  max-width: 210px;
+}
+
+.name-flex {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+}
+
+.name-flex.long-name {
+  font-size: 11px;
+  line-height: 1.15;
+}
+
+.board-table tr.house-row td {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  border-bottom: 2px solid rgba(3, 7, 20, 0.48);
+}
+
+.board-table tr.house-row.me-row td {
+  box-shadow: inset 0 2px 0 #fef08a, inset 0 -2px 0 #fef08a;
+}
+
+.board-table tr.house-row.me-row td:first-child {
+  box-shadow: inset 3px 0 0 #fef08a, inset 0 2px 0 #fef08a, inset 0 -2px 0 #fef08a;
+}
+
+.board-table tr.house-row.me-row td:last-child {
+  box-shadow: inset -3px 0 0 #fef08a, inset 0 2px 0 #fef08a, inset 0 -2px 0 #fef08a;
+}
+
+.house-chip-inline {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(0, 0, 0, 0.24);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  white-space: nowrap;
+}
+
+.ship-cell-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+
 

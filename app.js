@@ -44,6 +44,8 @@
     hangarScreen: document.getElementById('hangarScreen'),
     hudScreen: document.getElementById('hudScreen'),
     pilotIdText: document.getElementById('pilotIdText'),
+    pilotNameText: document.getElementById('pilotNameText'),
+    pilotHouseBadge: document.getElementById('pilotHouseBadge'),
     pilotGradePill: document.getElementById('pilotGradePill'),
     pilotShipsStat: document.getElementById('pilotShipsStat'),
     pilotTotalStat: document.getElementById('pilotTotalStat'),
@@ -76,6 +78,7 @@
     rightBtn: document.getElementById('rightBtn'),
     controlHint: document.getElementById('controlHint'),
     hbTitle: document.getElementById('hbTitle'),
+    hbHouseTotals: document.getElementById('hbHouseTotals'),
     hbRefreshBtn: document.getElementById('hbRefreshBtn'),
     hbTabBeg: document.getElementById('hbTabBeg'),
     hbTabStd: document.getElementById('hbTabStd'),
@@ -96,6 +99,7 @@
     goBoardBtn: document.getElementById('goBoardBtn'),
     boardModal: document.getElementById('boardModal'),
     boardSourceBadge: document.getElementById('boardSourceBadge'),
+    modalHouseTotals: document.getElementById('modalHouseTotals'),
     boardFilters: document.getElementById('boardFilters'),
     pbBanner: document.getElementById('pbBanner'),
     pbId: document.getElementById('pbId'),
@@ -112,11 +116,15 @@
   let currentGradeMode = 'beginner';
   let currentGradeLabel = 'P1–P3';
   let verifiedStudentId = '';
+  let verifiedStudentName = '';
+  let verifiedHouse = '';
+  let verifiedHouseTheme = null;
   let verifiedClassValue = '';
   let hbBand = 'beginner';
   let modalBand = 'beginner';
   let boardFilter = 'all';
   let cachedScores = [];
+  let cachedHouseTotals = { blue: 0, green: 0, red: 0, yellow: 0 };
   let pilotRecords = { byShip: {}, playedCount: 0, totalBestScore: 0 };
   let toastTimer = null;
   let lookupSeq = 0;
@@ -128,10 +136,12 @@
     if (savedMode === 'standard' || savedMode === 'beginner') currentGradeMode = savedMode;
   } catch (e) {}
 
-  // Optional teacher/dev preview flags: ?mode=standard & ?step=31
+  // Optional teacher/dev preview flags: ?mode=standard & ?step=31 & ?house=red
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get('mode');
   const urlStep = Number(params.get('step')) || 1;
+  const urlHouse = (params.get('house') || '').trim();
+  const urlName = (params.get('name') || '').trim();
   if (urlMode === 'standard' || urlMode === 'beginner') {
     currentGradeMode = urlMode;
     currentGradeLabel = urlMode === 'standard' ? 'P4–P6' : 'P1–P3';
@@ -259,6 +269,27 @@
   function renderPilotProfile() {
     pilotRecords = sheet.getPersonalRecordsByShip(cachedScores, verifiedStudentId);
     if (el.pilotIdText) el.pilotIdText.textContent = verifiedStudentId || '—';
+    if (el.pilotNameText) {
+      if (verifiedStudentName) {
+        el.pilotNameText.style.display = 'block';
+        el.pilotNameText.textContent = verifiedStudentName;
+        el.pilotNameText.title = verifiedStudentName;
+      } else {
+        el.pilotNameText.style.display = 'none';
+        el.pilotNameText.textContent = '';
+      }
+    }
+    if (el.pilotHouseBadge) {
+      if (verifiedHouseTheme) {
+        el.pilotHouseBadge.style.display = 'inline-flex';
+        el.pilotHouseBadge.textContent = `${verifiedHouseTheme.label} House`;
+        el.pilotHouseBadge.style.background = verifiedHouseTheme.bg;
+        el.pilotHouseBadge.style.color = verifiedHouseTheme.text;
+        el.pilotHouseBadge.style.textShadow = verifiedHouseTheme.textShadow || '';
+      } else {
+        el.pilotHouseBadge.style.display = 'none';
+      }
+    }
     if (el.pilotGradePill) {
       const modeName = currentGradeMode === 'standard' ? 'Standard' : 'Beginner';
       const clsPart = verifiedClassValue ? ` · ${verifiedClassValue}` : '';
@@ -358,8 +389,43 @@
     el.hbTabStd.classList.toggle('active', hbBand === 'standard');
   }
 
+  function renderHouseTotalsStrip(container) {
+    if (!container) return;
+    const order = sheet.HOUSE_ORDER || ['blue', 'green', 'red', 'yellow'];
+    const palette = sheet.HOUSE_PALETTE || {};
+    const totals = cachedHouseTotals || {};
+    let maxVal = 0;
+    for (const k of order) {
+      const v = Number(totals[k] || 0);
+      if (v > maxVal) maxVal = v;
+    }
+
+    container.innerHTML = order
+      .map((k) => {
+        const p = palette[k];
+        if (!p) return '';
+        const val = Number(totals[k] || 0);
+        const isLeader = maxVal > 0 && val === maxVal;
+        return `
+          <div class="ht-card${isLeader ? ' leader' : ''}" style="background:${p.bg};color:${p.text};text-shadow:${p.textShadow};">
+            <span class="ht-label">${isLeader ? '👑 ' : ''}${escapeHtml(p.label)}</span>
+            <span class="ht-val">${val.toLocaleString()}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function applyHouseColorToEngine(houseRaw) {
+    verifiedHouse = String(houseRaw || '').trim();
+    verifiedHouseTheme = sheet.resolveHouse(verifiedHouse);
+    engine.setHouseColor(verifiedHouseTheme);
+    selectShip(currentShipNum);
+  }
+
   function renderHomeBoard() {
     el.hbTitle.textContent = `Multiples of ${currentShipNum}`;
+    renderHouseTotalsStrip(el.hbHouseTotals);
     const filtered = cachedScores
       .filter((r) => Number(r.ship) === currentShipNum && rowMatchesBand(r, hbBand))
       .sort((a, b) => b.score - a.score)
@@ -375,12 +441,24 @@
     el.hbList.innerHTML = filtered
       .map((r, i) => {
         const rank = i + 1;
-        const cls = (rank <= 3 ? ` top${rank}` : '') +
-          (me && String(r.studentId || '').trim().toLowerCase() === me ? ' me' : '');
+        const hTheme = sheet.resolveHouse(r.house);
+        const isMe = me && String(r.studentId || '').trim().toLowerCase() === me;
+        const cls =
+          (rank <= 3 ? ` top${rank}` : '') +
+          (hTheme ? ' house-row' : '') +
+          (isMe ? ' me' : '');
+        const styleAttr = hTheme
+          ? ` style="background:${hTheme.bg};color:${hTheme.text};text-shadow:${hTheme.textShadow};"`
+          : '';
+        const nameText = r.studentName || '—';
+        const isLong = nameText.length > 16;
+        const houseLabel = hTheme ? hTheme.label : r.house || '—';
         return `
-          <li class="hb-item${cls}">
+          <li class="hb-item${cls}"${styleAttr}>
             <span class="hb-rank">${rank}</span>
-            <span class="hb-id">${escapeHtml(r.studentId)}</span>
+            <span class="hb-id" title="${escapeHtml(r.studentId)}">${escapeHtml(r.studentId)}</span>
+            <span class="hb-name${isLong ? ' long-name' : ''}" title="${escapeHtml(nameText)}">${escapeHtml(nameText)}</span>
+            <span class="hb-house-cell">${escapeHtml(houseLabel)}</span>
             <span class="hb-score">${Number(r.score).toLocaleString()}</span>
           </li>
         `;
@@ -391,8 +469,10 @@
   async function refreshScoresCache() {
     const res = await sheet.fetchScores('all');
     cachedScores = res.scores || [];
+    cachedHouseTotals = res.houseTotals || sheet.computeHouseTotals(cachedScores);
     renderPilotProfile();
     renderHomeBoard();
+    renderHouseTotalsStrip(el.modalHouseTotals);
     return res;
   }
 
@@ -403,11 +483,15 @@
       localStorage.setItem(KEYS.SELECTED_SHIP, String(num));
     } catch (e) {}
 
-    const def = ships.find((s) => s.num === num) || ships[0];
+    const def =
+      window.STARWARP_SHIPS.getEffectiveDef
+        ? window.STARWARP_SHIPS.getEffectiveDef(num, verifiedHouseTheme)
+        : ships.find((s) => s.num === num) || ships[0];
     el.shipDot.style.background = def.glow;
     el.shipDot.style.boxShadow = `0 0 10px ${def.glow}`;
     el.shipTitle.textContent = `#${def.num} ${def.name}`;
-    el.shipRole.textContent = `${def.role} · Multiples of ${def.num}`;
+    const houseSuffix = verifiedHouseTheme ? ` · ${verifiedHouseTheme.label} House` : '';
+    el.shipRole.textContent = `${def.role} · Multiples of ${def.num}${houseSuffix}`;
 
     el.shipGrid.querySelectorAll('.ship-chip').forEach((btn) => {
       btn.classList.toggle('selected', Number(btn.dataset.ship) === num);
@@ -605,13 +689,18 @@
     audio.unlock();
     audio.playTap();
     verifiedStudentId = '';
+    verifiedStudentName = '';
+    verifiedHouse = '';
+    verifiedHouseTheme = null;
     verifiedClassValue = '';
     pilotRecords = { byShip: {}, playedCount: 0, totalBestScore: 0 };
     el.studentIdInput.value = '';
     el.loginError.textContent = '';
     el.gameOverModal.classList.remove('active');
     el.boardModal.classList.remove('active');
+    engine.setHouseColor(null);
     engine.setMode('hangar');
+    selectShip(currentShipNum);
     updateShipCardRecords();
     updateSelectedShipPb();
     closeHangarGate();
@@ -651,7 +740,9 @@
     // Teacher URL preview mode enters Hangar immediately without Sheet deny gate
     if (urlMode) {
       verifiedStudentId = id;
+      verifiedStudentName = urlName || 'Alexander Christopher Wong';
       verifiedClassValue = urlMode === 'standard' ? '6A1' : '2A1';
+      applyHouseColorToEngine(urlHouse || 'red');
       setGradeMode(urlMode, urlMode === 'standard' ? 'P4–P6' : 'P1–P3', 'Preview Mode', true);
       hbBand = currentGradeMode;
       updateHomeBoardTabs();
@@ -704,7 +795,11 @@
 
     if (!res.found) {
       verifiedStudentId = '';
+      verifiedStudentName = '';
+      verifiedHouse = '';
+      verifiedHouseTheme = null;
       verifiedClassValue = '';
+      engine.setHouseColor(null);
       setVerifyState(
         'denied',
         'ACCESS DENIED',
@@ -714,20 +809,24 @@
       return;
     }
 
-    // Verified! Pull all scores so every ship card shows the pilot's Personal Best!
+    // Verified! Apply student name, grade, and HOUSE COLOR (recolors spacecraft!)
     verifiedStudentId = res.studentId || id;
+    verifiedStudentName = res.studentName || '';
     verifiedClassValue = res.classValue || '';
+    applyHouseColorToEngine(res.house || '');
     const modeName = res.mode === 'standard' ? 'Standard Mode' : 'Beginner Mode';
     const clsPart = verifiedClassValue ? ` (${verifiedClassValue})` : '';
     const gLabel = res.grade ? `P${res.grade}` : res.mode === 'standard' ? 'P4–P6' : 'P1–P3';
-    setGradeMode(res.mode, gLabel, `Ready for launch · ${gLabel}${clsPart} (${modeName})`, true);
+    const housePart = verifiedHouseTheme ? ` · ${verifiedHouseTheme.label} House` : '';
+    setGradeMode(res.mode, gLabel, `Ready for launch · ${gLabel}${clsPart}${housePart} (${modeName})`, true);
     hbBand = res.mode;
     updateHomeBoardTabs();
 
-    setVerifyState('loading', 'Loading Pilot Profile...', `Fetching personal records for ${verifiedStudentId}`);
+    setVerifyState('loading', 'Loading Pilot Profile...', `Fetching personal records for ${verifiedStudentName || verifiedStudentId}`);
     await refreshScoresCache();
 
-    setVerifyState('granted', 'WELCOME, PILOT ' + verifiedStudentId, `${gLabel}${clsPart} · ${modeName}`);
+    const welcomeName = verifiedStudentName ? `${verifiedStudentName} (${verifiedStudentId})` : verifiedStudentId;
+    setVerifyState('granted', 'WELCOME, ' + welcomeName, `${gLabel}${clsPart}${housePart} · ${modeName}`);
     audio.playTierUp();
     setTimeout(() => {
       enterHangar(true);
@@ -736,10 +835,17 @@
 
   async function handleGameOver(summary) {
     const studentId = verifiedStudentId || getCleanStudentId() || 'guest';
-    const def = ships.find((s) => s.num === summary.ship) || ships[0];
+    const studentName = verifiedStudentName || '';
+    const house = verifiedHouse || '';
+    const def =
+      window.STARWARP_SHIPS.getEffectiveDef
+        ? window.STARWARP_SHIPS.getEffectiveDef(summary.ship, verifiedHouseTheme)
+        : ships.find((s) => s.num === summary.ship) || ships[0];
 
     el.goShipBadge.textContent = `#${def.num} ${def.name}`;
-    el.goPlayerLabel.textContent = `Pilot ${studentId} · ${currentGradeLabel}`;
+    const nameLabel = studentName ? `${studentName} (${studentId})` : `Pilot ${studentId}`;
+    const houseLabel = verifiedHouseTheme ? ` · ${verifiedHouseTheme.label} House` : '';
+    el.goPlayerLabel.textContent = `${nameLabel}${houseLabel} · ${currentGradeLabel}`;
     el.goScore.textContent = summary.score.toLocaleString();
     el.goMaxMult.textContent = summary.maxMultiple;
     el.goCorrect.textContent = String(summary.correctCount);
@@ -753,6 +859,8 @@
 
     const payload = {
       studentId,
+      studentName,
+      house,
       ship: summary.ship,
       score: summary.score,
       maxMultiple: summary.maxMultiple,
@@ -797,6 +905,8 @@
       }
     }
 
+    renderHouseTotalsStrip(el.modalHouseTotals);
+
     const filterNum = boardFilter !== 'all' ? Number(boardFilter) : null;
     const rows = cachedScores
       .filter((r) => rowMatchesBand(r, modalBand) && (!filterNum || Number(r.ship) === filterNum))
@@ -806,7 +916,7 @@
     const pb = sheet.getPersonalBest(rows, currentId);
     if (pb && currentId) {
       el.pbBanner.style.display = 'flex';
-      el.pbId.textContent = currentId;
+      el.pbId.textContent = verifiedStudentName ? `${verifiedStudentName} (${currentId})` : currentId;
       el.pbScore.textContent = pb.score.toLocaleString();
       el.pbDetail.textContent = `Ship #${pb.ship} · ${pb.maxMultiple}`;
     } else {
@@ -815,7 +925,7 @@
 
     if (!rows.length) {
       const bandLabel = modalBand === 'beginner' ? 'P1–P3' : 'P4–P6';
-      el.boardBody.innerHTML = `<tr><td colspan="7" class="empty-state">No ${bandLabel} scores yet. Launch a mission to claim Rank #1!</td></tr>`;
+      el.boardBody.innerHTML = `<tr><td colspan="9" class="empty-state">No ${bandLabel} scores yet. Launch a mission to claim Rank #1!</td></tr>`;
       return;
     }
 
@@ -824,16 +934,26 @@
       .map((r, i) => {
         const rank = i + 1;
         const rankCls = rank <= 3 ? ` r${rank}` : '';
+        const hTheme = sheet.resolveHouse(r.house);
         const isMe =
           currentId &&
           String(r.studentId).trim().toLowerCase() === currentId.toLowerCase();
         const shipDef = ships.find((s) => s.num === Number(r.ship));
         const shipLabel = shipDef ? `#${shipDef.num} ${shipDef.name}` : `#${r.ship}`;
+        const nameText = r.studentName || '—';
+        const isLong = nameText.length > 18;
+        const houseLabel = hTheme ? hTheme.label : r.house || '—';
+        const rowCls = (hTheme ? 'house-row' : '') + (isMe ? ' me-row' : '');
+        const rowStyle = hTheme
+          ? ` style="background:${hTheme.bg};color:${hTheme.text};text-shadow:${hTheme.textShadow};"`
+          : '';
         return `
-          <tr class="${isMe ? 'me-row' : ''}">
+          <tr class="${rowCls.trim()}"${rowStyle}>
             <td><span class="rank-badge${rankCls}">${rank}</span></td>
-            <td>${escapeHtml(r.studentId)}</td>
-            <td style="color:${shipDef ? shipDef.glow : '#e0f2fe'};font-weight:700;">${escapeHtml(shipLabel)}</td>
+            <td><strong>${escapeHtml(r.studentId)}</strong></td>
+            <td class="name-cell"><div class="name-flex${isLong ? ' long-name' : ''}" title="${escapeHtml(nameText)}">${escapeHtml(nameText)}</div></td>
+            <td><span class="house-chip-inline">${escapeHtml(houseLabel)}</span></td>
+            <td><span class="ship-cell-badge">${escapeHtml(shipLabel)}</span></td>
             <td><strong>${Number(r.score).toLocaleString()}</strong></td>
             <td>${escapeHtml(r.maxMultiple)}</td>
             <td>${Number(r.bestStreak)}×</td>
@@ -845,7 +965,7 @@
   }
 
   async function loadScoreboard() {
-    el.boardBody.innerHTML = '<tr><td colspan="7" class="empty-state">Loading scores...</td></tr>';
+    el.boardBody.innerHTML = '<tr><td colspan="9" class="empty-state">Loading scores...</td></tr>';
     const meta = await refreshScoresCache();
     renderModalScoreboard(meta);
   }

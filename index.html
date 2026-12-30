@@ -21,17 +21,17 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=8.0" />
+  <link rel="stylesheet" href="./styles.css?v=8.1" />
 </head>
 <body>
   <!-- DEVELOPER ENTERING LOGO SPLASH (C.M.S. ARCADE) -->
   <div id="splashScreen" class="splash-screen" role="presentation" aria-label="C.M.S. Arcade">
-    <img src="./assets/entering-logo.jpg?v=8.0" alt="C.M.S. Arcade" class="splash-logo" />
+    <img src="./assets/entering-logo.jpg?v=8.1" alt="C.M.S. Arcade" class="splash-logo" />
   </div>
 
   <!-- GAME COVER POSTER + PRESS TO START (shown after CMS logo fades out!) -->
   <div id="posterScreen" class="poster-screen" role="button" tabindex="0" aria-label="Starship Multiply Galaxy Run — Press to Start">
-    <img src="./assets/cover-poster.jpg?v=8.0" alt="Starship Multiply: Galaxy Run" class="poster-img" />
+    <img src="./assets/cover-poster.jpg?v=8.1" alt="Starship Multiply: Galaxy Run" class="poster-img" />
     <div class="poster-bottom-bar">
       <button id="pressStartBtn" class="press-start-btn" type="button">
         <span class="ps-glow"></span>
@@ -89,7 +89,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v8.0</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v8.1</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -132,14 +132,16 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Mission Hangar · v8.0</div>
+        <div class="subtitle">Mission Hangar · v8.1</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
         <div class="pilot-id-block">
           <span class="pilot-kicker">PILOT</span>
           <strong id="pilotIdText" class="pilot-id">—</strong>
+          <span id="pilotNameText" class="pilot-name-line" style="display:none;"></span>
         </div>
+        <span id="pilotHouseBadge" class="house-badge-pill" style="display:none;">HOUSE</span>
         <span id="pilotGradePill" class="grade-badge found">P1–P3</span>
         <div class="pilot-mini-stat">
           <span class="k">SHIPS</span>
@@ -159,7 +161,7 @@
       </div>
     </header>
 
-    <!-- Homepage Top 10 Honor Board (P1-P3 vs P4-P6 separated, synced to chosen multiple!) -->
+    <!-- Homepage Top 10 Honor Board (widened: ID, Name, House Color, Score + House Points!) -->
     <aside id="homeBoardPanel" class="home-board interactive" aria-label="Top 10 Leaderboard">
       <div class="hb-header">
         <div>
@@ -168,9 +170,17 @@
         </div>
         <button id="hbRefreshBtn" class="hb-refresh" type="button" aria-label="Refresh Honor Roll">↻</button>
       </div>
+      <div id="hbHouseTotals" class="house-totals-strip" aria-label="Total House Points"></div>
       <div class="hb-tabs" role="tablist">
         <button id="hbTabBeg" class="hb-tab active" type="button" data-band="beginner">P1–P3</button>
         <button id="hbTabStd" class="hb-tab" type="button" data-band="standard">P4–P6</button>
+      </div>
+      <div class="hb-col-head" aria-hidden="true">
+        <span>#</span>
+        <span>ID</span>
+        <span>Name</span>
+        <span class="hb-ch-house">House</span>
+        <span class="hb-ch-score">Score</span>
       </div>
       <ol id="hbList" class="hb-list">
         <li class="hb-empty">Loading...</li>
@@ -300,6 +310,8 @@
         </div>
       </div>
 
+      <div id="modalHouseTotals" class="house-totals-strip modal-strip" aria-label="Total House Points"></div>
+
       <div class="board-band-tabs" role="tablist" aria-label="Grade Group">
         <button class="filter-chip active" type="button" data-modal-band="beginner">P1–P3 · Beginner</button>
         <button class="filter-chip" type="button" data-modal-band="standard">P4–P6 · Standard</button>
@@ -318,6 +330,8 @@
             <tr>
               <th>Rank</th>
               <th>Student ID</th>
+              <th>Name</th>
+              <th>House</th>
               <th>Ship</th>
               <th>Score</th>
               <th>Highest</th>
@@ -326,7 +340,7 @@
             </tr>
           </thead>
           <tbody id="boardBody">
-            <tr><td colspan="7" class="empty-state">Loading scores...</td></tr>
+            <tr><td colspan="9" class="empty-state">Loading scores...</td></tr>
           </tbody>
         </table>
       </div>
@@ -335,8 +349,8 @@
         <summary>Teacher Setup · Google Sheet Connection</summary>
         <div style="font-size:12px;color:#94a3b8;line-height:1.45;">
           Target Sheet ID: <code>1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY</code> (Year
-          <code>26-27</code> Col A · Student ID Col B · Grade Col E). Deploy updated
-          <code>apps-script/Code.gs</code> as a Web App and verify your <code>/exec</code> URL:
+          <code>26-27</code> Col A · Student ID Col B · Name Col C/D · Grade Col E · House Color Col F).
+          Deploy updated <code>apps-script/Code.gs</code> (v5) as a Web App and verify your <code>/exec</code> URL:
         </div>
         <input
           id="sheetUrlInput"
@@ -357,12 +371,12 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=8.0"></script>
-  <script src="./config.js?v=8.0"></script>
-  <script src="./audio.js?v=8.0"></script>
-  <script src="./sheet.js?v=8.0"></script>
-  <script src="./ships.js?v=8.0"></script>
-  <script src="./game.js?v=8.0"></script>
-  <script src="./app.js?v=8.0"></script>
+  <script src="./lib/three.min.js?v=8.1"></script>
+  <script src="./config.js?v=8.1"></script>
+  <script src="./audio.js?v=8.1"></script>
+  <script src="./sheet.js?v=8.1"></script>
+  <script src="./ships.js?v=8.1"></script>
+  <script src="./game.js?v=8.1"></script>
+  <script src="./app.js?v=8.1"></script>
 </body>
 </html>

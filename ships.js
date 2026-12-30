@@ -613,8 +613,21 @@
     parent.add(glint);
   }
 
-  function buildShipMesh(shipNum) {
-    const def = SHIP_DEFS.find((s) => s.num === shipNum) || SHIP_DEFS[0];
+  function getEffectiveDef(shipNum, houseTheme) {
+    const base = SHIP_DEFS.find((s) => s.num === shipNum) || SHIP_DEFS[0];
+    if (!houseTheme || !houseTheme.primary) return base;
+    return {
+      ...base,
+      primary: houseTheme.primary,
+      secondary: houseTheme.secondary || base.secondary,
+      accent: houseTheme.accent || base.accent,
+      glow: houseTheme.glow || base.glow,
+      cockpit: houseTheme.cockpit || base.cockpit,
+    };
+  }
+
+  function buildShipMesh(shipNum, houseTheme) {
+    const def = getEffectiveDef(shipNum, houseTheme);
     const root = new THREE.Group();
     const flames = [];
     const spinners = [];
@@ -1170,6 +1183,7 @@
 
   window.STARWARP_SHIPS = {
     DEFS: SHIP_DEFS,
+    getEffectiveDef,
     buildShipMesh,
   };
 })();
