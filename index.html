@@ -21,7 +21,7 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=16.1" />
+  <link rel="stylesheet" href="./styles.css?v=17.0" />
 </head>
 <body>
   <!-- PHONE PORTRAIT ROTATE PROMPT (only visible on narrow portrait mobile phones) -->
@@ -106,7 +106,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v16.1</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v17.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -150,7 +150,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Hall of Armor · v16.1</div>
+        <div class="subtitle">Hall of Armor · v17.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -221,7 +221,12 @@
         <div id="shipGrid" class="ship-grid" role="group" aria-label="Choose Battleship Number 2 to 9 or Ultimate Ship X"></div>
 
         <div class="hangar-launch-bar">
-          <div class="pilot-hint-text" id="gradeCheckBadge">Ready for launch · Select a ship</div>
+          <div class="launch-custom-slot">
+            <div class="pilot-hint-text" id="gradeCheckBadge">Ready for launch · Select a ship</div>
+            <button id="openCustomLabBtn" class="btn btn-custom-compact" type="button">
+              CUSTOM BAY
+            </button>
+          </div>
           <button id="launchBtn" class="btn btn-primary launch-mission-btn" type="button">
             LAUNCH MISSION ▶
           </button>
@@ -589,13 +594,70 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=16.1"></script>
-  <script src="./config.js?v=16.1"></script>
-  <script src="./audio.js?v=16.1"></script>
-  <script src="./sheet.js?v=16.1"></script>
-  <script src="./ships.js?v=16.1"></script>
-  <script src="./multiplayer.js?v=16.1"></script>
-  <script src="./game.js?v=16.1"></script>
-  <script src="./app.js?v=16.1"></script>
+  <!-- CUSTOM BAY: LIVE 3D ASSEMBLY LAB (bottom drawer so giant 3D Bay 11 ship rotates cleanly above!) -->
+  <div id="customBayModal" class="custom-lab-backdrop" role="dialog" aria-modal="true" aria-label="Custom Bay Assembly Lab">
+    <div class="custom-lab-top">
+      <div class="custom-lab-title">
+        <span class="mr-eyebrow">★ CUSTOM BAY · 56 PARTS ★</span>
+        <h2>SHIP ASSEMBLY LAB</h2>
+      </div>
+      <div class="custom-lab-stats">
+        <span id="customOwnedBadge" class="custom-stat-pill">4 / 56 PARTS</span>
+        <span id="customDustBadge" class="custom-stat-pill dust">✦ 0 DUST</span>
+        <button id="customTestDropBtn" class="btn btn-amber btn-sm" type="button" style="display:none;">TEST CRATE</button>
+        <button id="customCloseBtn" class="btn btn-icon" type="button" aria-label="Close Lab">✕</button>
+      </div>
+    </div>
+
+    <div class="custom-lab-drawer">
+      <div class="custom-slot-tabs" role="tablist" aria-label="Ship Part Slot">
+        <button class="custom-slot-tab active" type="button" data-slot="hull">HULL</button>
+        <button class="custom-slot-tab" type="button" data-slot="wings">WINGS</button>
+        <button class="custom-slot-tab" type="button" data-slot="engine">ENGINE</button>
+        <button class="custom-slot-tab" type="button" data-slot="aura">AURA / POD</button>
+      </div>
+      <div id="customPartsGrid" class="custom-parts-grid"></div>
+      <div class="custom-lab-footer">
+        <span id="customHintText" class="custom-hint-text">Tap any owned part to swap LIVE on Bay 11! Locked parts drop daily or craft with Star Dust.</span>
+        <button id="customEquipFlyBtn" class="btn btn-primary" type="button">SAVE &amp; FLY CUSTOM ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAILY SUPPLY CRATE DROP MODAL -->
+  <div id="dailyDropModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Daily Supply Crate">
+    <div class="modal-card daily-drop-card">
+      <div id="dropEyebrow" class="mr-eyebrow">★ DAILY SUPPLY CRATE ★</div>
+      <h2 id="dropTitle">COMPONENT UNLOCKED!</h2>
+      <div id="dropCrateStage" class="drop-crate-stage">
+        <button id="dropOpenBtn" class="drop-crate-box" type="button">
+          <div class="crate-icon">📦</div>
+          <span>TAP TO OPEN CRATE</span>
+        </button>
+        <div id="dropRevealWrap" class="drop-reveal-wrap" style="display:none;">
+          <div id="dropRarityBadge" class="drop-rarity-badge">COMMON</div>
+          <img id="dropPartThumb" class="drop-part-thumb" alt="Dropped component" />
+          <div id="dropPartName" class="drop-part-name">Scout Dart</div>
+          <div id="dropPartSlot" class="drop-part-slot">HULL · NEW!</div>
+          <div id="dropDustNote" class="drop-dust-note" style="display:none;"></div>
+        </div>
+      </div>
+      <div id="dropOddsHint" class="drop-odds-hint">S4: 80% Epic / 20% Legendary · S3: 80% Rare / 20% Epic · New Record upgrades drop!</div>
+      <div class="modal-actions mr-actions" id="dropActions" style="display:none;">
+        <button id="dropCloseBtn" class="btn" type="button">Later</button>
+        <button id="dropEquipBtn" class="btn btn-primary" type="button">EQUIP &amp; VIEW LAB ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./lib/three.min.js?v=17.0"></script>
+  <script src="./config.js?v=17.0"></script>
+  <script src="./audio.js?v=17.0"></script>
+  <script src="./sheet.js?v=17.0"></script>
+  <script src="./ships.js?v=17.0"></script>
+  <script src="./custom-parts.js?v=17.0"></script>
+  <script src="./multiplayer.js?v=17.0"></script>
+  <script src="./game.js?v=17.0"></script>
+  <script src="./app.js?v=17.0"></script>
 </body>
 </html>

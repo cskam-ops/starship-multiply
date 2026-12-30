@@ -2032,9 +2032,10 @@
       this.armoryBayMap = {};
       this.hangarBeacons = [];
 
-      const ARMORY_SLOTS = [2, 3, 4, 5, 10, 6, 7, 8, 9]; // 10 = Ultimate Challenge Ship X (grand centerpiece!)
-      const ARMORY_RADIUS = 16.5;
-      const ARMORY_STEP_RAD = (19 * Math.PI) / 180; // -76° .. 0° .. +76°
+      const ARMORY_SLOTS = [2, 3, 4, 5, 10, 11, 6, 7, 8, 9]; // 10 = Unit X, 11 = Custom Bay!
+      const ARMORY_CENTER_IDX = (ARMORY_SLOTS.length - 1) / 2; // 4.5
+      const ARMORY_RADIUS = 17.8;
+      const ARMORY_STEP_RAD = (17.5 * Math.PI) / 180; // symmetric curve around center
 
       // Reflective glossy curved floor (live-tinted by House Color / Teacher Purple!)
       const makeArmoryFloorTex = () => {
@@ -2411,11 +2412,13 @@
       };
       this.bayHitTargets = [];
 
-      // Build all 9 side-by-side armored garage bays curving in a smooth semi-circle!
+      // Build all side-by-side armored garage bays curving in a smooth semi-circle!
       ARMORY_SLOTS.forEach((shipNum, slotIdx) => {
         const isUlt = shipNum === 10;
-        const glyph = isUlt ? 'X' : String(shipNum);
-        const yaw = (slotIdx - 4) * ARMORY_STEP_RAD;
+        const isCustom = shipNum === 11;
+        const isSpecial = isUlt || isCustom;
+        const glyph = isUlt ? 'X' : isCustom ? 'C' : String(shipNum);
+        const yaw = (slotIdx - ARMORY_CENTER_IDX) * ARMORY_STEP_RAD;
         const bx = Math.sin(yaw) * ARMORY_RADIUS;
         const bz = -Math.cos(yaw) * ARMORY_RADIUS;
 
@@ -2423,9 +2426,9 @@
         bay.position.set(bx, 0, bz);
         bay.rotation.y = -yaw;
 
-        const innerW = isUlt ? 5.25 : 4.55;
-        const bayH = isUlt ? 6.25 : 5.45;
-        const bayD = isUlt ? 4.4 : 3.9;
+        const innerW = isSpecial ? 5.15 : 4.5;
+        const bayH = isSpecial ? 6.15 : 5.45;
+        const bayD = isSpecial ? 4.35 : 3.9;
 
         // Back wall with HUGE luminous bay number / X inside iconic Hall of Armor frame!
         const backMat = new THREE.MeshBasicMaterial({
@@ -2509,11 +2512,13 @@
 
         // Docked 3D ship displayed proudly inside this bay!
         const shipHolder = new THREE.Group();
-        const shipScale = isUlt ? 0.72 : 0.66;
+        const shipScale = isSpecial ? 0.72 : 0.66;
         shipHolder.scale.set(shipScale, shipScale, shipScale);
         shipHolder.position.set(0, 0.55, 0.25);
         shipHolder.rotation.set(0.14, 0.28, 0);
-        const dockedShipData = shipsApi.buildShipMesh(shipNum, this.houseTheme);
+        const dockedShipData = isCustom && window.STARWARP_CUSTOM
+          ? window.STARWARP_CUSTOM.buildCustomShipMesh(this.customEquipped, this.houseTheme)
+          : shipsApi.buildShipMesh(shipNum, this.houseTheme);
         shipHolder.add(dockedShipData.root);
         bay.add(shipHolder);
 
@@ -2630,6 +2635,7 @@
           slotIdx,
           yaw,
           isUlt,
+          isCustom,
           group: bay,
           backMat,
           plaqueMat,
@@ -2657,10 +2663,10 @@
 
       // Tall double-bar glowing vertical LED pillars BETWEEN every bay (iconic Iron Man look!)
       for (let p = 0; p <= ARMORY_SLOTS.length; p++) {
-        const pyaw = (p - 4.5) * ARMORY_STEP_RAD;
+        const pyaw = (p - (ARMORY_CENTER_IDX + 0.5)) * ARMORY_STEP_RAD;
         const px = Math.sin(pyaw) * (ARMORY_RADIUS - 0.85);
         const pz = -Math.cos(pyaw) * (ARMORY_RADIUS - 0.85);
-        const isCenterPair = p === 4 || p === 5;
+        const isCenterPair = p === 4 || p === 5 || p === 6;
 
         const pilGroup = new THREE.Group();
         pilGroup.position.set(px, 1.35, pz);
@@ -2708,8 +2714,8 @@
 
       // Inlaid radial floor runway guide strips leading from the center hub out to every bay!
       ARMORY_SLOTS.forEach((shipNum, slotIdx) => {
-        const yaw = (slotIdx - 4) * ARMORY_STEP_RAD;
-        const isCenter = shipNum === 10;
+        const yaw = (slotIdx - ARMORY_CENTER_IDX) * ARMORY_STEP_RAD;
+        const isCenter = shipNum === 10 || shipNum === 11;
         const stripGroup = new THREE.Group();
         stripGroup.rotation.y = -yaw;
         const baseTrack = new THREE.Mesh(
@@ -2747,10 +2753,10 @@
       // Curved steel stanchion bollards & thin glowing museum barrier rail in front of bays
       const bollardGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.45, 10);
       const bollardCapGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.06, 10);
-      const bollardMat = new THREE.MeshPhongMaterial({ color: 0x1e293b, shininess: 90, specular: 0xe2e8f0 });
+      const bollardMat = new THREE.MeshPhongMaterial({ color: 0x1e293b, shininess: 48, specular: 0x64748b });
       const railPoints = [];
       for (let b = 0; b <= ARMORY_SLOTS.length; b++) {
-        const byaw = (b - 4.5) * ARMORY_STEP_RAD;
+        const byaw = (b - (ARMORY_CENTER_IDX + 0.5)) * ARMORY_STEP_RAD;
         const rx = Math.sin(byaw) * 12.6;
         const rz = -Math.cos(byaw) * 12.6;
         const bol = new THREE.Mesh(bollardGeo, bollardMat);
@@ -3302,15 +3308,15 @@
           if (b.plaqueMat && m.makePlaqueTex) {
             if (b.plaqueMat.map) b.plaqueMat.map.dispose();
             b.plaqueMat.map = m.makePlaqueTex(
-              b.isUlt ? 'CHALLENGE' : 'MULTIPLE',
+              b.isUlt ? 'CHALLENGE' : b.isCustom ? 'CUSTOM BAY' : 'MULTIPLE',
               b.glyph,
-              b.isUlt,
+              b.isUlt || b.isCustom,
               {
-                plaqueBg: b.isUlt ? 'rgba(32, 8, 58, 0.94)' : 'rgba(6, 12, 22, 0.94)',
-                plaqueBorder: b.isUlt ? '#fde047' : t.frameHex,
-                plaqueTop: b.isUlt ? '#fde047' : t.passBright,
-                plaqueNum: b.isUlt ? '#fef9c3' : '#f8fafc',
-                plaqueGlow: b.isUlt ? '#e879f9' : t.passBright,
+                plaqueBg: b.isUlt ? 'rgba(32, 8, 58, 0.94)' : b.isCustom ? 'rgba(8, 36, 52, 0.94)' : 'rgba(6, 12, 22, 0.94)',
+                plaqueBorder: b.isUlt ? '#fde047' : b.isCustom ? '#22d3ee' : t.frameHex,
+                plaqueTop: b.isUlt ? '#fde047' : b.isCustom ? '#67e8f9' : t.passBright,
+                plaqueNum: b.isUlt ? '#fef9c3' : b.isCustom ? '#e0f2fe' : '#f8fafc',
+                plaqueGlow: b.isUlt ? '#e879f9' : b.isCustom ? '#38bdf8' : t.passBright,
               }
             );
             b.plaqueMat.needsUpdate = true;
@@ -3466,12 +3472,32 @@
       audio.playLaunch();
     }
 
+    setCustomEquipped(eq) {
+      this.customEquipped = eq ? Object.assign({}, eq) : null;
+      const b11 = this.armoryBayMap && this.armoryBayMap[11];
+      if (b11 && b11.shipHolder && window.STARWARP_CUSTOM) {
+        if (b11.shipData && b11.shipData.root) b11.shipHolder.remove(b11.shipData.root);
+        b11.shipData = window.STARWARP_CUSTOM.buildCustomShipMesh(this.customEquipped, this.houseTheme);
+        b11.shipHolder.add(b11.shipData.root);
+        this._applyBaySilhouette(b11);
+      }
+      if (this.selectedShipNum === 11 && window.STARWARP_CUSTOM) {
+        if (this.shipData) this.shipContainer.remove(this.shipData.root);
+        this.shipData = window.STARWARP_CUSTOM.buildCustomShipMesh(this.customEquipped, this.houseTheme);
+        this.shipContainer.add(this.shipData.root);
+      }
+    }
+
     setShip(shipNum) {
       this.selectedShipNum = shipNum;
       if (shipNum >= 2 && shipNum <= 9) this.classicShipNum = shipNum;
 
       if (this.shipData) this.shipContainer.remove(this.shipData.root);
-      this.shipData = shipsApi.buildShipMesh(shipNum, this.houseTheme);
+      if (shipNum === 11 && window.STARWARP_CUSTOM) {
+        this.shipData = window.STARWARP_CUSTOM.buildCustomShipMesh(this.customEquipped, this.houseTheme);
+      } else {
+        this.shipData = shipsApi.buildShipMesh(shipNum, this.houseTheme);
+      }
       this.shipContainer.add(this.shipData.root);
 
       const bay = this.armoryBayMap && this.armoryBayMap[shipNum];
@@ -3612,10 +3638,13 @@
     }
 
     /** Renders a crisp transparent 128x96 PNG snapshot of any House-colored 3D ship (ZERO extra WebGL contexts!) */
-    getShipThumbDataUrl(shipNum, houseName) {
-      const sNum = Number(shipNum) === 0 ? 0 : Number(shipNum) === 10 ? 10 : Math.max(2, Math.min(9, Number(shipNum) || 2));
+    getShipThumbDataUrl(shipNum, houseName, customParts) {
+      const sNum = Number(shipNum) === 0 ? 0 : Number(shipNum) === 11 ? 11 : Number(shipNum) === 10 ? 10 : Math.max(2, Math.min(9, Number(shipNum) || 2));
       const hKey = String(houseName || 'Blue').trim().toLowerCase();
-      const cacheKey = `${sNum}_${hKey}`;
+      const partsHash = sNum === 11 && window.STARWARP_CUSTOM
+        ? window.STARWARP_CUSTOM.hashEquipped(customParts || this.customEquipped)
+        : '';
+      const cacheKey = `${sNum}_${hKey}_${partsHash}`;
       if (this._shipThumbCache && this._shipThumbCache[cacheKey]) {
         return this._shipThumbCache[cacheKey];
       }
@@ -3649,7 +3678,9 @@
         const hTheme = this._houseThemeForName(houseName);
         const built = sNum === 0 && shipsApi.buildSupportDroneMesh
           ? shipsApi.buildSupportDroneMesh()
-          : shipsApi.buildShipMesh(sNum, hTheme);
+          : sNum === 11 && window.STARWARP_CUSTOM
+            ? window.STARWARP_CUSTOM.buildCustomShipMesh(customParts || this.customEquipped, hTheme)
+            : shipsApi.buildShipMesh(sNum, hTheme);
         if (built.flames) {
           built.flames.forEach((f) => {
             if (f.outer) f.outer.visible = false;
@@ -3762,7 +3793,9 @@
           const hTheme = this._houseThemeForName(p.house);
           const built = wantDrone && shipsApi.buildSupportDroneMesh
             ? shipsApi.buildSupportDroneMesh()
-            : shipsApi.buildShipMesh(shipNum, hTheme);
+            : shipNum === 11 && window.STARWARP_CUSTOM
+              ? window.STARWARP_CUSTOM.buildCustomShipMesh(p.customParts, hTheme)
+              : shipsApi.buildShipMesh(shipNum, hTheme);
           const holder = new THREE.Group();
           holder.add(built.root);
           const sc = wantDrone ? 0.72 : shipNum === 10 ? 0.72 : 0.78;
@@ -3874,8 +3907,11 @@
       this.gameMode = 'challenge'; // Purple Void aesthetic!
       this.shipContainer.scale.set(1, 1, 1);
 
+      if (opts.customParts) {
+        this.setCustomEquipped(opts.customParts);
+      }
       if (opts.shipNum) {
-        this.classicShipNum = opts.shipNum === 10 ? this.classicShipNum : opts.shipNum;
+        this.classicShipNum = opts.shipNum === 10 || opts.shipNum === 11 ? this.classicShipNum : opts.shipNum;
         this.setShip(opts.shipNum);
       }
 
@@ -3965,10 +4001,10 @@
     startGame(startStepOverride, gameMode) {
       this.stopMultiplayerGame();
       this.gameMode = gameMode === 'challenge' ? 'challenge' : 'classic';
-      // Always pilot Ultimate Flagship Omega-X (10) in Challenge Mode!
-      if (this.gameMode === 'challenge') {
+      // Always pilot Omega-X (10) in Challenge Mode unless player chose their own Custom Ship (11)!
+      if (this.gameMode === 'challenge' && this.selectedShipNum !== 11) {
         this.setShip(10);
-      } else if (this.selectedShipNum === 10) {
+      } else if (this.gameMode !== 'challenge' && this.selectedShipNum === 10) {
         this.setShip(this.classicShipNum || 2);
       }
       const startStep = Math.max(1, Number(startStepOverride) || 1);
