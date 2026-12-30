@@ -3255,4 +3255,96 @@ body {
   gap: 8px;
 }
 
+/* ================= v14.1: PHONE AUTO-LANDSCAPE PROMPT & COMPACT LANDSCAPE POLISH ================= */
+.rotate-prompt {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.96), rgba(2, 6, 23, 0.99));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.rotate-prompt.dismissed {
+  display: none !important;
+}
+
+.rotate-card {
+  width: min(340px, 90vw);
+  text-align: center;
+  padding: 28px 22px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.94), rgba(6, 12, 24, 0.98));
+  border: 2px solid rgba(96, 165, 250, 0.65);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 32px rgba(59, 130, 246, 0.25);
+}
+
+.rotate-icon {
+  display: inline-flex;
+  margin-bottom: 12px;
+  animation: rotatePhoneTilt 2.2s ease-in-out infinite;
+}
+
+@keyframes rotatePhoneTilt {
+  0%, 20% { transform: rotate(0deg); }
+  50%, 75% { transform: rotate(-90deg); }
+  95%, 100% { transform: rotate(0deg); }
+}
+
+.rotate-card h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.rotate-card p {
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+.rotate-btn {
+  min-width: 180px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .rotate-prompt:not(.dismissed) {
+    display: flex;
+  }
+}
+
+/* Compact phone landscape polish so 844x390 / 667x375 fits cleanly */
+@media (max-height: 500px) and (orientation: landscape) {
+  #hangarScreen .top-bar {
+    padding: 6px 12px;
+  }
+  #hangarScreen .brand h1 {
+    font-size: 15px;
+  }
+  #hangarScreen .hangar-deck {
+    padding: 8px 10px;
+  }
+  #hangarScreen .ship-chip {
+    padding: 4px 2px;
+  }
+  #hangarScreen .launch-mission-btn {
+    min-height: 42px;
+    min-width: 190px;
+    font-size: 14px;
+    padding: 8px 20px;
+  }
+  #hudScreen .mission-equation {
+    font-size: 22px;
+  }
+}
+
+
 

@@ -2117,6 +2117,29 @@
     window.addEventListener(evt, startHangarAudioOnce, { passive: true });
   });
 
+  // Auto-landscape support for mobile phones:
+  // - Android Chrome/PWA: locks directly to landscape via Screen Orientation API on first tap.
+  // - iPhone Safari: Apple blocks programmatic orientation lock, so CSS shows the sleek #rotatePrompt card.
+  function tryLockLandscape() {
+    const isPhoneSize = Math.min(window.innerWidth, window.innerHeight) <= 760;
+    if (!isPhoneSize) return;
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  }
+  const rotatePromptEl = document.getElementById('rotatePrompt');
+  const rotateDismissBtn = document.getElementById('rotateDismissBtn');
+  if (rotateDismissBtn && rotatePromptEl) {
+    rotateDismissBtn.addEventListener('click', () => {
+      rotatePromptEl.classList.add('dismissed');
+      tryLockLandscape();
+    });
+  }
+  window.addEventListener('pointerdown', tryLockLandscape, { once: true, passive: true });
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 140);
+  });
+
   initSplash();
   buildShipGrid();
   buildBoardFilters();

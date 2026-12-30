@@ -18,9 +18,8 @@ window.STARWARP_CONFIG = {
   STANDARD_SPEED_FACTOR: 1.0, // Primary 4-6: normal speed
   SECTOR_SPEED_FACTORS: [1.0, 1.1, 1.21, 1.28], // G1(1-10): 1x, G2(11-20): +10%, G3(21-30): +21%, G4(31+): +28%
   CHALLENGE_SPEED_FACTORS: [1.1, 1.15, 1.2, 1.25], // S1(1-10): 1.1x, S2(11-20): 1.15x, S3(21-30): 1.2x, S4(31+): 1.25x
-  // Firebase Realtime Database URL for live classroom multiplayer (free Spark tier, up to 100 concurrent iPads)
-  // Leave blank to run in Built-in Classroom Demo / Simulated Fleet mode until connected.
-  FIREBASE_DB_URL: '',
+  // Live Firebase Realtime Database URL for classroom multiplayer (Singapore asia-southeast1)
+  FIREBASE_DB_URL: 'https://starship-multiply-default-rtdb.asia-southeast1.firebasedatabase.app',
   MP_MAX_PLAYERS: 50,
   MP_STAGES: [
     { id: 1, code: 'M1', name: 'M1 · Nebula Vanguard', qFrom: 1, qTo: 10, lanes: 6, speedMult: 1.0, aMin: 2, aMax: 9, bMin: 2, bMax: 9, minMeteors: 3, maxMeteors: 5, allowIce: false, allowFire: false },
