@@ -2071,15 +2071,26 @@
       };
 
       // Backlit slatted tech rear panel with HUGE glowing bay number (2..9) or X painted straight behind each ship!
-      const makeBayBackTex = (glyph, isUlt, tintHex, frameHex) => {
+      // Passed bays blaze brightly in House Color; unpassed open bays stay calm silver-white; locked bays dim behind the 3D silhouette.
+      const makeBayBackTex = (glyph, isUlt, tintHex, frameHex, passedCfg) => {
+        const isPassed = Boolean(passedCfg && passedCfg.passed);
+        const isLocked = Boolean(passedCfg && passedCfg.locked);
+        const passColor = (passedCfg && passedCfg.color) || frameHex || '#38bdf8';
+        const passBright = (passedCfg && passedCfg.bright) || '#ffffff';
         const c = document.createElement('canvas');
         c.width = 256;
         c.height = 320;
         const ctx = c.getContext('2d');
         const g = ctx.createLinearGradient(0, 0, 0, 320);
-        g.addColorStop(0, tintHex || (isUlt ? '#260c47' : '#182b47'));
-        g.addColorStop(0.55, isUlt ? '#140529' : '#0d182b');
-        g.addColorStop(1, '#060a14');
+        if (isPassed) {
+          g.addColorStop(0, tintHex || '#173054');
+          g.addColorStop(0.5, passColor);
+          g.addColorStop(1, '#08101c');
+        } else {
+          g.addColorStop(0, tintHex || (isUlt ? '#260c47' : '#182b47'));
+          g.addColorStop(0.55, isUlt ? '#140529' : '#0d182b');
+          g.addColorStop(1, '#060a14');
+        }
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, 256, 320);
         // Horizontal brushed steel louver slats
@@ -2087,28 +2098,67 @@
           ctx.fillStyle = y % 28 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.28)';
           ctx.fillRect(28, y, 200, 5);
         }
+        // Soft radial luminous bloom behind huge number on PASSED bays
+        if (isPassed) {
+          const halo = ctx.createRadialGradient(128, 154, 10, 128, 154, 124);
+          halo.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+          halo.addColorStop(0.45, 'rgba(255, 255, 255, 0.12)');
+          halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = halo;
+          ctx.fillRect(0, 0, 256, 320);
+        }
         // Iconic backlit vertical rectangular frame strip behind every ship
-        ctx.strokeStyle = frameHex || (isUlt ? 'rgba(240,171,252,0.88)' : 'rgba(224,242,254,0.82)');
-        ctx.lineWidth = 6;
+        ctx.save();
+        if (isPassed) {
+          ctx.shadowColor = passBright;
+          ctx.shadowBlur = 18;
+          ctx.strokeStyle = passBright;
+          ctx.lineWidth = 8;
+        } else {
+          ctx.strokeStyle = frameHex || (isUlt ? 'rgba(240,171,252,0.7)' : 'rgba(224,242,254,0.45)');
+          ctx.lineWidth = isLocked ? 4 : 5;
+        }
         ctx.strokeRect(52, 28, 152, 254);
+        ctx.restore();
 
         // MASSIVE luminous number / X so students instantly recognize every bay at a glance!
         ctx.save();
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = '900 198px "Arial Black", "Helvetica Neue", Arial, sans-serif';
-        ctx.shadowColor = frameHex || (isUlt ? '#e879f9' : '#38bdf8');
-        ctx.shadowBlur = 24;
-        ctx.fillStyle = isUlt ? 'rgba(254, 240, 138, 0.42)' : 'rgba(240, 249, 255, 0.34)';
-        ctx.fillText(String(glyph), 128, 154);
-        ctx.shadowBlur = 0;
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = isUlt ? 'rgba(240, 171, 252, 0.78)' : 'rgba(186, 230, 253, 0.62)';
-        ctx.strokeText(String(glyph), 128, 154);
+        if (isPassed) {
+          ctx.shadowColor = passBright;
+          ctx.shadowBlur = 34;
+          ctx.fillStyle = passBright;
+          ctx.fillText(String(glyph), 128, 154);
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(String(glyph), 128, 154);
+          ctx.shadowBlur = 0;
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = passBright;
+          ctx.strokeText(String(glyph), 128, 154);
+        } else if (isLocked) {
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.14)';
+          ctx.fillText(String(glyph), 128, 154);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.30)';
+          ctx.strokeText(String(glyph), 128, 154);
+        } else {
+          ctx.shadowColor = 'rgba(226, 232, 240, 0.35)';
+          ctx.shadowBlur = 10;
+          ctx.fillStyle = 'rgba(241, 245, 249, 0.30)';
+          ctx.fillText(String(glyph), 128, 154);
+          ctx.shadowBlur = 0;
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.56)';
+          ctx.strokeText(String(glyph), 128, 154);
+        }
         ctx.restore();
 
         // Vertical LED dot columns flanking the frame
-        ctx.fillStyle = isUlt ? '#fde047' : '#e0f2fe';
+        ctx.fillStyle = isPassed ? '#ffffff' : isUlt ? '#fde047' : 'rgba(226,232,240,0.65)';
         for (let d = 0; d < 9; d++) {
           ctx.fillRect(32, 48 + d * 26, 6, 6);
           ctx.fillRect(218, 48 + d * 26, 6, 6);
@@ -2118,8 +2168,8 @@
         return tex;
       };
 
-      // Compact translucent red-accent LOCKED badge for the bottom of laser-sealed bays
-      const makeLockedBadgeTex = (glyph) => {
+      // Compact translucent house-accent LOCKED badge for the bottom of laser-sealed bays
+      const makeLockedBadgeTex = (glyph, borderCss, textCss) => {
         const c = document.createElement('canvas');
         c.width = 256;
         c.height = 72;
@@ -2138,16 +2188,16 @@
         ctx.lineTo(8, 8 + r);
         ctx.quadraticCurveTo(8, 8, 8 + r, 8);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(15, 6, 12, 0.84)';
+        ctx.fillStyle = 'rgba(8, 12, 20, 0.86)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 56, 92, 0.92)';
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = borderCss || 'rgba(255, 56, 92, 0.92)';
+        ctx.lineWidth = 3.5;
         ctx.stroke();
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = '900 26px "Arial", sans-serif';
-        ctx.fillStyle = '#ffe4e6';
+        ctx.fillStyle = textCss || '#ffe4e6';
         ctx.fillText(`🔒 LOCKED · ${String(glyph)}`, 128, 37);
 
         const tex = new THREE.CanvasTexture(c);
@@ -2195,18 +2245,18 @@
         depthWrite: false,
         side: THREE.DoubleSide,
       });
-      this.laserBarrierMats = { laserHaloMat, laserBloomMat, laserVeilMat, laserFlareMat };
-      // Sleek dark obsidian 3D silhouette material with a whisper of crimson rim sheen
+      this.laserBarrierMats = { laserCoreMat, laserHaloMat, laserBloomMat, laserVeilMat, laserFlareMat };
+      // Sleek dark obsidian 3D silhouette material with a whisper of House-Color rim sheen
       this.silhouetteMat = new THREE.MeshPhongMaterial({
         color: 0x05070e,
-        emissive: 0x1a060c,
-        specular: 0x9f1239,
+        emissive: 0x081326,
+        specular: 0x60a5fa,
         shininess: 30,
       });
 
       const floorGlowTex = this.glowHaloTex;
 
-      // Save helper reference so applyArmoryTheme() can repaint floor, metal, LEDs & backwalls live!
+      // Save helper reference so applyArmoryTheme() can repaint floor, metal, LEDs, lasers & backwalls live!
       this.armoryMats = {
         floorMat,
         armorMat,
@@ -2222,6 +2272,7 @@
         armoryFillR,
         centerVaultLight,
         makeBayBackTex,
+        makeLockedBadgeTex,
       };
 
       // Build all 9 side-by-side armored garage bays curving in a smooth semi-circle!
@@ -2401,13 +2452,14 @@
         }
 
         // Compact floating LOCKED pill badge near the bottom (leaves the entire ship silhouette clear!)
+        const lockPillMat = new THREE.MeshBasicMaterial({
+          map: makeLockedBadgeTex(glyph),
+          transparent: true,
+          depthWrite: false,
+        });
         const lockPill = new THREE.Mesh(
           new THREE.PlaneGeometry(isUlt ? 2.15 : 1.95, 0.56),
-          new THREE.MeshBasicMaterial({
-            map: makeLockedBadgeTex(glyph),
-            transparent: true,
-            depthWrite: false,
-          })
+          lockPillMat
         );
         lockPill.position.set(0, -frameH * 0.5 + 1.04, 0.14);
         ironGate.add(lockPill);
@@ -2435,6 +2487,7 @@
           isUlt,
           group: bay,
           backMat,
+          lockPillMat,
           shipHolder,
           shipData: dockedShipData,
           plinth,
@@ -2935,6 +2988,9 @@
           armorEm: 0x060f20, armorSpec: 0x93c5fd,
           led: 0xe0f7ff, accent: 0x38bdf8, fill: 0x7dd3fc,
           backTint: '#173054', frameHex: '#bae6fd',
+          passColor: '#1d4ed8', passBright: '#60a5fa',
+          laserCore: 0xeff6ff, laserHalo: 0x3b82f6, laserBloom: 0x2563eb, laserVeil: 0x38bdf8, laserFlare: 0x60a5fa,
+          silEm: 0x06142c, silSpec: 0x60a5fa, lockBorder: '#60a5fa', lockText: '#dbeafe',
         },
         red: {
           floor: 0x45141c, floorSpec: 0xfca5a5, floorEm: 0x1a0408,
@@ -2942,6 +2998,9 @@
           armorEm: 0x190509, armorSpec: 0xfca5a5,
           led: 0xffe4e6, accent: 0xf87171, fill: 0xfda4af,
           backTint: '#4f1821', frameHex: '#fecaca',
+          passColor: '#b91c1c', passBright: '#f87171',
+          laserCore: 0xfff1f2, laserHalo: 0xff1744, laserBloom: 0xef4444, laserVeil: 0xff1e42, laserFlare: 0xff4d6d,
+          silEm: 0x1a060c, silSpec: 0xf87171, lockBorder: '#f87171', lockText: '#ffe4e6',
         },
         green: {
           floor: 0x103824, floorSpec: 0x86efac, floorEm: 0x03140b,
@@ -2949,6 +3008,9 @@
           armorEm: 0x04170c, armorSpec: 0x86efac,
           led: 0xecfdf5, accent: 0x4ade80, fill: 0x6ee7b7,
           backTint: '#14472c', frameHex: '#bbf7d0',
+          passColor: '#15803d', passBright: '#4ade80',
+          laserCore: 0xecfdf5, laserHalo: 0x22c55e, laserBloom: 0x16a34a, laserVeil: 0x4ade80, laserFlare: 0x4ade80,
+          silEm: 0x041a0e, silSpec: 0x4ade80, lockBorder: '#4ade80', lockText: '#dcfce7',
         },
         yellow: {
           floor: 0x42320d, floorSpec: 0xfde047, floorEm: 0x171002,
@@ -2956,6 +3018,9 @@
           armorEm: 0x1a1202, armorSpec: 0xfde047,
           led: 0xfefce8, accent: 0xfacc15, fill: 0xfde047,
           backTint: '#523d11', frameHex: '#fef08a',
+          passColor: '#a16207', passBright: '#fde047',
+          laserCore: 0xfefce8, laserHalo: 0xfacc15, laserBloom: 0xeab308, laserVeil: 0xfde047, laserFlare: 0xfde047,
+          silEm: 0x1a1302, silSpec: 0xfacc15, lockBorder: '#fde047', lockText: '#fef9c3',
         },
         purple: {
           floor: 0x2c1147, floorSpec: 0xe879f9, floorEm: 0x120421,
@@ -2963,9 +3028,13 @@
           armorEm: 0x140524, armorSpec: 0xe879f9,
           led: 0xf5d0fe, accent: 0xc084fc, fill: 0xd8b4fe,
           backTint: '#3e1863', frameHex: '#f0abfc',
+          passColor: '#7e22ce', passBright: '#e879f9',
+          laserCore: 0xfdf4ff, laserHalo: 0xd946ef, laserBloom: 0xa855f7, laserVeil: 0xe879f9, laserFlare: 0xe879f9,
+          silEm: 0x170629, silSpec: 0xe879f9, lockBorder: '#e879f9', lockText: '#fae8ff',
         },
       };
       const t = THEMES[key] || THEMES.blue;
+      this.armoryThemeObj = t;
       const m = this.armoryMats;
 
       m.floorMat.color.setHex(t.floor);
@@ -2985,17 +3054,54 @@
       m.railBarMats.forEach((rb) => rb.mat.color.setHex(rb.isCenter ? 0xfde047 : t.accent));
       m.pillarStreakMats.forEach((ps) => ps.mat.color.setHex(ps.isCenterPair ? 0xfde047 : t.fill));
 
-      // Repaint every bay's huge backlit number wall to harmonize with the House/Teacher metal color!
+      // Recolor vertical laser security barriers & 3D ship silhouette rim light to match House Color!
+      if (this.laserBarrierMats) {
+        if (this.laserBarrierMats.laserCoreMat) this.laserBarrierMats.laserCoreMat.color.setHex(t.laserCore);
+        this.laserBarrierMats.laserHaloMat.color.setHex(t.laserHalo);
+        this.laserBarrierMats.laserBloomMat.color.setHex(t.laserBloom);
+        this.laserBarrierMats.laserVeilMat.color.setHex(t.laserVeil);
+        this.laserBarrierMats.laserFlareMat.color.setHex(t.laserFlare);
+      }
+      if (this.silhouetteMat) {
+        this.silhouetteMat.emissive.setHex(t.silEm);
+        this.silhouetteMat.specular.setHex(t.silSpec);
+      }
+
+      // Repaint every bay's huge backlit number wall & LOCKED pill badge to match the House Color!
       if (this.armoryBays) {
         this.armoryBays.forEach((b) => {
-          if (b.backMat && m.makeBayBackTex) {
-            if (b.backMat.map) b.backMat.map.dispose();
-            b.backMat.map = m.makeBayBackTex(b.glyph, b.isUlt, t.backTint, b.isUlt ? '#fde047' : t.frameHex);
-            b.backMat.needsUpdate = true;
+          this._refreshBayBackwall(b);
+          if (b.lockPillMat && m.makeLockedBadgeTex) {
+            if (b.lockPillMat.map) b.lockPillMat.map.dispose();
+            b.lockPillMat.map = m.makeLockedBadgeTex(b.glyph, t.lockBorder, t.lockText);
+            b.lockPillMat.needsUpdate = true;
           }
           if (b.downLightMat) b.downLightMat.color.setHex(b.isUlt ? 0xfde047 : t.led);
         });
       }
+    }
+
+    _refreshBayBackwall(b) {
+      if (!b || !b.backMat || !this.armoryMats || !this.armoryMats.makeBayBackTex) return;
+      const t = this.armoryThemeObj;
+      const isPassed = Boolean(
+        !b.locked && this.passedMap && this.passedMap[b.shipNum]
+      );
+      if (b.backMat.map) b.backMat.map.dispose();
+      b.backMat.map = this.armoryMats.makeBayBackTex(
+        b.glyph,
+        b.isUlt,
+        t ? t.backTint : null,
+        b.isUlt ? '#fde047' : t ? t.frameHex : null,
+        {
+          passed: isPassed,
+          locked: Boolean(b.locked),
+          color: t ? t.passColor : '#1d4ed8',
+          bright: b.isUlt && isPassed ? '#fef08a' : t ? t.passBright : '#60a5fa',
+        }
+      );
+      b.backMat.color.setHex(0xffffff);
+      b.backMat.needsUpdate = true;
     }
 
     _applyBaySilhouette(b) {
@@ -3030,11 +3136,10 @@
           if (f.ribbon) f.ribbon.visible = !locked;
         });
       }
-      if (b.backMat) {
-        b.backMat.color.setHex(locked ? 0x994052 : 0xffffff);
-      }
+      this._refreshBayBackwall(b);
       if (b.pRingMat) {
-        b.pRingMat.color.set(locked ? 0xff1744 : b.shipData.def.glow);
+        const t = this.armoryThemeObj;
+        b.pRingMat.color.set(locked && t ? t.laserHalo : b.shipData.def.glow);
       }
     }
 
@@ -3056,9 +3161,10 @@
       this.setShip(this.selectedShipNum);
     }
 
-    setShipUnlocks(unlockedMap, reasonMap) {
+    setShipUnlocks(unlockedMap, reasonMap, passedMap) {
       const u = unlockedMap || {};
       const r = reasonMap || {};
+      if (passedMap !== undefined) this.passedMap = passedMap || {};
       this.challengeLocked = !u[10];
       if (this.armoryBays) {
         this.armoryBays.forEach((b) => {

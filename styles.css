@@ -2673,3 +2673,254 @@ body {
   pointer-events: none;
   transform: translateY(18px);
 }
+
+/* ================= v13.0: HOUSE-COLOR UI, 3-STATE SHIP CARDS & CENTERED LAUNCH DOCK ================= */
+:root,
+#hangarScreen {
+  --house-primary: #2563eb;
+  --house-bright: #60a5fa;
+  --house-soft: rgba(59, 130, 246, 0.22);
+  --house-deep: rgba(15, 31, 75, 0.72);
+  --house-border: rgba(96, 165, 250, 0.52);
+  --house-glow: rgba(59, 130, 246, 0.45);
+  --house-btn-grad: linear-gradient(135deg, #2563eb, #0284c7);
+  --house-btn-hover: linear-gradient(135deg, #3b82f6, #0ea5e9);
+  --house-btn-text: #f8fafc;
+}
+
+/* House-tinted top pilot card & selected ship banner */
+#hangarScreen .pilot-profile-bar {
+  border-color: var(--house-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 var(--house-soft);
+}
+
+#hangarScreen .selected-ship-banner {
+  border-color: var(--house-border);
+  background: linear-gradient(90deg, rgba(6, 12, 24, 0.9), var(--house-deep), rgba(6, 12, 24, 0.9));
+  box-shadow: 0 0 22px rgba(0, 0, 0, 0.42), 0 0 14px var(--house-soft);
+}
+
+#hangarScreen .hangar-deck {
+  border-color: var(--house-border);
+  background: linear-gradient(180deg, rgba(8, 13, 26, 0.88), rgba(4, 8, 18, 0.94));
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55), 0 0 24px var(--house-soft), inset 0 1px 0 var(--house-soft);
+}
+
+/* ---- 3-STATE SHIP CARD REDESIGN (Passed vs. Open/Not-Tried vs. Locked) ---- */
+#hangarScreen .ship-chip {
+  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+/* STATE 1: PASSED (House-Color illuminated frame, rich fill, crisp PASSED ✓ pill) */
+#hangarScreen .ship-chip.passed:not(.tier-locked) {
+  background: linear-gradient(180deg, var(--house-soft), rgba(8, 16, 30, 0.88));
+  border: 2px solid var(--house-bright);
+  box-shadow: 0 0 14px var(--house-soft), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  opacity: 1;
+  filter: none;
+}
+
+#hangarScreen .ship-chip.passed:not(.tier-locked) .ship-pass-badge {
+  display: inline-flex;
+  background: var(--house-bright);
+  color: #041018;
+  border-color: #ffffff;
+  box-shadow: 0 0 10px var(--house-glow);
+  width: 19px;
+  height: 19px;
+  font-size: 11px;
+}
+
+#hangarScreen .ship-chip.passed:not(.tier-locked) .ship-pb {
+  background: var(--house-soft);
+  border: 1px solid var(--house-bright);
+  color: #fef9c3;
+  font-weight: 900;
+}
+
+#hangarScreen .ship-chip.passed:not(.tier-locked) .ship-gate-tag {
+  color: var(--house-bright);
+  font-weight: 800;
+}
+
+/* STATE 2: UNLOCKED & NOT YET PASSED / NOT TRIED (Bright open cyan-white dashed/crisp card, bold TRY NOW pill!) */
+#hangarScreen .ship-chip.not-passed:not(.tier-locked) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.82));
+  border: 1.5px dashed rgba(226, 232, 240, 0.72);
+  box-shadow: inset 0 0 14px rgba(255, 255, 255, 0.06);
+  opacity: 1;
+  filter: none;
+}
+
+#hangarScreen .ship-chip.not-passed:not(.tier-locked) .ship-pass-badge {
+  display: none;
+}
+
+#hangarScreen .ship-chip.not-passed:not(.tier-locked) .ship-pb.try-now {
+  background: rgba(241, 245, 249, 0.94);
+  border: 1px solid #ffffff;
+  color: #0f172a;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.28);
+}
+
+#hangarScreen .ship-chip.not-passed:not(.tier-locked) .ship-pb.played-unpassed {
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(186, 230, 253, 0.78);
+  color: #f0f9ff;
+  font-weight: 800;
+}
+
+#hangarScreen .ship-chip.not-passed:not(.tier-locked) .ship-gate-tag {
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
+/* STATE 3: LOCKED (Heavily dimmed dark steel card, dotted grey border, muted LOCKED tag) */
+#hangarScreen .ship-chip.tier-locked {
+  background: rgba(5, 8, 16, 0.76);
+  border: 1.5px dotted rgba(100, 116, 139, 0.42);
+  opacity: 0.46;
+  filter: grayscale(0.75);
+  box-shadow: none;
+}
+
+#hangarScreen .ship-chip.tier-locked .ship-pb {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+#hangarScreen .ship-chip.tier-locked::after {
+  content: "🔒";
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+/* ACTIVE SELECTED CARD (strong unmistakable House-Color glow halo + lift) */
+#hangarScreen .ship-chip.selected {
+  transform: translateY(-3px);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 2px var(--house-bright), 0 0 22px var(--house-glow);
+  opacity: 1;
+}
+
+#hangarScreen .ship-chip.tier-locked.selected {
+  opacity: 0.88;
+  filter: grayscale(0.35);
+  border: 2px solid var(--house-bright);
+  box-shadow: 0 0 0 2px var(--house-soft), 0 0 18px var(--house-glow);
+}
+
+/* ---- CENTERED BIGGER LAUNCH BUTTON + COMPACT RIGHT MULTIPLAYER BUTTON ---- */
+#hangarScreen .hangar-launch-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+#hangarScreen .pilot-hint-text {
+  justify-self: start;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  line-height: 1.3;
+  max-width: 100%;
+}
+
+#hangarScreen .launch-mission-btn {
+  justify-self: center;
+  min-width: 268px;
+  min-height: 58px;
+  padding: 13px 32px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  background: var(--house-btn-grad);
+  color: var(--house-btn-text);
+  border: 2px solid var(--house-bright);
+  box-shadow: 0 0 24px var(--house-glow), 0 8px 22px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+}
+
+#hangarScreen .launch-mission-btn:hover:not(.launch-locked) {
+  background: var(--house-btn-hover);
+  box-shadow: 0 0 32px var(--house-glow), 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+#hangarScreen .launch-mission-btn.launch-locked {
+  background: rgba(30, 41, 59, 0.88);
+  border-color: var(--house-border);
+  color: var(--house-bright);
+  box-shadow: 0 0 12px var(--house-soft);
+}
+
+#hangarScreen .launch-mp-slot {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#hangarScreen .btn-mp-compact {
+  min-height: 42px;
+  padding: 8px 14px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid var(--house-border);
+  color: var(--house-bright);
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
+
+#hangarScreen .btn-mp-compact:hover {
+  background: var(--house-soft);
+  border-color: var(--house-bright);
+  color: #ffffff;
+}
+
+/* Status pill inside selected-ship-banner */
+#hangarScreen .ship-pb-pill.status-passed {
+  background: var(--house-soft);
+  border-color: var(--house-bright);
+  color: #fef9c3;
+}
+
+#hangarScreen .ship-pb-pill.status-new {
+  background: rgba(241, 245, 249, 0.92);
+  border-color: #ffffff;
+  color: #0f172a;
+  font-weight: 900;
+}
+
+#hangarScreen .ship-pb-pill.locked-tip {
+  background: rgba(15, 23, 42, 0.86);
+  border-color: var(--house-bright);
+  color: var(--house-bright);
+}
+
+@media (max-width: 900px) {
+  #hangarScreen .hangar-launch-bar {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 10px;
+  }
+  #hangarScreen .pilot-hint-text {
+    justify-self: center;
+    text-align: center;
+  }
+  #hangarScreen .launch-mp-slot {
+    justify-self: center;
+  }
+}
+

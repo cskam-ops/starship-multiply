@@ -321,7 +321,7 @@
   }
 
   function updateChallengeButton() {
-    engine.setShipUnlocks(unlockState.unlockedMap, unlockState.reasonMap);
+    engine.setShipUnlocks(unlockState.unlockedMap, unlockState.reasonMap, passedState.passed || {});
     updateLaunchControls();
   }
 
@@ -432,19 +432,21 @@
       btn.classList.toggle('tier-locked', !unlocked);
 
       if (sNum === 10) {
+        const hasChallengeBest = Boolean(pilotRecords.challengeBest);
         btn.classList.toggle('locked-x', !unlocked);
-        btn.classList.toggle('passed', unlocked);
+        btn.classList.toggle('passed', unlocked && (hasChallengeBest || verifiedIsTeacher));
+        btn.classList.toggle('not-passed', unlocked && !hasChallengeBest && !verifiedIsTeacher);
         const pbEl = btn.querySelector('.ship-pb');
         if (pbEl) {
           if (!unlocked) {
             pbEl.className = 'ship-pb new';
             pbEl.textContent = 'LOCKED';
-          } else if (pilotRecords.challengeBest) {
+          } else if (hasChallengeBest) {
             pbEl.className = 'ship-pb best';
             pbEl.textContent = `★ ${Number(pilotRecords.challengeBest.score).toLocaleString()}`;
           } else {
-            pbEl.className = 'ship-pb best';
-            pbEl.textContent = 'CHALLENGE';
+            pbEl.className = verifiedIsTeacher ? 'ship-pb best' : 'ship-pb try-now';
+            pbEl.textContent = verifiedIsTeacher ? 'APEX READY' : 'TRY NOW';
           }
         }
         return;
@@ -453,6 +455,7 @@
       const rec = pilotRecords.byShip[sNum];
       const isPassed = Boolean(verifiedIsTeacher || (passedState.passed && passedState.passed[sNum]));
       btn.classList.toggle('passed', unlocked && isPassed);
+      btn.classList.toggle('not-passed', unlocked && !isPassed);
       const pbEl = btn.querySelector('.ship-pb');
       const gateEl = btn.querySelector('.ship-gate-tag');
       if (!unlocked) {
@@ -462,23 +465,35 @@
           pbEl.textContent = 'LOCKED';
         }
         if (gateEl) gateEl.textContent = '';
-      } else if (rec) {
+      } else if (isPassed) {
         btn.classList.add('played');
         if (pbEl) {
           pbEl.className = 'ship-pb best';
+          pbEl.textContent = rec ? `★ ${Number(rec.score).toLocaleString()}` : 'PASSED';
+        }
+        if (gateEl) {
+          const shortGate = rec
+            ? String(rec.maxMultiple || '').replace(/^\d+\s*×\s*/, '×').split('=')[0].trim()
+            : '';
+          gateEl.textContent = shortGate && shortGate !== '-' ? `PASSED · ${shortGate}` : 'PASSED';
+        }
+      } else if (rec) {
+        btn.classList.add('played');
+        if (pbEl) {
+          pbEl.className = 'ship-pb played-unpassed';
           pbEl.textContent = `★ ${Number(rec.score).toLocaleString()}`;
         }
         if (gateEl) {
           const shortGate = String(rec.maxMultiple || '').replace(/^\d+\s*×\s*/, '×').split('=')[0].trim();
-          gateEl.textContent = shortGate && shortGate !== '-' ? `Best ${shortGate}` : '';
+          gateEl.textContent = shortGate && shortGate !== '-' ? `Try ${shortGate}` : 'RETRY';
         }
       } else {
         btn.classList.remove('played');
         if (pbEl) {
-          pbEl.className = 'ship-pb new';
-          pbEl.textContent = 'NEW';
+          pbEl.className = 'ship-pb try-now';
+          pbEl.textContent = 'TRY NOW';
         }
-        if (gateEl) gateEl.textContent = '';
+        if (gateEl) gateEl.textContent = 'NOT TRIED';
       }
     });
   }
@@ -496,29 +511,37 @@
     }
 
     if (currentShipNum === 10) {
-      el.shipPbBadge.className = 'ship-pb-pill has-pb';
+      el.shipPbBadge.className = pilotRecords.challengeBest ? 'ship-pb-pill status-passed' : 'ship-pb-pill status-new';
       el.shipPbBadge.textContent = pilotRecords.challengeBest
         ? `★ Best: ${Number(pilotRecords.challengeBest.score).toLocaleString()}`
-        : '⚡ Challenge Mode Ready';
+        : 'Challenge Ready';
       if (el.gradeCheckBadge) {
         el.gradeCheckBadge.textContent = verifiedIsTeacher
-          ? 'Teacher Mode · Unit X Challenge Ready · Score not ranked'
-          : 'Unit X selected · Launching Purple Void Challenge Mode!';
+          ? 'Teacher Mode · Unit X Ready'
+          : 'Unit X selected · Challenge Mode';
       }
       return;
     }
     const rec = pilotRecords.byShip[currentShipNum];
-    if (rec) {
+    const isPassed = Boolean(verifiedIsTeacher || (passedState.passed && passedState.passed[currentShipNum]));
+    if (isPassed) {
+      el.shipPbBadge.className = 'ship-pb-pill status-passed';
+      el.shipPbBadge.textContent = rec
+        ? `✓ PASSED · ${Number(rec.score).toLocaleString()} (${rec.maxMultiple})`
+        : '✓ PASSED';
+    } else if (rec) {
       el.shipPbBadge.className = 'ship-pb-pill has-pb';
-      el.shipPbBadge.textContent = `★ Best: ${Number(rec.score).toLocaleString()} (${rec.maxMultiple})`;
+      el.shipPbBadge.textContent = `Best: ${Number(rec.score).toLocaleString()} (${rec.maxMultiple})`;
     } else {
-      el.shipPbBadge.className = 'ship-pb-pill';
-      el.shipPbBadge.textContent = 'First Mission';
+      el.shipPbBadge.className = 'ship-pb-pill status-new';
+      el.shipPbBadge.textContent = 'Not Tried Yet';
     }
     if (el.gradeCheckBadge) {
       el.gradeCheckBadge.textContent = verifiedIsTeacher
-        ? 'Teacher Mode · All Ships & Unit X Unlocked · Score not ranked'
-        : `Ready for launch · Select a ship (pick Unit X for Challenge Mode!)`;
+        ? 'Teacher Mode · All Bays Open'
+        : isPassed
+          ? `Ship #${currentShipNum} Passed · Replay for higher PB!`
+          : `Ready to launch Ship #${currentShipNum}`;
     }
   }
 
@@ -643,6 +666,51 @@
     });
   }
 
+  const HOUSE_UI_PALETTES = {
+    blue: {
+      primary: '#2563eb', bright: '#60a5fa', soft: 'rgba(59, 130, 246, 0.24)',
+      deep: 'rgba(15, 31, 75, 0.76)', border: 'rgba(96, 165, 250, 0.6)', glow: 'rgba(59, 130, 246, 0.5)',
+      btnGrad: 'linear-gradient(135deg, #2563eb, #0284c7)', btnHover: 'linear-gradient(135deg, #3b82f6, #0ea5e9)', btnText: '#f8fafc',
+    },
+    red: {
+      primary: '#dc2626', bright: '#f87171', soft: 'rgba(239, 68, 68, 0.24)',
+      deep: 'rgba(69, 10, 10, 0.78)', border: 'rgba(248, 113, 113, 0.62)', glow: 'rgba(239, 68, 68, 0.5)',
+      btnGrad: 'linear-gradient(135deg, #dc2626, #b91c1c)', btnHover: 'linear-gradient(135deg, #ef4444, #dc2626)', btnText: '#fff1f2',
+    },
+    green: {
+      primary: '#16a34a', bright: '#4ade80', soft: 'rgba(34, 197, 94, 0.24)',
+      deep: 'rgba(5, 46, 22, 0.78)', border: 'rgba(74, 222, 128, 0.62)', glow: 'rgba(34, 197, 94, 0.5)',
+      btnGrad: 'linear-gradient(135deg, #16a34a, #059669)', btnHover: 'linear-gradient(135deg, #22c55e, #10b981)', btnText: '#ecfdf5',
+    },
+    yellow: {
+      primary: '#ca8a04', bright: '#fde047', soft: 'rgba(250, 204, 21, 0.24)',
+      deep: 'rgba(66, 32, 6, 0.78)', border: 'rgba(253, 224, 71, 0.66)', glow: 'rgba(250, 204, 21, 0.48)',
+      btnGrad: 'linear-gradient(135deg, #eab308, #f59e0b)', btnHover: 'linear-gradient(135deg, #facc15, #fbbf24)', btnText: '#1e1b04',
+    },
+    purple: {
+      primary: '#9333ea', bright: '#e879f9', soft: 'rgba(192, 132, 252, 0.26)',
+      deep: 'rgba(46, 16, 101, 0.78)', border: 'rgba(232, 121, 249, 0.64)', glow: 'rgba(192, 38, 211, 0.52)',
+      btnGrad: 'linear-gradient(135deg, #7e22ce, #c026d3)', btnHover: 'linear-gradient(135deg, #9333ea, #d946ef)', btnText: '#fdf4ff',
+    },
+  };
+
+  function applyHouseUiVars(theme) {
+    const key = theme && theme.key ? String(theme.key).toLowerCase() : 'blue';
+    const p = HOUSE_UI_PALETTES[key] || HOUSE_UI_PALETTES.blue;
+    const targets = [document.documentElement, el.hangarScreen].filter(Boolean);
+    targets.forEach((node) => {
+      node.style.setProperty('--house-primary', p.primary);
+      node.style.setProperty('--house-bright', p.bright);
+      node.style.setProperty('--house-soft', p.soft);
+      node.style.setProperty('--house-deep', p.deep);
+      node.style.setProperty('--house-border', p.border);
+      node.style.setProperty('--house-glow', p.glow);
+      node.style.setProperty('--house-btn-grad', p.btnGrad);
+      node.style.setProperty('--house-btn-hover', p.btnHover);
+      node.style.setProperty('--house-btn-text', p.btnText);
+    });
+  }
+
   function applyHouseColorToEngine(houseRaw) {
     if (houseRaw === '__TEACHER_PURPLE__' || verifiedIsTeacher) {
       verifiedHouse = 'Purple';
@@ -651,6 +719,7 @@
       verifiedHouse = String(houseRaw || '').trim();
       verifiedHouseTheme = sheet.resolveHouse(verifiedHouse);
     }
+    applyHouseUiVars(verifiedHouseTheme);
     engine.setHouseColor(verifiedHouseTheme);
     updateShipCardColors();
     selectShip(currentShipNum);
