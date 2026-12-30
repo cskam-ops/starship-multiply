@@ -2452,3 +2452,143 @@ body {
     font-size: 13px;
   }
 }
+
+/* ================= v10.0: IRON MAN ARMORY, UNIT X & TEACHER ACCOUNTS ================= */
+.ship-grid {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+
+.hangar-bottom {
+  max-width: 1020px;
+}
+
+.ship-chip.unit-x {
+  background: linear-gradient(155deg, rgba(59, 7, 100, 0.88), rgba(112, 26, 117, 0.72));
+  border-color: rgba(240, 171, 252, 0.72);
+  box-shadow: 0 0 16px rgba(192, 38, 211, 0.28);
+}
+
+.ship-chip.unit-x .num {
+  color: #fef08a !important;
+  text-shadow: 0 0 14px rgba(232, 121, 249, 0.95) !important;
+}
+
+.ship-chip.unit-x .ship-stars {
+  color: #f0abfc;
+  text-shadow: 0 0 8px rgba(232, 121, 249, 0.85);
+}
+
+.ship-chip.unit-x.selected {
+  background: linear-gradient(155deg, rgba(107, 33, 168, 0.95), rgba(162, 28, 175, 0.9));
+  border-color: #fef08a;
+  box-shadow: 0 0 0 2px rgba(254, 240, 138, 0.5), 0 0 24px rgba(232, 121, 249, 0.72);
+}
+
+.ship-chip.unit-x.locked-x::after {
+  content: "🔒";
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+/* Teacher badge & Host Multiplayer button */
+.teacher-badge-pill {
+  background: linear-gradient(135deg, #0284c7, #7c3aed) !important;
+  border-color: #fef08a !important;
+  color: #fef08a !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+}
+
+.btn-host {
+  background: linear-gradient(135deg, #0f766e, #0284c7);
+  border-color: rgba(125, 211, 252, 0.78);
+  color: #e0f2fe;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 12px 15px;
+  min-height: 54px;
+  white-space: nowrap;
+  box-shadow: 0 0 18px rgba(14, 165, 233, 0.35);
+}
+
+.btn-host:hover {
+  background: linear-gradient(135deg, #0d9488, #0369a1);
+}
+
+/* Collapsible Honor Roll toggle so students/teachers can admire the full Iron Man armory */
+.home-board.collapsed {
+  max-height: none;
+  height: auto;
+  width: auto;
+  padding: 7px 10px;
+}
+
+.home-board.collapsed .house-totals-strip,
+.home-board.collapsed .hb-tabs,
+.home-board.collapsed .hb-col-head,
+.home-board.collapsed .hb-list {
+  display: none;
+}
+
+.home-board .hb-header {
+  gap: 8px;
+}
+
+.hb-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 1180px) {
+  #hangarScreen .top-bar {
+    gap: 8px;
+  }
+  #hangarScreen .brand h1 {
+    font-size: 22px;
+  }
+  .pilot-profile-bar {
+    padding: 5px 8px;
+    gap: 6px;
+    max-width: 560px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .pilot-profile-bar .house-badge-pill,
+  .pilot-profile-bar .grade-badge {
+    font-size: 10px;
+    padding: 3px 7px;
+  }
+  .pilot-mini-stat {
+    padding: 0 5px;
+  }
+  .pilot-profile-bar .btn-sm {
+    padding: 5px 9px;
+    font-size: 11px;
+    min-height: 32px;
+  }
+  #hangarScreen .top-actions {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  #hangarScreen .top-actions .btn {
+    padding: 6px 10px;
+    font-size: 12px;
+    min-height: 38px;
+  }
+  #hangarScreen .top-actions .btn-icon {
+    min-width: 38px;
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 900px) {
+  .ship-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+

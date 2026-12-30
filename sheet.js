@@ -133,8 +133,13 @@
 
   const CHALLENGE_SHIP_ID = 10;
 
+  function isTeacherId(id) {
+    return String(id || '').trim().toLowerCase().includes('teacher');
+  }
+
   /**
    * Accumulate house totals counting ONLY EACH student's BEST score per ship (#2–#9 + Challenge #10).
+   * Teacher accounts are always excluded.
    */
   function computeHouseTotals(scores) {
     const totals = { blue: 0, green: 0, red: 0, yellow: 0 };
@@ -142,10 +147,11 @@
     const bestPerStudentShip = {};
     for (const r of scores) {
       const sidKey = String(r.studentId || '').trim().toLowerCase();
+      if (!sidKey || isTeacherId(sidKey)) continue;
       const ship = Number(r.ship || 0);
       const sc = Number(r.score || 0);
       const validShip = (ship >= 2 && ship <= 9) || ship === CHALLENGE_SHIP_ID;
-      if (!sidKey || !validShip || !isFinite(sc) || sc <= 0) continue;
+      if (!validShip || !isFinite(sc) || sc <= 0) continue;
       const key = `${sidKey}|${ship}`;
       if (!bestPerStudentShip[key] || sc > bestPerStudentShip[key].score) {
         bestPerStudentShip[key] = { house: r.house, score: Math.round(sc) };
@@ -272,7 +278,8 @@
         academicYear: data.academicYear || cfg.CURRENT_ACADEMIC_YEAR,
         shipPBs: data.shipPBs && typeof data.shipPBs === 'object' ? data.shipPBs : {},
         passedShips: data.passedShips && typeof data.passedShips === 'object' ? data.passedShips : {},
-        challengeUnlocked: Boolean(data.challengeUnlocked),
+        challengeUnlocked: Boolean(data.challengeUnlocked || isTeacherId(data.studentId) || data.isTeacher),
+        isTeacher: Boolean(data.isTeacher || isTeacherId(data.studentId)),
       };
     } catch (err) {
       return { ok: false, found: false, source: 'local', error: err.message || 'network' };
@@ -281,6 +288,13 @@
 
   async function submitScore(entry) {
     const normalized = normalizeRow(entry);
+    if (isTeacherId(normalized.studentId)) {
+      return {
+        ok: true,
+        source: 'teacher',
+        message: 'Teacher Mode · Score not recorded on leaderboard.',
+      };
+    }
     writeLocalScore(normalized);
 
     const url = getEndpointUrl();
@@ -326,7 +340,7 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         const rows = Array.isArray(data) ? data : data.scores || [];
-        const normalized = rows.map(normalizeRow);
+        const normalized = rows.map(normalizeRow).filter((r) => !isTeacherId(r.studentId));
         normalized.sort((a, b) => b.score - a.score);
         // Always compute best-per-(student, multiplicand) houseTotals!
         const houseTotals =
@@ -456,6 +470,7 @@
 
   window.STARWARP_SHEET = {
     CHALLENGE_SHIP_ID,
+    isTeacherId,
     HOUSE_ORDER,
     HOUSE_PALETTE,
     resolveHouse,

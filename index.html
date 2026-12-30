@@ -21,17 +21,17 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=9.0" />
+  <link rel="stylesheet" href="./styles.css?v=10.0" />
 </head>
 <body>
   <!-- DEVELOPER ENTERING LOGO SPLASH (C.M.S. ARCADE) -->
   <div id="splashScreen" class="splash-screen" role="presentation" aria-label="C.M.S. Arcade">
-    <img src="./assets/entering-logo.jpg?v=9.0" alt="C.M.S. Arcade" class="splash-logo" />
+    <img src="./assets/entering-logo.jpg?v=10.0" alt="C.M.S. Arcade" class="splash-logo" />
   </div>
 
   <!-- GAME COVER POSTER + PRESS TO START (shown after CMS logo fades out!) -->
   <div id="posterScreen" class="poster-screen" role="button" tabindex="0" aria-label="Starship Multiply Galaxy Run — Press to Start">
-    <img src="./assets/cover-poster.jpg?v=9.0" alt="Starship Multiply: Galaxy Run" class="poster-img" />
+    <img src="./assets/cover-poster.jpg?v=10.0" alt="Starship Multiply: Galaxy Run" class="poster-img" />
     <div class="poster-bottom-bar">
       <button id="pressStartBtn" class="press-start-btn" type="button">
         <span class="ps-glow"></span>
@@ -89,7 +89,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v9.0</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v10.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -133,7 +133,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Mission Hangar · v9.0</div>
+        <div class="subtitle">Hall of Armor · v10.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -162,14 +162,17 @@
       </div>
     </header>
 
-    <!-- Homepage Top 10 Honor Board (widened: ID, Name, Current Class &No., House, Score + House Points!) -->
-    <aside id="homeBoardPanel" class="home-board interactive" aria-label="Top 10 Leaderboard">
+    <!-- Homepage Top 10 Honor Board (collapsible to enjoy full semi-circular Iron Man Armory!) -->
+    <aside id="homeBoardPanel" class="home-board interactive collapsed" aria-label="Top 10 Leaderboard">
       <div class="hb-header">
         <div>
           <div class="hb-kicker">TOP 10 HONOR ROLL</div>
           <div id="hbTitle" class="hb-title">Multiples of 2</div>
         </div>
-        <button id="hbRefreshBtn" class="hb-refresh" type="button" aria-label="Refresh Honor Roll">↻</button>
+        <div class="hb-actions">
+          <button id="hbRefreshBtn" class="hb-refresh" type="button" aria-label="Refresh Honor Roll">↻</button>
+          <button id="hbToggleBtn" class="hb-refresh" type="button" aria-label="Expand or collapse Honor Roll" title="Show/Hide Leaderboard">▸</button>
+        </div>
       </div>
       <div id="hbHouseTotals" class="house-totals-strip" aria-label="Total House Points"></div>
       <div class="hb-tabs" role="tablist">
@@ -198,11 +201,14 @@
       </div>
 
       <div class="hangar-deck interactive">
-        <div id="shipGrid" class="ship-grid" role="group" aria-label="Choose Battleship Number 2 to 9"></div>
+        <div id="shipGrid" class="ship-grid" role="group" aria-label="Choose Battleship Number 2 to 9 or Ultimate Ship X"></div>
 
         <div class="hangar-launch-bar">
-          <div class="pilot-hint-text" id="gradeCheckBadge">Ready for launch · Select a multiplication ship</div>
+          <div class="pilot-hint-text" id="gradeCheckBadge">Ready for launch · Select a multiplication ship or Unit X</div>
           <div class="launch-btn-group">
+            <button id="hostMultiplayerBtn" class="btn btn-host" type="button" style="display:none;">
+              🌐 HOST MULTIPLAYER
+            </button>
             <button id="challengeBtn" class="btn btn-challenge locked" type="button" aria-label="Challenge Mode">
               🔒 CHALLENGE (0/8)
             </button>
@@ -358,7 +364,7 @@
         <div style="font-size:12px;color:#94a3b8;line-height:1.45;">
           Target Sheet ID: <code>1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY</code> (Year
           <code>2627</code> Col A · Student ID Col B · Name Col C · Current Class &amp;No. Col E · House Col F · Password Col G · Multiplication 2–9 PBs Col H–O).
-          Deploy updated <code>apps-script/Code.gs</code> (v7) as a Web App and verify your <code>/exec</code> URL:
+          Deploy updated <code>apps-script/Code.gs</code> (v8) as a Web App and verify your <code>/exec</code> URL:
         </div>
         <input
           id="sheetUrlInput"
@@ -379,12 +385,12 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=9.0"></script>
-  <script src="./config.js?v=9.0"></script>
-  <script src="./audio.js?v=9.0"></script>
-  <script src="./sheet.js?v=9.0"></script>
-  <script src="./ships.js?v=9.0"></script>
-  <script src="./game.js?v=9.0"></script>
-  <script src="./app.js?v=9.0"></script>
+  <script src="./lib/three.min.js?v=10.0"></script>
+  <script src="./config.js?v=10.0"></script>
+  <script src="./audio.js?v=10.0"></script>
+  <script src="./sheet.js?v=10.0"></script>
+  <script src="./ships.js?v=10.0"></script>
+  <script src="./game.js?v=10.0"></script>
+  <script src="./app.js?v=10.0"></script>
 </body>
 </html>

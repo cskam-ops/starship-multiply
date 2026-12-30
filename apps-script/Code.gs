@@ -1,40 +1,34 @@
 /**
- * Starship Multiply: Galaxy Run — Google Apps Script Backend (v7)
+ * Starship Multiply: Galaxy Run — Google Apps Script Backend (v8)
  *
  * Connected Google Sheet ID:
  *   1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY
  *
  * Roster Columns:
  *   - Column A: Academic Year (e.g. "2627" or "26-27")
- *   - Column B: Student ID (e.g. "s23102") — used for display & score records
+ *   - Column B: Student ID (e.g. "s23102" — or "Teacher1" / "Teacher2" for Teacher accounts!)
  *   - Column C: Name (English Name, falls back to Col D if blank)
  *   - Column D: Secondary / Chinese Name (fallback)
  *   - Column E: Class&No. (e.g. "6C14") — Grade LEFT digit: 1-3 Beginner | 4-6 Standard
  *               Always read LIVE from roster for "Current Class &No." leaderboard column!
  *   - Column F: House Color (Blue / Green / Red / Yellow / 藍 / 綠 / 紅 / 黃 / #hex)
- *   - Column G: Student Passwords (e.g. "s23102ff") — used for LOGIN verification!
+ *   - Column G: Student Passwords (used for LOGIN verification — never returned to clients!)
  *   - Columns H–O (8–15): Multiplication 2 .. Multiplication 9
  *               Automatically stores each student's Personal Best score per multiplicand!
  *               (Teacher may also write "PASS" or "✓" in a cell to manually mark a ship passed.)
+ *
+ * Teacher Accounts (v8):
+ *   Any Column B ID containing "teacher" (case-insensitive, e.g. Teacher1, Teacher2):
+ *   - All levels & ships (#2–#9 + Ultimate Challenge Ship X) automatically UNLOCKED.
+ *   - Can host multiplayer rooms (upcoming feature).
+ *   - Scores are NEVER saved to "Scores", NEVER written to Col H–O, and NEVER shown
+ *     on leaderboards or House Totals.
  *
  * Score Storage Tab ("Scores"):
  *   A: Timestamp | B: StudentID | C: Ship | D: Score | E: MaxMultiple |
  *   F: CorrectCount | G: BestStreak | H: Accuracy | I: DurationSec |
  *   J: MeteorsBlasted | K: Sector | L: GradeMode | M: StudentName | N: House
- *   Note: Ship 2–9 = Classic Multiplication Ships | Ship 10 = Challenge Mode!
- *
- * Challenge Mode Unlock Rule (v7):
- *   A student unlocks Challenge Mode once ALL 8 ships (#2–#9) are PASSED, where
- *   "pass" means completing at least G1 Azure Nebula (Q1–10, correctCount >= 10)
- *   in Scores — OR having "PASS" / "✓" manually entered in Columns H–O.
- *
- * House Points Rule (v7):
- *   For EACH student and EACH ship (#2–#9 plus Challenge #10), count ONLY that
- *   student's SINGLE BEST score toward their house total.
- *
- * Optional One-Click Helper:
- *   Select `backfillColHToOFromScores` in Apps Script top bar and click Run once
- *   to populate Columns H–O with all existing Personal Best scores from "Scores".
+ *   Note: Ship 2–9 = Classic Multiplication Ships | Ship 10 = Challenge Mode (Ultimate X)!
  *
  * Deployment steps:
  *   1. Open your Google Sheet -> Extensions -> Apps Script (under sing20084219@gmail.com).
@@ -53,7 +47,7 @@ var HOUSE_COL_1BASED = 6;     // Column F ("House")
 var PASSWORD_COL_1BASED = 7;  // Column G ("Student Passwords")
 var FIRST_PB_COL_1BASED = 8;  // Column H ("Multiplication 2") .. Column O (15, "Multiplication 9")
 var LAST_PB_COL_1BASED = 15;  // Column O ("Multiplication 9")
-var CHALLENGE_SHIP_ID = 10;   // Ship ID reserved for Challenge Mode scores
+var CHALLENGE_SHIP_ID = 10;   // Ship ID reserved for Challenge Mode (Ultimate Ship X)
 
 var HEADERS = [
   'Timestamp',
@@ -71,6 +65,11 @@ var HEADERS = [
   'StudentName',
   'House',
 ];
+
+function isTeacherId_(id) {
+  var s = String(id || '').trim().toLowerCase();
+  return Boolean(s && s.indexOf('teacher') !== -1);
+}
 
 function getScoresSheet_() {
   var ss = SpreadsheetApp.openById(SHEET_ID);
@@ -139,10 +138,10 @@ function parseGradeFromColE_(val) {
   if (!s) return null;
 
   var first = s.charAt(0);
-  if (first >= '1' && first <= '6') {
+  if (first >= '1' && first <= '9') {
     return Number(first);
   }
-  var m = s.match(/^[PG]\.?\s*([1-6])/);
+  var m = s.match(/^[PG]\.?\s*([1-9])/);
   if (m) return Number(m[1]);
 
   var zh = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
@@ -202,12 +201,13 @@ function loadRosterMaps_(academicYear) {
 
     var rowYear = normalizeYear_(row[0]);
     var isCurrentYear = !targetYear || rowYear === targetYear;
+    var isTeacher = isTeacherId_(rowIdRaw);
 
     var colEVal = colEIdx < row.length ? row[colEIdx] : '';
     var colFVal = colFIdx < row.length ? row[colFIdx] : '';
     var colGVal = colGIdx < row.length ? row[colGIdx] : '';
     var grade = parseGradeFromColE_(colEVal);
-    var mode = grade && grade >= 4 ? 'standard' : 'beginner';
+    var mode = isTeacher || (grade && grade >= 4) ? 'standard' : 'beginner';
 
     // Read Columns H–O (Multiplication 2..9) PBs & manual PASS overrides
     var shipPBs = {};
@@ -217,7 +217,7 @@ function loadRosterMaps_(academicYear) {
       var cellVal = colIdx < row.length ? row[colIdx] : '';
       var numPb = parseNumericPbCell_(cellVal);
       if (numPb > 0) shipPBs[s] = numPb;
-      if (isPassOverrideCell_(cellVal)) passedOverrides[s] = true;
+      if (isTeacher || isPassOverrideCell_(cellVal)) passedOverrides[s] = true;
     }
 
     var rec = {
@@ -229,6 +229,7 @@ function loadRosterMaps_(academicYear) {
       grade: grade,
       mode: mode,
       house: String(colFVal || '').trim(),
+      isTeacher: isTeacher,
       isCurrentYear: isCurrentYear,
       shipPBs: shipPBs,
       passedOverrides: passedOverrides,
@@ -246,12 +247,12 @@ function loadRosterMaps_(academicYear) {
   return { byId: byId, byPw: byPw };
 }
 
-/**
- * Computes which ships (2–9) a student has PASSED (correctCount >= 10 in Scores OR
- * manual PASS/✓ override in roster Col H–O).
- */
-function getStudentPassedFromScores_(studentId, passedOverrides) {
+function getStudentPassedFromScores_(studentId, passedOverrides, isTeacher) {
   var passed = {};
+  if (isTeacher) {
+    for (var t = 2; t <= 9; t++) passed[t] = true;
+    return { passedShips: passed, challengeUnlocked: true };
+  }
   for (var s = 2; s <= 9; s++) {
     passed[s] = Boolean(passedOverrides && passedOverrides[s]);
   }
@@ -283,23 +284,19 @@ function getStudentPassedFromScores_(studentId, passedOverrides) {
   return { passedShips: passed, challengeUnlocked: unlocked };
 }
 
-/**
- * Writes Personal Best score into Roster Columns H–O (Multiplication 2..9) ONLY if
- * the new score exceeds the existing numeric value (preserves manual PASS/✓ labels).
- */
 function updateRosterPbCell_(studentId, ship, score) {
+  if (isTeacherId_(studentId)) return;
   if (ship < 2 || ship > 9 || !isFinite(score) || score <= 0) return;
   var rounded = Math.round(score);
   var maps = loadRosterMaps_(CURRENT_ACADEMIC_YEAR);
   var rec = maps.byId[String(studentId || '').trim().toLowerCase()];
-  if (!rec || !rec.isCurrentYear || !rec.rowNum) return;
+  if (!rec || !rec.isCurrentYear || !rec.rowNum || rec.isTeacher) return;
 
-  var col1Based = FIRST_PB_COL_1BASED + (ship - 2); // ship 2 -> H(8), ship 9 -> O(15)
+  var col1Based = FIRST_PB_COL_1BASED + (ship - 2);
   var sheet = getRosterSheet_();
   var cell = sheet.getRange(rec.rowNum, col1Based);
   var existingRaw = cell.getValue();
 
-  // Never overwrite a teacher's manual "PASS"/"✓" text override
   if (isPassOverrideCell_(existingRaw)) return;
 
   var existingNum = parseNumericPbCell_(existingRaw);
@@ -308,21 +305,17 @@ function updateRosterPbCell_(studentId, ship, score) {
   }
 }
 
-/**
- * OPTIONAL ONE-CLICK HELPER:
- * Run manually from Apps Script editor to backfill existing best scores from "Scores"
- * into Roster Columns H–O (Multiplication 2..9) for Year 2627 students.
- */
 function backfillColHToOFromScores() {
   var maps = loadRosterMaps_(CURRENT_ACADEMIC_YEAR);
   var sSheet = getScoresSheet_();
   var lastRow = sSheet.getLastRow();
   if (lastRow <= 1) return;
 
-  var values = sSheet.getRange(2, 2, lastRow - 1, 3).getValues(); // B: StudentID, C: Ship, D: Score
+  var values = sSheet.getRange(2, 2, lastRow - 1, 3).getValues();
   var best = {};
   for (var i = 0; i < values.length; i++) {
     var sidKey = String(values[i][0] || '').trim().toLowerCase();
+    if (isTeacherId_(sidKey)) continue;
     var ship = Number(values[i][1] || 0);
     var sc = Math.round(Number(values[i][2] || 0));
     if (!sidKey || ship < 2 || ship > 9 || !isFinite(sc) || sc <= 0) continue;
@@ -338,7 +331,7 @@ function backfillColHToOFromScores() {
     var ship = Number(parts[1]);
     var sc = best[k];
     var rec = maps.byId[sidKey];
-    if (!rec || !rec.isCurrentYear || !rec.rowNum) return;
+    if (!rec || !rec.isCurrentYear || !rec.rowNum || rec.isTeacher) return;
 
     var col1Based = FIRST_PB_COL_1BASED + (ship - 2);
     var cell = rSheet.getRange(rec.rowNum, col1Based);
@@ -353,7 +346,7 @@ function backfillColHToOFromScores() {
 }
 
 function formatLookupHit_(rec) {
-  var passInfo = getStudentPassedFromScores_(rec.studentId, rec.passedOverrides);
+  var passInfo = getStudentPassedFromScores_(rec.studentId, rec.passedOverrides, rec.isTeacher);
   return {
     ok: true,
     found: true,
@@ -364,6 +357,7 @@ function formatLookupHit_(rec) {
     grade: rec.grade,
     mode: rec.mode,
     house: rec.house,
+    isTeacher: Boolean(rec.isTeacher),
     shipPBs: rec.shipPBs || {},
     passedShips: passInfo.passedShips,
     challengeUnlocked: passInfo.challengeUnlocked,
@@ -410,6 +404,11 @@ function doPost(e) {
     var data = JSON.parse(raw);
 
     var studentId = String(data.studentId || '').trim().slice(0, 24);
+    // Teacher accounts can play every level, but scores are NEVER recorded on leaderboard or Sheet!
+    if (isTeacherId_(studentId)) {
+      return jsonResponse_({ ok: true, teacherIgnored: true });
+    }
+
     var ship = Number(data.ship || 0);
     var score = Number(data.score || 0);
     var maxMultiple = String(data.maxMultiple || '').slice(0, 48);
@@ -428,7 +427,6 @@ function doPost(e) {
       return jsonResponse_({ ok: false, error: 'Invalid score payload' });
     }
 
-    // Backfill Name & House directly from roster if client didn't supply them
     if (!studentName || !house) {
       var info = lookupStudentById_(studentId, CURRENT_ACADEMIC_YEAR);
       if (info && info.found) {
@@ -455,7 +453,6 @@ function doPost(e) {
       house,       // Column N
     ]);
 
-    // Update Roster Col H–O Personal Best for Classic ships (#2–#9)
     if (ship >= 2 && ship <= 9) {
       updateRosterPbCell_(studentId, ship, score);
     }
@@ -498,8 +495,6 @@ function doGet(e) {
     var numCols = Math.min(HEADERS.length, sheet.getLastColumn());
     var values = sheet.getRange(2, 1, lastRow - 1, numCols).getValues();
 
-    // Keep ONLY each student's SINGLE BEST score per ship (#2–#9 & Challenge #10)
-    // Also track passed ships (correctCount >= 10) for Challenge Mode unlock!
     var bestPerStudentShip = {};
     var passedByStudent = {};
 
@@ -507,6 +502,9 @@ function doGet(e) {
       var r = values[i];
       var sid = String(r[1] || '').trim();
       var sidKey = sid.toLowerCase();
+      // Exclude any teacher account rows from leaderboards and house points!
+      if (isTeacherId_(sidKey)) continue;
+
       var ship = Number(r[2] || 0);
       var sc = Number(r[3] || 0);
       var cc = Number(r[5] || 0);
@@ -521,7 +519,6 @@ function doGet(e) {
       var rosterInfo = rosterById[sidKey] || null;
       var sName = String(r[12] || '').trim() || (rosterInfo ? rosterInfo.studentName : '');
       var sHouse = String(r[13] || '').trim() || (rosterInfo ? rosterInfo.house : '');
-      // ALWAYS read Current Class &No. LIVE from roster Column E!
       var sClass = rosterInfo ? rosterInfo.classValue : '';
       var sGradeMode = String(r[11] || '').trim();
       if (!sGradeMode && rosterInfo) sGradeMode = rosterInfo.mode;
@@ -549,10 +546,9 @@ function doGet(e) {
       }
     }
 
-    // Merge teacher manual PASS/✓ overrides from Col H–O
     Object.keys(rosterById).forEach(function (sidKey) {
       var rec = rosterById[sidKey];
-      if (!rec || !rec.passedOverrides) return;
+      if (!rec || !rec.passedOverrides || rec.isTeacher) return;
       for (var s = 2; s <= 9; s++) {
         if (rec.passedOverrides[s]) {
           if (!passedByStudent[sidKey]) passedByStudent[sidKey] = {};
