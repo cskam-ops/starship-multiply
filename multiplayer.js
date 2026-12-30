@@ -71,8 +71,8 @@
 
   function scaleMeteorHp(isIce, playerCount) {
     const n = Math.max(1, Number(playerCount) || 1);
-    if (isIce) return Math.max(5, Math.round(5 + n * 1.15));
-    return Math.max(3, Math.round(3 + n * 0.85));
+    if (isIce) return Math.max(9, Math.round(8 + n * 2.0));
+    return Math.max(5, Math.round(5 + n * 1.4));
   }
 
   function buildChoices(base, target, count) {
@@ -105,41 +105,29 @@
       const meteors = [];
 
       if (mode === 'survive') {
-        // Survive Mode: no shooting allowed — slightly fewer rocks & slightly slower speed!
-        const fbCount = st.allowFire ? 1 : 0;
-        const fireballLanes = new Set();
-        if (fbCount > 0) {
-          const ln = randInt(0, st.lanes - 1);
-          fireballLanes.add(ln);
+        // Survive Mode v16.0: ALL rocks are blazing indestructible fireballs! Players can still fire (sparks ricochet!)
+        const fbCount = st.id === 1 ? randInt(2, 3) : st.id === 2 ? randInt(3, 4) : randInt(3, 5);
+        const maxUniqueLanes = Math.max(2, st.lanes - 2); // Always keep >= 2 safe lanes open
+        const usedLanes = [];
+        for (let i = 0; i < fbCount; i++) {
+          let ln;
+          if (usedLanes.length < maxUniqueLanes) {
+            const free = [];
+            for (let l = 0; l < st.lanes; l++) {
+              if (!usedLanes.includes(l)) free.push(l);
+            }
+            ln = free[Math.floor(Math.random() * free.length)];
+            usedLanes.push(ln);
+          } else {
+            ln = usedLanes[Math.floor(Math.random() * usedLanes.length)];
+          }
           meteors.push({
             idx: meteors.length,
             lane: ln,
             laneSpan: 1,
             kind: 'fireball',
             indestructible: true,
-            depth: 14 + Math.random() * 18,
-          });
-        }
-        const avail = [];
-        for (let l = 0; l < st.lanes; l++) {
-          if (!fireballLanes.has(l)) avail.push(l);
-        }
-        // Keep at least 2 safe lanes open for dodging!
-        const rockCount = st.id === 1 ? randInt(2, 3) : randInt(3, 4);
-        const used = new Set();
-        for (let i = 0; i < rockCount && avail.length > 0; i++) {
-          const picks = avail.filter((l) => !used.has(l));
-          const pool = picks.length ? picks : avail;
-          const ln = pool[Math.floor(Math.random() * pool.length)];
-          used.add(ln);
-          const isIce = Boolean(st.allowIce && Math.random() < 0.35);
-          meteors.push({
-            idx: meteors.length,
-            lane: ln,
-            laneSpan: 1,
-            kind: isIce ? 'ice' : 'normal',
-            indestructible: true,
-            depth: 8 + i * 10 + Math.random() * 5,
+            depth: 10 + i * 11 + Math.random() * 5,
           });
         }
         list.push({
@@ -155,49 +143,57 @@
           meteors,
         });
       } else {
-        // Co-operate Mode: slower speed + GIANT 2-lane-wide boulders for whole class to blast together!
+        // Co-operate Mode v16.0: MORE giant 2-lane-wide boulders, tougher scaled HP + flanking fireballs in M3!
         const fireballLanes = new Set();
         if (st.allowFire) {
-          const fbLane = Math.random() < 0.5 ? 0 : st.lanes - 1;
-          fireballLanes.add(fbLane);
-          meteors.push({
-            idx: meteors.length,
-            lane: fbLane,
-            laneSpan: 1,
-            kind: 'fireball',
-            indestructible: true,
-            depth: 18 + Math.random() * 14,
-          });
+          const fbCount = Math.random() < 0.45 ? 2 : 1;
+          const edges = [0, st.lanes - 1].sort(() => Math.random() - 0.5);
+          for (let f = 0; f < fbCount; f++) {
+            const fbLane = edges[f];
+            fireballLanes.add(fbLane);
+            meteors.push({
+              idx: meteors.length,
+              lane: fbLane,
+              laneSpan: 1,
+              kind: 'fireball',
+              indestructible: true,
+              depth: 22 + f * 18 + Math.random() * 10,
+            });
+          }
         }
 
-        // Valid starting lanes for a 2-lane-wide boulder (lane & lane+1, neither overlapping a fireball lane)
+        // Valid starting lanes for 2-lane-wide boulders (lane & lane+1, never overlapping a fireball lane)
         const pairStarts = [];
         for (let l = 0; l <= st.lanes - 2; l++) {
           if (!fireballLanes.has(l) && !fireballLanes.has(l + 1)) pairStarts.push(l);
         }
-        const boulderCount = st.id === 1 ? randInt(1, 2) : 2;
+        const boulderCount = st.id === 1 ? randInt(2, 3) : st.id === 2 ? randInt(3, 4) : randInt(3, 4);
         const chosenPairs = [];
-        // Prefer at least one boulder guarding near the correct lane for exciting teamwork!
+        // Always bias the first boulder near the correct lane for exciting teamwork!
         const guardPairs = pairStarts.filter((p) => p === correctLane || p + 1 === correctLane);
-        if (guardPairs.length && Math.random() < 0.72) {
+        if (guardPairs.length && Math.random() < 0.82) {
           chosenPairs.push(guardPairs[Math.floor(Math.random() * guardPairs.length)]);
         }
         let guard = 0;
-        while (chosenPairs.length < boulderCount && pairStarts.length > 0 && guard < 30) {
+        while (chosenPairs.length < boulderCount && pairStarts.length > 0 && guard < 40) {
           guard++;
           const cand = pairStarts[Math.floor(Math.random() * pairStarts.length)];
-          const overlaps = chosenPairs.some((cp) => Math.abs(cp - cand) <= 1);
-          if (!overlaps || guard > 14) chosenPairs.push(cand);
+          const sameAsLast = chosenPairs.length > 0 && chosenPairs[chosenPairs.length - 1] === cand;
+          const tooClose = chosenPairs.some((cp) => Math.abs(cp - cand) <= 1);
+          if ((!tooClose && !sameAsLast) || (guard > 16 && !sameAsLast) || guard > 30) {
+            chosenPairs.push(cand);
+          }
         }
+        const iceChance = st.id === 1 ? 0.3 : st.id === 2 ? 0.6 : 0.75;
         chosenPairs.forEach((ln, i) => {
-          const isIce = Boolean(st.allowIce && (i === 0 || Math.random() < 0.45));
+          const isIce = Math.random() < iceChance || (st.allowIce && i === 0);
           meteors.push({
             idx: meteors.length,
             lane: ln,
             laneSpan: 2,
             kind: isIce ? 'ice' : 'normal',
             indestructible: false,
-            depth: 8 + i * 15 + Math.random() * 4,
+            depth: 6 + i * 13 + Math.random() * 4,
           });
         });
 
@@ -782,6 +778,8 @@
         const st = getStageForQuestion(qNum);
         const q = this.room.questions && this.room.questions[qNum - 1];
         const isSurvive = this.room.mpMode === 'survive';
+        const matchAge = this.room.hostCmd && this.room.hostCmd.type === 'start' ? Date.now() - (this.room.hostCmd.ts || 0) : 9999;
+        const inIntro = matchAge < 3900;
         let changed = false;
 
         Object.values(players).forEach((p) => {
@@ -798,8 +796,8 @@
               p.lane = Math.max(0, Math.min(st.lanes - 1, p.lane + (Math.random() < 0.5 ? -1 : 1)));
             }
           }
-          // In Co-op Mode only, bots help shoot giant 2-lane rocks (Drones deal 1/4 = 0.25 dmg!)
-          if (!isSurvive && q && q.meteors && Math.random() < (p.drone ? 0.42 : 0.55)) {
+          // Bots fire visibly (setting fireTs spawns peer laser bolts in Teacher & Student views!)
+          if (!inIntro && !isSurvive && q && q.meteors && Math.random() < (p.drone ? 0.3 : 0.36)) {
             const blastables = q.meteors.filter((m) => m.kind !== 'fireball' && !m.indestructible);
             if (blastables.length > 0) {
               const target = blastables[Math.floor(Math.random() * blastables.length)];
@@ -809,7 +807,10 @@
               this.room.meteorHits[k] = Number(((this.room.meteorHits[k] || 0) + dmg).toFixed(2));
               p.hits = Number(((p.hits || 0) + dmg).toFixed(2));
               p.score = (p.score || 0) + (p.drone ? 6 : 25);
+              p.fireTs = Date.now() + Math.floor(Math.random() * 120);
             }
+          } else if (isSurvive && Math.random() < 0.22) {
+            p.fireTs = Date.now() + Math.floor(Math.random() * 120);
           }
           // Rare simulated shield loss -> Drone (Co-op) or Eliminated (Survive)
           if (!p.drone && !p.eliminated && Math.random() < (isSurvive ? 0.04 : 0.025)) {

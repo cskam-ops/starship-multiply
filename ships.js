@@ -1338,6 +1338,93 @@
       root.scale.set(0.82, 0.82, 0.82);
     }
 
+    // v16.0: High-craft aerospace precision detailing (low-poly, zero wireframe, 60 FPS on iPad Safari)
+    (function applyPrecisionDetails() {
+      const darkAlloy = new THREE.MeshPhongMaterial({
+        color: 0x0f172a,
+        specular: 0x94a3b8,
+        shininess: 85,
+      });
+      const titaniumMat = new THREE.MeshPhongMaterial({
+        color: 0xcbd5e1,
+        specular: 0xffffff,
+        shininess: 110,
+      });
+      const glowTrimMat = new THREE.MeshBasicMaterial({
+        color: def.glow,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const ventMat = new THREE.MeshBasicMaterial({
+        color: def.accent || def.glow,
+        transparent: true,
+        opacity: 0.72,
+      });
+      const scaleFix = shipNum === 10 ? 1.06 : 1.0;
+
+      // Raised beveled dorsal spine rail + telemetry blade
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 1.85), darkAlloy);
+      spine.position.set(0, 0.44 * scaleFix, 0.56);
+      root.add(spine);
+
+      const spineGlow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 1.48), glowTrimMat);
+      spineGlow.position.set(0, 0.52 * scaleFix, 0.6);
+      root.add(spineGlow);
+
+      const antenna = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.42, 0.34), titaniumMat);
+      antenna.position.set(0, 0.66 * scaleFix, 1.24);
+      antenna.rotation.x = -0.38;
+      root.add(antenna);
+
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 });
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), beaconMat);
+      beacon.position.set(0, 0.87 * scaleFix, 1.32);
+      root.add(beacon);
+      navLights.push({ mat: beaconMat, phase: shipNum * 0.7 });
+
+      // Twin sculpted side intake cowlings, radiator vents, forward canards & armored cannon pods
+      [-1, 1].forEach((side) => {
+        const intake = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 1.18), darkAlloy);
+        intake.position.set(side * 0.78, 0.06, -0.34);
+        root.add(intake);
+
+        const intakeLip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.1), titaniumMat);
+        intakeLip.position.set(side * 0.78, 0.06, -0.94);
+        root.add(intakeLip);
+
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.07, 0.72), ventMat);
+        vent.position.set(side * 0.93, 0.09, -0.14);
+        root.add(vent);
+
+        // Forward canard fins
+        const canard = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.28), titaniumMat);
+        canard.position.set(side * 0.66, 0.02, -1.24);
+        canard.rotation.y = side * -0.34;
+        canard.rotation.z = side * 0.08;
+        root.add(canard);
+
+        // Wing-root collar armor plate
+        const collar = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.18, 0.86), darkAlloy);
+        collar.position.set(side * 1.16, 0.1, 0.34);
+        root.add(collar);
+
+        // Underslung armored railgun / plasma cannon pod with bright glowing muzzle
+        const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.24, 10), titaniumMat);
+        pod.rotation.x = Math.PI / 2;
+        pod.position.set(side * 1.16, -0.14, -0.22);
+        root.add(pod);
+
+        const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), glowTrimMat);
+        muzzle.position.set(side * 1.16, -0.14, -0.86);
+        root.add(muzzle);
+
+        // Rear thruster collar trim ring
+        const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.036, 8, 16), titaniumMat);
+        collarRing.position.set(side * (shipNum === 10 ? 0.96 : 0.44), 0.0, shipNum === 10 ? 1.88 : 1.56);
+        root.add(collarRing);
+      });
+    })();
+
     // Smooth hexagonal energy shield bubble (cached, zero wireframe lines!)
     if (!window._swHexShieldTex) {
       const sc = document.createElement('canvas');

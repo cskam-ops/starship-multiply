@@ -21,7 +21,7 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=15.0" />
+  <link rel="stylesheet" href="./styles.css?v=16.0" />
 </head>
 <body>
   <!-- PHONE PORTRAIT ROTATE PROMPT (only visible on narrow portrait mobile phones) -->
@@ -106,7 +106,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v15.0</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v16.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -150,7 +150,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Hall of Armor · v15.0</div>
+        <div class="subtitle">Hall of Armor · v16.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -280,51 +280,62 @@
     </div>
   </section>
 
-  <!-- GAME OVER MODAL -->
+  <!-- SOLO MISSION REPORT MODAL -->
   <div id="gameOverModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="goTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="goTitle">Mission Complete!</h2>
-        <span id="goShipBadge" class="speed-tier-tag">Ship #2</span>
+    <div class="modal-card mission-report-card">
+      <div class="mr-header">
+        <div class="mr-header-left">
+          <div class="mr-eyebrow">★ STARFLEET DEBRIEFING ★</div>
+          <h2 id="goTitle">MISSION REPORT</h2>
+        </div>
+        <span id="goShipBadge" class="mr-mode-pill">Ship #2</span>
       </div>
 
-      <div class="summary-score-hero">
-        <div class="stat-label" id="goPlayerLabel">Pilot</div>
-        <div id="goScore" class="big-score">0</div>
-        <div id="goRankBadge" class="rank-badge" style="display:none;"></div>
+      <div class="mr-spotlight">
+        <div class="mr-portrait-wrap">
+          <img id="goShipPortrait" class="mr-ship-portrait" alt="Ship portrait" />
+        </div>
+        <div class="mr-spotlight-meta">
+          <div class="mr-pilot-line" id="goPlayerLabel">Pilot</div>
+          <div id="goScore" class="mr-big-score">0</div>
+          <div class="mr-score-sub">TOTAL MISSION POINTS</div>
+          <div id="goRankBadge" class="rank-badge" style="display:none;"></div>
+        </div>
       </div>
 
-      <div class="summary-grid">
-        <div class="summary-stat">
+      <div class="mr-kpi-grid">
+        <div class="mr-kpi cyan">
           <div id="goMaxMult" class="val">-</div>
-          <div class="lbl">Highest Gate</div>
+          <div class="lbl">HIGHEST GATE</div>
         </div>
-        <div class="summary-stat">
+        <div class="mr-kpi green">
           <div id="goCorrect" class="val">0</div>
-          <div class="lbl">Correct</div>
+          <div class="lbl">CORRECT</div>
         </div>
-        <div class="summary-stat">
+        <div class="mr-kpi amber">
           <div id="goMeteors" class="val">0</div>
-          <div class="lbl">Meteors Hit</div>
+          <div class="lbl">METEORS HIT</div>
         </div>
-        <div class="summary-stat">
+        <div class="mr-kpi rose">
           <div id="goStreak" class="val">0</div>
-          <div class="lbl">Best Streak</div>
+          <div class="lbl">BEST STREAK</div>
         </div>
-        <div class="summary-stat">
+        <div class="mr-kpi violet">
           <div id="goAccuracy" class="val">0%</div>
-          <div class="lbl">Accuracy</div>
+          <div class="lbl">ACCURACY</div>
         </div>
-        <div class="summary-stat">
+        <div class="mr-kpi sky">
           <div id="goSector" class="val">G1</div>
-          <div class="lbl">Galaxy Reached</div>
+          <div class="lbl">GALAXY REACHED</div>
         </div>
       </div>
 
-      <div id="syncStatusPill" class="sync-pill">Saving score...</div>
+      <div class="mr-sync-row">
+        <div id="syncStatusPill" class="sync-pill">Saving score...</div>
+      </div>
 
-      <div class="modal-actions">
-        <button id="playAgainBtn" class="btn btn-primary" type="button">Play Again</button>
+      <div class="modal-actions mr-actions">
+        <button id="playAgainBtn" class="btn btn-primary" type="button">FLY AGAIN ▶</button>
         <button id="changeShipBtn" class="btn" type="button">Change Ship</button>
         <button id="goBoardBtn" class="btn btn-amber" type="button">Scoreboard</button>
       </div>
@@ -436,14 +447,14 @@
       <div class="mp-mode-selector" role="group" aria-label="Multiplayer Mode">
         <button id="mpModeCoopBtn" class="mp-mode-btn active" type="button" data-mp-mode="coop">
           <strong>CO-OPERATE</strong>
-          <span>Blast 2-lane rocks · White Assisting Drones</span>
+          <span>More tougher 2-lane rocks · White Assisting Drones</span>
         </button>
         <button id="mpModeSurviveBtn" class="mp-mode-btn" type="button" data-mp-mode="survive">
           <strong>SURVIVE</strong>
-          <span>Dodge only (No firing) · Last Standing</span>
+          <span>All fireballs · Dodge &amp; Last Standing</span>
         </button>
       </div>
-      <div id="mpModeDesc" class="mp-mode-desc">Whole class blasts giant 2-lane boulders together. Crashed pilots return as invincible white Assisting Drones (¼ damage).</div>
+      <div id="mpModeDesc" class="mp-mode-desc">Whole class blasts giant tougher 2-lane boulders together. Crashed pilots return as invincible white Assisting Drones (¼ damage).</div>
 
       <div id="mpHostPlayerGrid" class="mp-player-grid">
         <div class="mp-empty-hint">Waiting for students to join with the 4-digit PIN...</div>
@@ -533,46 +544,58 @@
     </div>
   </div>
 
-  <!-- MULTIPLAYER 5: FINAL PODIUM & HOUSE SUMMARY -->
+  <!-- MULTIPLAYER 5: FLEET MISSION REPORT -->
   <div id="mpSummaryModal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-card wide mp-summary-card">
-      <div class="modal-header">
-        <h2 id="mpSumTitle">Mission Complete · Fleet Results</h2>
-        <span id="mpSumBadge" class="speed-tier-tag">M1–M3</span>
+    <div class="modal-card wide mission-report-card mp-summary-card">
+      <div class="mr-header">
+        <div class="mr-header-left">
+          <div id="mpSumEyebrow" class="mr-eyebrow">★ STARFLEET DEBRIEFING ★</div>
+          <h2 id="mpSumTitle">MISSION REPORT</h2>
+        </div>
+        <span id="mpSumBadge" class="mr-mode-pill">M1–M3</span>
       </div>
-      <div class="mp-int-hero">
-        <div class="mp-int-stat">
-          <div id="mpSumAlive" class="val green">0</div>
-          <div class="lbl">Survivors</div>
+
+      <div id="mpSumMvpCard" class="mr-mvp-card" style="display:none;"></div>
+
+      <div class="mr-kpi-grid mp-kpi-3">
+        <div class="mr-kpi green">
+          <div id="mpSumAlive" class="val">0</div>
+          <div class="lbl">SURVIVORS</div>
         </div>
-        <div class="mp-int-stat">
-          <div id="mpSumDrones" class="val cyan">0</div>
-          <div id="mpSumDronesLbl" class="lbl">Assisting Drones</div>
+        <div class="mr-kpi cyan">
+          <div id="mpSumDrones" class="val">0</div>
+          <div id="mpSumDronesLbl" class="lbl">ASSISTING DRONES</div>
         </div>
-        <div class="mp-int-stat">
-          <div id="mpSumHits" class="val amber">0</div>
-          <div id="mpSumHitsLbl" class="lbl">Co-op Hits</div>
+        <div class="mr-kpi amber">
+          <div id="mpSumHits" class="val">0</div>
+          <div id="mpSumHitsLbl" class="lbl">CO-OP HITS</div>
         </div>
       </div>
+
       <div id="mpSumSurvivorsWrap" class="mp-survivors-wrap" style="display:none;">
         <div class="mp-survivors-title">LAST STANDING · SURVIVORS</div>
         <div id="mpSumSurvivors" class="mp-survivor-chips"></div>
       </div>
-      <div id="mpSumHouses" class="mp-house-grid"></div>
-      <ol id="mpSumPodium" class="mp-podium-list"></ol>
-      <div class="modal-actions">
-        <button id="mpSumBackBtn" class="btn btn-primary" type="button">Back to Hangar</button>
+
+      <div class="mr-section-label">HOUSE STANDINGS</div>
+      <div id="mpSumHouses" class="mr-house-bars"></div>
+
+      <div class="mr-section-label">FLIGHT ROSTER</div>
+      <ol id="mpSumPodium" class="mp-podium-list mr-podium"></ol>
+
+      <div class="modal-actions mr-actions">
+        <button id="mpSumBackBtn" class="btn btn-primary mr-back-btn" type="button">RETURN TO HANGAR ▶</button>
       </div>
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=15.0"></script>
-  <script src="./config.js?v=15.0"></script>
-  <script src="./audio.js?v=15.0"></script>
-  <script src="./sheet.js?v=15.0"></script>
-  <script src="./ships.js?v=15.0"></script>
-  <script src="./multiplayer.js?v=15.0"></script>
-  <script src="./game.js?v=15.0"></script>
-  <script src="./app.js?v=15.0"></script>
+  <script src="./lib/three.min.js?v=16.0"></script>
+  <script src="./config.js?v=16.0"></script>
+  <script src="./audio.js?v=16.0"></script>
+  <script src="./sheet.js?v=16.0"></script>
+  <script src="./ships.js?v=16.0"></script>
+  <script src="./multiplayer.js?v=16.0"></script>
+  <script src="./game.js?v=16.0"></script>
+  <script src="./app.js?v=16.0"></script>
 </body>
 </html>

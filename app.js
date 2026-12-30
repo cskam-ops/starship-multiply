@@ -445,7 +445,10 @@
     intEndBtn: document.getElementById('mpIntEndBtn'),
     intContinueBtn: document.getElementById('mpIntContinueBtn'),
     sumModal: document.getElementById('mpSummaryModal'),
+    sumEyebrow: document.getElementById('mpSumEyebrow'),
     sumTitle: document.getElementById('mpSumTitle'),
+    sumBadge: document.getElementById('mpSumBadge'),
+    sumMvpCard: document.getElementById('mpSumMvpCard'),
     sumAlive: document.getElementById('mpSumAlive'),
     sumDrones: document.getElementById('mpSumDrones'),
     sumDronesLbl: document.getElementById('mpSumDronesLbl'),
@@ -463,6 +466,13 @@
   let mpLastCmdTs = 0;
   let mpSelectedMode = 'coop'; // 'coop' | 'survive'
 
+  function getShipThumbHtml(shipNum, houseName, clsName) {
+    if (!engine || !engine.getShipThumbDataUrl) return '';
+    const url = engine.getShipThumbDataUrl(shipNum, houseName);
+    if (!url) return '';
+    return `<img class="${clsName}" src="${url}" alt="" />`;
+  }
+
   function applyMpModeUi(mode) {
     const isSurvive = mode === 'survive';
     mpSelectedMode = isSurvive ? 'survive' : 'coop';
@@ -475,13 +485,13 @@
     }
     if (mpEl.modeDesc) {
       mpEl.modeDesc.textContent = isSurvive
-        ? 'No firing! Dodge indestructible rocks and see who lasts till the end.'
-        : 'Whole class blasts giant 2-lane boulders together. Crashed pilots return as invincible white Assisting Drones (¼ damage).';
+        ? 'All rocks are blazing fireballs! Fire freely to spark ricochets, dodge left/right, and be the last standing.'
+        : 'Whole class blasts giant tougher 2-lane boulders together. Crashed pilots return as invincible white Assisting Drones (¼ damage).';
     }
     if (mpEl.waitModeBadge) {
       mpEl.waitModeBadge.className = isSurvive ? 'mp-wait-mode-badge survive' : 'mp-wait-mode-badge coop';
       mpEl.waitModeBadge.textContent = isSurvive
-        ? 'SURVIVE MODE · DODGE ONLY (NO FIRING)'
+        ? 'SURVIVE MODE · DODGE FIREBALLS!'
         : 'CO-OP MODE · BLAST 2-LANE ROCKS';
     }
   }
@@ -526,6 +536,29 @@
       .join('');
   }
 
+  function renderMpHouseBars(targetEl, byHouse) {
+    if (!targetEl) return;
+    const rows = ['Red', 'Blue', 'Green', 'Yellow'].map((hName) => ({
+      hName,
+      hs: houseStyleFor(hName),
+      st: (byHouse && byHouse[hName]) || { alive: 0, total: 0, score: 0 },
+    }));
+    const maxScore = Math.max(1, ...rows.map((r) => r.st.score || 0));
+    rows.sort((a, b) => (b.st.score || 0) - (a.st.score || 0));
+    targetEl.innerHTML = rows
+      .map(({ hName, hs, st }) => {
+        const pct = st.score > 0 ? Math.max(8, Math.round((st.score / maxScore) * 100)) : 0;
+        return `<div class="mr-house-bar-row">
+          <div class="mr-house-fill" style="width:${pct}%;background:${hs.bg};"></div>
+          <div class="mr-house-bar-content">
+            <span><span class="mr-house-dot" style="background:${hs.bg};"></span>${hName.toUpperCase()} <small style="opacity:.72;">(${st.alive}/${st.total})</small></span>
+            <span>${(st.score || 0).toLocaleString()} pts</span>
+          </div>
+        </div>`;
+      })
+      .join('');
+  }
+
   function renderMpNameTags(tags) {
     if (!mpEl.nameOverlay) return;
     if (!tags || !tags.length) {
@@ -560,8 +593,11 @@
         mpEl.hostGrid.innerHTML = players
           .map((p) => {
             const hs = houseStyleFor(p.house);
-            const sGlyph = Number(p.shipNum) === 10 ? 'X' : `#${p.shipNum || 2}`;
+            const sNum = Number(p.shipNum) || 2;
+            const sGlyph = sNum === 10 ? 'X' : `#${sNum}`;
+            const thumb = getShipThumbHtml(sNum, p.house, 'mp-lobby-thumb');
             return `<div class="mp-player-chip" style="background:${hs.bg};color:${hs.text};">
+              ${thumb}
               <span>${escapeHtml(p.name || p.id)}</span>
               <span class="mp-ship-mini">${sGlyph}</span>
             </div>`;
@@ -607,23 +643,50 @@
     const stats = mp.client.getSummaryStats();
     const isSurvive = stats.mpMode === 'survive';
     closeAllMpModals();
-    if (mpEl.sumTitle) {
-      mpEl.sumTitle.textContent = isSurvive
-        ? 'Survive Complete · Last Standing'
-        : 'Co-op Complete · Fleet Results';
+    if (mpEl.sumEyebrow) {
+      mpEl.sumEyebrow.textContent = isSurvive ? '★ SURVIVAL DEBRIEFING ★' : '★ CO-OP SQUAD DEBRIEFING ★';
     }
+    if (mpEl.sumTitle) mpEl.sumTitle.textContent = 'MISSION REPORT';
+    if (mpEl.sumBadge) mpEl.sumBadge.textContent = isSurvive ? 'SURVIVE · M1–M3' : 'CO-OP · M1–M3';
+
+    if (mpEl.sumMvpCard) {
+      const mvp = stats.ranked && stats.ranked[0];
+      if (mvp) {
+        const hs = houseStyleFor(mvp.house);
+        const sNum = !isSurvive && mvp.drone ? 0 : Number(mvp.shipNum) || 2;
+        const thumb = getShipThumbHtml(sNum, mvp.house, 'mr-mvp-ship');
+        const mvpTag = isSurvive ? '🏆 LAST STANDING CHAMPION' : '🏆 FLEET MVP';
+        mpEl.sumMvpCard.style.display = 'flex';
+        mpEl.sumMvpCard.style.background = hs.bg;
+        mpEl.sumMvpCard.style.color = hs.text;
+        mpEl.sumMvpCard.innerHTML = `${thumb}
+          <div class="mr-mvp-meta">
+            <span class="mr-mvp-tag">${mvpTag}</span>
+            <div class="mr-mvp-name">${escapeHtml(mvp.name || mvp.id)}</div>
+          </div>
+          <div class="mr-mvp-score">${(Number(mvp.score) || 0).toLocaleString()}</div>`;
+      } else {
+        mpEl.sumMvpCard.style.display = 'none';
+      }
+    }
+
     if (mpEl.sumAlive) mpEl.sumAlive.textContent = `${stats.alive}/${stats.total}`;
     if (mpEl.sumDrones) mpEl.sumDrones.textContent = String(isSurvive ? stats.eliminated : stats.drones);
-    if (mpEl.sumDronesLbl) mpEl.sumDronesLbl.textContent = isSurvive ? 'Eliminated' : 'Assisting Drones';
+    if (mpEl.sumDronesLbl) mpEl.sumDronesLbl.textContent = isSurvive ? 'ELIMINATED' : 'ASSISTING DRONES';
     if (mpEl.sumHits) mpEl.sumHits.textContent = isSurvive ? `${stats.survivors.length}` : stats.totalHits.toLocaleString();
-    if (mpEl.sumHitsLbl) mpEl.sumHitsLbl.textContent = isSurvive ? 'Last Standing' : 'Co-op Hits';
+    if (mpEl.sumHitsLbl) mpEl.sumHitsLbl.textContent = isSurvive ? 'LAST STANDING' : 'CO-OP HITS';
     renderMpSurvivors(mpEl.sumSurvivorsWrap, mpEl.sumSurvivors, isSurvive ? stats.survivors : []);
-    renderMpHouseGrid(mpEl.sumHouses, stats.byHouse);
+    renderMpHouseBars(mpEl.sumHouses, stats.byHouse);
+
     if (mpEl.sumPodium) {
+      const medals = ['🥇', '🥈', '🥉'];
       mpEl.sumPodium.innerHTML = stats.ranked
         .slice(0, 12)
         .map((p, i) => {
           const hs = houseStyleFor(p.house);
+          const sNum = !isSurvive && p.drone ? 0 : Number(p.shipNum) || 2;
+          const thumb = getShipThumbHtml(sNum, p.house, 'mr-row-ship');
+          const medal = medals[i] || `#${i + 1}`;
           const badge = isSurvive
             ? p.alive !== false && !p.eliminated
               ? '<span class="wave-badge">SURVIVED</span>'
@@ -632,7 +695,7 @@
               ? '<span class="wave-badge">DRONE</span>'
               : '';
           return `<li class="mp-podium-row" style="background:${hs.bg};color:${hs.text};">
-            <span class="left"><span>#${i + 1}</span><span>${escapeHtml(p.name || p.id)}</span>${badge}</span>
+            <span class="left"><span class="mr-medal">${medal}</span>${thumb}<span>${escapeHtml(p.name || p.id)}</span>${badge}</span>
             <span>${(Number(p.score) || 0).toLocaleString()}</span>
           </li>`;
         })
@@ -677,7 +740,7 @@
       el.controlHint.textContent = isTeacher
         ? `ROOM ${room.pin} · ${isSurvive ? 'SURVIVE' : 'CO-OP'} Macro Fleet View`
         : isSurvive
-          ? 'SURVIVE MODE · Dodge rocks! (Firing disabled)'
+          ? 'SURVIVE MODE · Dodge fireballs! (Shots ricochet!)'
           : 'CO-OP MODE · Tap anywhere to FIRE at 2-lane rocks! · ◀ ▶ to steer';
     }
     engine.startMultiplayerGame({
@@ -1846,6 +1909,16 @@
         : ships.find((s) => s.num === modelNum) || ships[0];
 
     el.goShipBadge.textContent = isChallenge ? '⚡ UNIT X · Omega-X' : `#${def.num} ${def.name}`;
+    const goPortrait = document.getElementById('goShipPortrait');
+    if (goPortrait && engine && engine.getShipThumbDataUrl) {
+      const thumbUrl = engine.getShipThumbDataUrl(isChallenge ? 10 : modelNum, house || (verifiedIsTeacher ? 'Purple' : 'Blue'));
+      if (thumbUrl) {
+        goPortrait.src = thumbUrl;
+        goPortrait.style.display = 'block';
+      } else {
+        goPortrait.style.display = 'none';
+      }
+    }
     const nameLabel = studentName ? `${studentName} (${studentId})` : `Pilot ${studentId}`;
     const houseLabel = verifiedHouseTheme ? ` · ${verifiedHouseTheme.label} House` : '';
     el.goPlayerLabel.textContent = `${nameLabel}${houseLabel} · ${currentGradeLabel}`;

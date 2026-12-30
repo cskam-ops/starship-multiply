@@ -1914,7 +1914,9 @@
       this.mpQuestions = null;
       this.mpMeteorHits = {};
       this.mpPeerCount = 1;
-      this.mpPeers = {}; // id -> { group, shipData, targetX, x, targetZ, z, house, name, shipNum, drone, alive, lane }
+      this.mpPeers = {}; // id -> { group, shipData, targetX, x, targetZ, z, house, name, shipNum, drone, alive, lane, lastFireTs }
+      this.mpPeerLasers = [];
+      this._shipThumbCache = {};
       this.mpSolidFleetGroup = new THREE.Group();
       this.mpSolidFleetGroup.visible = false;
       this.scene.add(this.mpSolidFleetGroup);
@@ -3609,6 +3611,136 @@
       return null;
     }
 
+    /** Renders a crisp transparent 128x96 PNG snapshot of any House-colored 3D ship (ZERO extra WebGL contexts!) */
+    getShipThumbDataUrl(shipNum, houseName) {
+      const sNum = Number(shipNum) === 0 ? 0 : Number(shipNum) === 10 ? 10 : Math.max(2, Math.min(9, Number(shipNum) || 2));
+      const hKey = String(houseName || 'Blue').trim().toLowerCase();
+      const cacheKey = `${sNum}_${hKey}`;
+      if (this._shipThumbCache && this._shipThumbCache[cacheKey]) {
+        return this._shipThumbCache[cacheKey];
+      }
+      if (!this.renderer || !shipsApi) return '';
+      try {
+        if (!this._thumbRT) {
+          this._thumbRT = new THREE.WebGLRenderTarget(128, 96, {
+            minFilter: THREE.LinearFilter,
+            magFilter: THREE.LinearFilter,
+            format: THREE.RGBAFormat,
+            type: THREE.UnsignedByteType,
+            depthBuffer: true,
+          });
+          this._thumbScene = new THREE.Scene();
+          this._thumbScene.add(new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 1.35));
+          const key = new THREE.DirectionalLight(0xffffff, 1.45);
+          key.position.set(4, 6, -5);
+          this._thumbScene.add(key);
+          const rim = new THREE.DirectionalLight(0x7dd3fc, 0.9);
+          rim.position.set(-4, 2, 5);
+          this._thumbScene.add(rim);
+          this._thumbCam = new THREE.PerspectiveCamera(34, 128 / 96, 0.1, 40);
+          this._thumbCam.position.set(3.2, 2.35, -4.1);
+          this._thumbCam.lookAt(0, 0.05, 0.1);
+          this._thumbBuf = new Uint8Array(128 * 96 * 4);
+          this._thumbCanvas = document.createElement('canvas');
+          this._thumbCanvas.width = 128;
+          this._thumbCanvas.height = 96;
+          this._thumbCtx = this._thumbCanvas.getContext('2d');
+        }
+        const hTheme = this._houseThemeForName(houseName);
+        const built = sNum === 0 && shipsApi.buildSupportDroneMesh
+          ? shipsApi.buildSupportDroneMesh()
+          : shipsApi.buildShipMesh(sNum, hTheme);
+        if (built.flames) {
+          built.flames.forEach((f) => {
+            if (f.outer) f.outer.visible = false;
+            if (f.core) f.core.visible = false;
+            if (f.aura) f.aura.visible = false;
+            if (f.ribbon) f.ribbon.visible = false;
+          });
+        }
+        if (built.shield) built.shield.visible = false;
+        const holder = new THREE.Group();
+        holder.add(built.root);
+        const normScale = sNum === 0 ? 1.15 : sNum === 10 ? 0.78 : 0.88;
+        holder.scale.set(normScale, normScale, normScale);
+        holder.rotation.y = 0.25;
+        this._thumbScene.add(holder);
+
+        const prevTarget = this.renderer.getRenderTarget();
+        const prevColor = new THREE.Color();
+        this.renderer.getClearColor(prevColor);
+        const prevAlpha = this.renderer.getClearAlpha();
+
+        this.renderer.setRenderTarget(this._thumbRT);
+        this.renderer.setClearColor(0x000000, 0);
+        this.renderer.clear(true, true, true);
+        this.renderer.render(this._thumbScene, this._thumbCam);
+        this.renderer.readRenderTargetPixels(this._thumbRT, 0, 0, 128, 96, this._thumbBuf);
+
+        this.renderer.setRenderTarget(prevTarget);
+        this.renderer.setClearColor(prevColor, prevAlpha);
+        this._thumbScene.remove(holder);
+
+        // Flip WebGL buffer bottom-to-top onto 2D canvas
+        const img = this._thumbCtx.createImageData(128, 96);
+        const w4 = 128 * 4;
+        for (let y = 0; y < 96; y++) {
+          const srcOff = (95 - y) * w4;
+          const dstOff = y * w4;
+          img.data.set(this._thumbBuf.subarray(srcOff, srcOff + w4), dstOff);
+        }
+        this._thumbCtx.putImageData(img, 0, 0);
+        const url = this._thumbCanvas.toDataURL('image/png');
+        if (!this._shipThumbCache) this._shipThumbCache = {};
+        this._shipThumbCache[cacheKey] = url;
+        return url;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    _spawnPeerLaser(x, y, z, colorHex, isDrone) {
+      if (!this.laserGroup) return;
+      if (this.mpPeerLasers.length > 48) return; // Cap visual bolts for rock-solid 60 FPS on 50-iPad matches
+      if (!this._peerBoltGeo) {
+        this._peerBoltGeo = new THREE.CylinderGeometry(isDrone ? 0.05 : 0.08, isDrone ? 0.05 : 0.08, 2.5, 6);
+        this._peerBoltGeo.rotateX(Math.PI / 2);
+      }
+      if (!this._peerCoreMat) {
+        this._peerCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      }
+      const sheathMat = new THREE.MeshBasicMaterial({
+        color: isDrone ? 0x67e8f9 : colorHex || 0x38bdf8,
+        transparent: true,
+        opacity: isDrone ? 0.72 : 0.65,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const boltGroup = new THREE.Group();
+      const offsets = isDrone ? [0] : [-0.46, 0.46];
+      offsets.forEach((ox) => {
+        const sheath = new THREE.Mesh(this._peerBoltGeo, sheathMat);
+        sheath.position.set(ox, 0, 0);
+        sheath.scale.set(isDrone ? 0.85 : 1.3, isDrone ? 0.85 : 1.3, 1.0);
+        const core = new THREE.Mesh(this._peerBoltGeo, this._peerCoreMat);
+        core.position.set(ox, 0, 0);
+        core.scale.set(0.45, 0.45, 0.9);
+        boltGroup.add(sheath);
+        boltGroup.add(core);
+      });
+      boltGroup.position.set(x, y, z);
+      this.laserGroup.add(boltGroup);
+      this.mpPeerLasers.push({ mesh: boltGroup, mat: sheathMat, speed: 96, isDrone: Boolean(isDrone) });
+    }
+
+    _clearPeerLasers() {
+      (this.mpPeerLasers || []).forEach((pl) => {
+        if (pl.mesh && pl.mesh.parent) pl.mesh.parent.remove(pl.mesh);
+        if (pl.mat) pl.mat.dispose();
+      });
+      this.mpPeerLasers = [];
+    }
+
     updateMpPeers(playersArray) {
       if (!this.mpActive) return;
       const list = Array.isArray(playersArray) ? playersArray : [];
@@ -3656,6 +3788,7 @@
             eliminated: isElim,
             alive: p.alive !== false && !wantDrone && !isElim,
             lane: laneIdx,
+            lastFireTs: Number(p.fireTs) || 0,
             jitter: ((idx * 37) % 10 - 5) * 0.14,
           };
           this.mpPeers[p.id] = peer;
@@ -3680,6 +3813,16 @@
             : (idx % 4) * 1.05 - 1.0;
         const wantScale = peer.drone ? 0.72 : peer.shipNum === 10 ? 0.72 : 0.78;
         peer.group.scale.lerp(new THREE.Vector3(wantScale, wantScale, wantScale), 0.35);
+
+        // v16.0: Spawn visible peer blast bullet whenever teammate's fireTs advances!
+        const fTs = Number(p.fireTs) || 0;
+        if (fTs > (peer.lastFireTs || 0)) {
+          peer.lastFireTs = fTs;
+          if (!isElim && !(this.intro && this.intro.active)) {
+            const pGlow = peer.shipData && peer.shipData.def ? peer.shipData.def.glow : 0x38bdf8;
+            this._spawnPeerLaser(peer.x, peer.drone ? 0.95 : 0.35, peer.z - 1.2, pGlow, peer.drone);
+          }
+        }
       });
 
       // Remove disconnected peers
@@ -3901,7 +4044,7 @@
 
     fireLaser() {
       if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
-      if (this.mpActive && (this.mpRole === 'teacher' || this.mpMode === 'survive' || this.mpEliminated)) return;
+      if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated)) return;
       const now = performance.now();
       if (now - this.lastFireTime < 155) return;
       this.lastFireTime = now;
@@ -3909,6 +4052,11 @@
       audio.playLaser();
       this.muzzleFlash = 0.22;
       this.shipPitch += 0.04;
+
+      // Broadcast lightweight shot pulse so teammates & teacher see our blast bullets!
+      if (this.mpActive && this.mpRole === 'student' && this.cb.onMpPlayerSync) {
+        this.cb.onMpPlayerSync({ fireTs: Date.now(), lane: this.lane });
+      }
 
       const color = this.shipData ? this.shipData.def.glow : 0x38bdf8;
       if (!this._laserCoreGeo) {
@@ -3961,6 +4109,7 @@
     }
 
     _clearLasers() {
+      this._clearPeerLasers();
       while (this.laserGroup.children.length > 0) this.laserGroup.remove(this.laserGroup.children[0]);
       this.lasers = [];
     }
@@ -5263,6 +5412,34 @@
         if (hit || l.mesh.position.z < -128) {
           this.laserGroup.remove(l.mesh);
           this.lasers.splice(i, 1);
+        }
+      }
+
+      // v16.0: Animate teammates' blast bullets (visual only — zero double damage!)
+      for (let i = (this.mpPeerLasers || []).length - 1; i >= 0; i--) {
+        const pl = this.mpPeerLasers[i];
+        pl.mesh.position.z -= pl.speed * dt;
+        let pHit = false;
+        for (let j = this.meteors.length - 1; j >= 0; j--) {
+          const m = this.meteors[j];
+          const dz = Math.abs(pl.mesh.position.z - m.group.position.z);
+          const dx = Math.abs(pl.mesh.position.x - m.group.position.x);
+          if (dz < 2.2 && dx < (m.hitHalfW || 1.55)) {
+            pHit = true;
+            this._spawnBurst(
+              pl.mesh.position.x,
+              m.group.position.y,
+              m.group.position.z + 0.8,
+              m.isBulletproof ? 0xfef08a : pl.isDrone ? 0xe0f2fe : 0x7dd3fc,
+              5
+            );
+            break;
+          }
+        }
+        if (pHit || pl.mesh.position.z < -128) {
+          if (pl.mesh.parent) pl.mesh.parent.remove(pl.mesh);
+          if (pl.mat) pl.mat.dispose();
+          this.mpPeerLasers.splice(i, 1);
         }
       }
 
