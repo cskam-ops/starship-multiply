@@ -3730,6 +3730,77 @@
       }
     }
 
+    /** Renders a crisp cached 128x96 transparent PNG preview of a SINGLE isolated custom part (ZERO extra WebGL contexts!) */
+    getCustomPartThumbDataUrl(partId, houseName) {
+      const hKey = String(houseName || 'Blue').trim().toLowerCase();
+      const cacheKey = `${partId}_${hKey}`;
+      if (this._partThumbCache && this._partThumbCache[cacheKey]) {
+        return this._partThumbCache[cacheKey];
+      }
+      if (!this.renderer || !window.STARWARP_CUSTOM || !window.STARWARP_CUSTOM.buildIsolatedPartMesh) return '';
+      try {
+        // Ensure shared offscreen RT & studio scene exist
+        if (!this._thumbRT) {
+          this.getShipThumbDataUrl(2, houseName);
+        }
+        if (!this._thumbRT || !this._thumbScene || !this._thumbCam) return '';
+        const hTheme = this._houseThemeForName(houseName);
+        const built = window.STARWARP_CUSTOM.buildIsolatedPartMesh(partId, hTheme);
+        const holder = new THREE.Group();
+        holder.add(built.root);
+        const slot = built.part ? built.part.slot : 'hull';
+        // Heroic angle tailored to each slot!
+        const prevPos = this._thumbCam.position.clone();
+        if (slot === 'wings') {
+          holder.scale.set(0.72, 0.72, 0.72);
+          this._thumbCam.position.set(1.6, 5.2, -3.6);
+        } else if (slot === 'engine') {
+          holder.scale.set(1.05, 1.05, 1.05);
+          this._thumbCam.position.set(2.8, 1.8, 4.0);
+        } else if (slot === 'aura') {
+          holder.scale.set(0.84, 0.84, 0.84);
+          this._thumbCam.position.set(2.9, 2.3, -3.9);
+        } else {
+          holder.scale.set(0.92, 0.92, 0.92);
+          this._thumbCam.position.set(3.0, 2.1, -3.9);
+        }
+        this._thumbCam.lookAt(0, 0.1, 0);
+        this._thumbScene.add(holder);
+
+        const prevTarget = this.renderer.getRenderTarget();
+        const prevColor = new THREE.Color();
+        this.renderer.getClearColor(prevColor);
+        const prevAlpha = this.renderer.getClearAlpha();
+
+        this.renderer.setRenderTarget(this._thumbRT);
+        this.renderer.setClearColor(0x000000, 0);
+        this.renderer.clear(true, true, true);
+        this.renderer.render(this._thumbScene, this._thumbCam);
+        this.renderer.readRenderTargetPixels(this._thumbRT, 0, 0, 128, 96, this._thumbBuf);
+
+        this.renderer.setRenderTarget(prevTarget);
+        this.renderer.setClearColor(prevColor, prevAlpha);
+        this._thumbCam.position.copy(prevPos);
+        this._thumbCam.lookAt(0, 0.05, 0.1);
+        this._thumbScene.remove(holder);
+
+        const img = this._thumbCtx.createImageData(128, 96);
+        const w4 = 128 * 4;
+        for (let y = 0; y < 96; y++) {
+          const srcOff = (95 - y) * w4;
+          const dstOff = y * w4;
+          img.data.set(this._thumbBuf.subarray(srcOff, srcOff + w4), dstOff);
+        }
+        this._thumbCtx.putImageData(img, 0, 0);
+        const url = this._thumbCanvas.toDataURL('image/png');
+        if (!this._partThumbCache) this._partThumbCache = {};
+        this._partThumbCache[cacheKey] = url;
+        return url;
+      } catch (e) {
+        return '';
+      }
+    }
+
     _spawnPeerLaser(x, y, z, colorHex, isDrone) {
       if (!this.laserGroup) return;
       if (this.mpPeerLasers.length > 48) return; // Cap visual bolts for rock-solid 60 FPS on 50-iPad matches

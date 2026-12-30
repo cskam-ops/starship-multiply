@@ -2448,7 +2448,10 @@
       dropEquipBtn: document.getElementById('dropEquipBtn'),
     };
 
+    const forceStudentPreview = new URLSearchParams(window.location.search).get('preview_student') === '1';
+
     function syncCustomBayLocks() {
+      inv.setUnlockAll(Boolean(verifiedIsTeacher && !forceStudentPreview));
       const unlocked = isCustomBayUnlocked();
       const b11 = engine.armoryBayMap && engine.armoryBayMap[11];
       if (b11) {
@@ -2464,7 +2467,9 @@
     }
 
     async function loadCustomInventory() {
+      inv.setUnlockAll(Boolean(verifiedIsTeacher && !forceStudentPreview));
       await inv.load(verifiedStudentId || (verifiedIsTeacher ? 'Teacher1' : 'guest'));
+      inv.setUnlockAll(Boolean(verifiedIsTeacher && !forceStudentPreview));
       if (engine.setCustomEquipped) engine.setCustomEquipped(inv.data.equipped);
       syncCustomBayLocks();
       if (cEl.modal && cEl.modal.classList.contains('active')) renderPartsGrid();
@@ -2472,12 +2477,16 @@
 
     function renderPartsGrid() {
       if (!cEl.grid) return;
+      inv.setUnlockAll(Boolean(verifiedIsTeacher && !forceStudentPreview));
       if (cEl.ownedBadge) {
         cEl.ownedBadge.textContent = `${inv.getTotalOwnedCount()} / ${inv.getTotalPartsCount()} PARTS`;
       }
       if (cEl.dustBadge) {
-        cEl.dustBadge.textContent = `✦ ${inv.data.dust.toLocaleString()} DUST`;
+        cEl.dustBadge.textContent = verifiedIsTeacher && !forceStudentPreview
+          ? '★ ALL UNLOCKED'
+          : `✦ ${inv.data.dust.toLocaleString()} DUST`;
       }
+      const thumbHouse = verifiedHouse || (verifiedIsTeacher ? 'Purple' : 'Blue');
       const list = customApi.PARTS_BY_SLOT[activeSlot] || [];
       cEl.grid.innerHTML = list
         .map((p) => {
@@ -2495,9 +2504,17 @@
             .join(' ');
           const statusCls = equipped ? 'cp-status equipped' : !owned && canCraft ? 'cp-status craft' : 'cp-status';
           const statusTxt = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `✦ ${rm.craftCost}`;
+          const displayName = owned ? p.name : '????';
+          const imgUrl = engine && engine.getCustomPartThumbDataUrl
+            ? engine.getCustomPartThumbDataUrl(p.id, thumbHouse)
+            : '';
+          const thumbHtml = imgUrl
+            ? `<div class="cp-thumb-wrap"><img class="cp-thumb${owned ? '' : ' locked-sil'}" src="${imgUrl}" alt="" />${owned ? '' : '<span class="cp-qmark">?</span>'}</div>`
+            : '';
           return `<button type="button" class="${cls}" data-part-id="${p.id}">
             <span class="cp-rarity" style="color:${rm.color};">${rm.label}</span>
-            <span class="cp-name">${escapeHtml(p.name)}</span>
+            ${thumbHtml}
+            <span class="cp-name">${escapeHtml(displayName)}</span>
             <span class="${statusCls}">${statusTxt}</span>
           </button>`;
         })
@@ -2513,18 +2530,18 @@
             audio.playTap();
             await inv.equip(pid);
             if (engine.setCustomEquipped) engine.setCustomEquipped(inv.data.equipped);
-            if (cEl.hint) cEl.hint.textContent = `Equipped ${part.name}! Live preview updated on Bay 11.`;
+            if (cEl.hint) cEl.hint.textContent = `Equipped ${part.name}! Live preview updated on Bay C.`;
             renderPartsGrid();
           } else {
             const res = await inv.craft(pid);
             if (res.ok) {
               audio.playTierUp();
               if (engine.setCustomEquipped) engine.setCustomEquipped(inv.data.equipped);
-              if (cEl.hint) cEl.hint.textContent = `Crafted & equipped ${part.name}!`;
+              if (cEl.hint) cEl.hint.textContent = `Unlocked & equipped ${part.name}!`;
               renderPartsGrid();
             } else {
               audio.playWrong();
-              if (cEl.hint) cEl.hint.textContent = `${part.name} locked — ${res.reason}. Win Challenge Mode for Daily Drops!`;
+              if (cEl.hint) cEl.hint.textContent = `Locked ???? (${part.rarity.toUpperCase()}) — ${res.reason}. Win Challenge Mode for Daily Drops!`;
             }
           }
         });

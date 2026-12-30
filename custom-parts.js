@@ -931,11 +931,61 @@
     return { root, def, flames, spinners, navLights, shield, isCustom: true };
   }
 
+  /** Builds a single isolated modular part (hull, wings, engine, or aura) for crisp 3D preview thumbnails! */
+  function buildIsolatedPartMesh(partId, houseTheme) {
+    const part = PART_MAP[partId] || PART_MAP.hull_c1;
+    const rarityHex = (RARITY_META[part.rarity] || RARITY_META.common).hex;
+    const primary = (houseTheme && houseTheme.primary) || '#38bdf8';
+    const secondary = (houseTheme && houseTheme.secondary) || '#60a5fa';
+    const glow = (houseTheme && houseTheme.glow) || '#38bdf8';
+
+    const root = new THREE.Group();
+    const flames = [];
+    const spinners = [];
+    const navLights = [];
+
+    const pMat = mHull(primary, primary, 0.04);
+    const sMat = mHull(secondary, glow, 0.04);
+    const dMat = mMetal(0x1e293b);
+    const goldMat = mGold();
+    const glowMat = mGlow(glow);
+    const prismMat = mHull(0xe879f9, 0x22d3ee, 0.06);
+
+    if (part.slot === 'hull') {
+      buildHullPart(root, part.id, pMat, sMat, dMat, goldMat, glowMat, prismMat, rarityHex);
+    } else if (part.slot === 'wings') {
+      buildWingsPart(root, part.id, pMat, sMat, dMat, goldMat, glowMat, prismMat);
+      // Small subtle core spine so wing pairs read coherently in isolation
+      const hub = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.24, 1.35), dMat);
+      hub.position.set(0, 0, 0.28);
+      root.add(hub);
+    } else if (part.slot === 'engine') {
+      buildEnginePart(root, flames, spinners, part.id, glow, goldMat);
+      // Shift engine block to visual center for clean close-up framing
+      root.position.set(0, 0, -1.75);
+      flames.forEach((f) => {
+        if (f.outer) f.outer.scale.set(0.85, 0.65, 0.85);
+        if (f.core) f.core.scale.set(0.85, 0.65, 0.85);
+      });
+    } else {
+      buildAuraPart(root, spinners, navLights, part.id, glow, goldMat);
+      const anchor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.2, 1.05), dMat);
+      anchor.position.set(0, 0.0, 0.15);
+      root.add(anchor);
+    }
+    return { root, part, flames, spinners, navLights };
+  }
+
   // ---- Firebase / Local Inventory Manager (/inventory/{studentId}) ----
   class CustomInventoryManager {
     constructor() {
       this.studentId = '';
+      this.unlockAll = false; // Teacher accounts automatically get all 56 skins!
       this.data = this._defaultData();
+    }
+
+    setUnlockAll(enabled) {
+      this.unlockAll = Boolean(enabled);
     }
 
     _defaultData() {
@@ -991,7 +1041,7 @@
       if (raw.equipped && typeof raw.equipped === 'object') {
         SLOTS.forEach((sl) => {
           const id = raw.equipped[sl];
-          if (id && PART_MAP[id] && PART_MAP[id].slot === sl && ownedSet.has(id)) {
+          if (id && PART_MAP[id] && PART_MAP[id].slot === sl && (this.unlockAll || ownedSet.has(id))) {
             eq[sl] = id;
           }
         });
@@ -1045,6 +1095,7 @@
     }
 
     isOwned(partId) {
+      if (this.unlockAll) return Boolean(PART_MAP[partId]);
       return this.data.owned.includes(partId);
     }
 
@@ -1108,7 +1159,7 @@
     }
 
     getTotalOwnedCount() {
-      return this.data.owned.length;
+      return this.unlockAll ? PARTS.length : this.data.owned.length;
     }
 
     getTotalPartsCount() {
@@ -1127,6 +1178,7 @@
     hashEquipped,
     computeDropRarity,
     buildCustomShipMesh,
+    buildIsolatedPartMesh,
     inventory: new CustomInventoryManager(),
   };
 })();
