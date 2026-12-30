@@ -1392,10 +1392,165 @@
     return { root, def, flames, spinners, navLights, shield };
   }
 
+  function buildSupportDroneMesh() {
+    const def = {
+      num: 0,
+      name: 'Assisting Drone',
+      short: 'DRONE',
+      hull: 0xf8fafc,
+      accent: 0xe2e8f0,
+      glow: 0x67e8f9,
+      trim: 0xcbd5e1,
+    };
+    const root = new THREE.Group();
+    const spinners = [];
+    const flames = [];
+    const navLights = [];
+
+    const whiteHull = new THREE.MeshPhongMaterial({
+      color: 0xffffff,
+      specular: 0xe0f2fe,
+      shininess: 95,
+      emissive: 0x94a3b8,
+      emissiveIntensity: 0.28,
+    });
+    const pearlTrim = new THREE.MeshPhongMaterial({
+      color: 0xe2e8f0,
+      specular: 0xffffff,
+      shininess: 80,
+      emissive: 0x64748b,
+      emissiveIntensity: 0.16,
+    });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.86,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0xf8fafc,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    // Sleek spherical white core chassis
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.68, 18, 14), whiteHull);
+    body.scale.set(1.08, 0.78, 1.24);
+    root.add(body);
+
+    // Top dome visor & glowing cyan assist eye
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10), coreMat);
+    dome.position.set(0, 0.34, -0.18);
+    dome.scale.set(1.05, 0.65, 1.15);
+    root.add(dome);
+
+    const eyeRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 8, 20), glowMat);
+    eyeRing.position.set(0, 0.08, -0.8);
+    root.add(eyeRing);
+
+    const rearCore = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), coreMat);
+    rearCore.position.set(0, 0.04, 0.84);
+    root.add(rearCore);
+
+    // Dual counter-rotating white/cyan orbital halo rings
+    const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.05, 8, 32), haloMat);
+    outerHalo.rotation.x = Math.PI / 2;
+    root.add(outerHalo);
+    spinners.push({ mesh: outerHalo, axis: 'z', speed: 2.2 });
+
+    const innerHalo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.036, 8, 28), glowMat);
+    innerHalo.rotation.x = Math.PI * 0.38;
+    innerHalo.rotation.y = Math.PI * 0.16;
+    root.add(innerHalo);
+    spinners.push({ mesh: innerHalo, axis: 'z', speed: -3.1 });
+
+    // 4 compact cross-arm quad pods + white thruster cones
+    const armAngles = [Math.PI * 0.25, Math.PI * 0.75, -Math.PI * 0.25, -Math.PI * 0.75];
+    armAngles.forEach((ang, idx) => {
+      const arm = new THREE.Group();
+      arm.rotation.z = ang;
+
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.13, 0.24), pearlTrim);
+      strut.position.set(0.62, 0, 0.04);
+      arm.add(strut);
+
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.78, 12), whiteHull);
+      pod.rotation.x = Math.PI / 2;
+      pod.position.set(1.18, 0, 0.08);
+      arm.add(pod);
+
+      const tipMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.88,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), tipMat);
+      tip.position.set(1.18, 0, -0.34);
+      arm.add(tip);
+      navLights.push({ mat: tipMat, phase: idx * 0.8 });
+
+      const flameOuter = new THREE.Mesh(
+        new THREE.ConeGeometry(0.15, 0.62, 10),
+        new THREE.MeshBasicMaterial({
+          color: 0x7dd3fc,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      flameOuter.rotation.x = Math.PI / 2;
+      flameOuter.position.set(1.18, 0, 0.78);
+      arm.add(flameOuter);
+
+      const flameCore = new THREE.Mesh(
+        new THREE.ConeGeometry(0.08, 0.44, 8),
+        new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.94,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      flameCore.rotation.x = Math.PI / 2;
+      flameCore.position.set(1.18, 0, 0.68);
+      arm.add(flameCore);
+      flames.push({ outer: flameOuter, core: flameCore, phase: idx * 1.1 });
+
+      root.add(arm);
+    });
+
+    // Safe shield reference matching buildShipMesh contract
+    const shield = new THREE.Mesh(
+      new THREE.SphereGeometry(1.65, 18, 14),
+      new THREE.MeshBasicMaterial({
+        map: window._swHexShieldTex || null,
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    shield.visible = false;
+    root.add(shield);
+
+    return { root, def, flames, spinners, navLights, shield, isDrone: true };
+  }
+
   window.STARWARP_SHIPS = {
     DEFS: SHIP_DEFS,
     CHALLENGE_SHIP,
     getEffectiveDef,
     buildShipMesh,
+    buildSupportDroneMesh,
   };
 })();

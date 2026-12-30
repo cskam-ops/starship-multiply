@@ -214,7 +214,28 @@
       const pill = document.getElementById('mpHudAlivePill');
       if (pill) {
         pill.style.display = 'inline-flex';
-        pill.textContent = 'DRONE · ASSIST';
+        pill.classList.remove('is-eliminated');
+        pill.classList.add('is-drone');
+        pill.textContent = 'ASSISTING DRONE · ¼ DMG';
+      }
+      if (el.controlHint) {
+        el.controlHint.classList.remove('fade-out', 'survive-hint');
+        el.controlHint.classList.add('drone-hint');
+        el.controlHint.textContent = 'WHITE DRONE ACTIVE · Invincible! Tap anywhere to fire ¼ DMG assist shots!';
+      }
+    },
+    onMpEliminated: (waveNum) => {
+      const pill = document.getElementById('mpHudAlivePill');
+      if (pill) {
+        pill.style.display = 'inline-flex';
+        pill.classList.remove('is-drone');
+        pill.classList.add('is-eliminated');
+        pill.textContent = `ELIMINATED · Q${waveNum}`;
+      }
+      if (el.controlHint) {
+        el.controlHint.classList.remove('fade-out', 'drone-hint');
+        el.controlHint.classList.add('survive-hint');
+        el.controlHint.textContent = `ELIMINATED AT Q${waveNum} · Spectating remaining survivors!`;
       }
     },
     onMpNameTags: (tags) => {
@@ -386,7 +407,11 @@
     hostLobby: document.getElementById('mpHostLobby'),
     hostPin: document.getElementById('mpHostPin'),
     hostModeBadge: document.getElementById('mpHostModeBadge'),
+    hostStagePreview: document.getElementById('mpHostStagePreview'),
     hostCount: document.getElementById('mpHostCount'),
+    modeCoopBtn: document.getElementById('mpModeCoopBtn'),
+    modeSurviveBtn: document.getElementById('mpModeSurviveBtn'),
+    modeDesc: document.getElementById('mpModeDesc'),
     hostGrid: document.getElementById('mpHostPlayerGrid'),
     hostCloseBtn: document.getElementById('mpHostCloseBtn'),
     hostAddBotsBtn: document.getElementById('mpHostAddBotsBtn'),
@@ -399,6 +424,7 @@
     joinSubmitBtn: document.getElementById('mpJoinSubmitBtn'),
     waitModal: document.getElementById('mpStudentWait'),
     waitPin: document.getElementById('mpWaitPin'),
+    waitModeBadge: document.getElementById('mpWaitModeBadge'),
     waitPilotChip: document.getElementById('mpWaitPilotChip'),
     waitStatus: document.getElementById('mpWaitStatus'),
     waitCount: document.getElementById('mpWaitCount'),
@@ -409,15 +435,24 @@
     intBadge: document.getElementById('mpIntBadge'),
     intAlive: document.getElementById('mpIntAlive'),
     intDrones: document.getElementById('mpIntDrones'),
+    intDronesLbl: document.getElementById('mpIntDronesLbl'),
     intHits: document.getElementById('mpIntHits'),
+    intHitsLbl: document.getElementById('mpIntHitsLbl'),
+    intSurvivorsWrap: document.getElementById('mpIntSurvivorsWrap'),
+    intSurvivors: document.getElementById('mpIntSurvivors'),
     intHouses: document.getElementById('mpIntHouses'),
     intWaitText: document.getElementById('mpIntWaitText'),
     intEndBtn: document.getElementById('mpIntEndBtn'),
     intContinueBtn: document.getElementById('mpIntContinueBtn'),
     sumModal: document.getElementById('mpSummaryModal'),
+    sumTitle: document.getElementById('mpSumTitle'),
     sumAlive: document.getElementById('mpSumAlive'),
     sumDrones: document.getElementById('mpSumDrones'),
+    sumDronesLbl: document.getElementById('mpSumDronesLbl'),
     sumHits: document.getElementById('mpSumHits'),
+    sumHitsLbl: document.getElementById('mpSumHitsLbl'),
+    sumSurvivorsWrap: document.getElementById('mpSumSurvivorsWrap'),
+    sumSurvivors: document.getElementById('mpSumSurvivors'),
     sumHouses: document.getElementById('mpSumHouses'),
     sumPodium: document.getElementById('mpSumPodium'),
     sumBackBtn: document.getElementById('mpSumBackBtn'),
@@ -426,6 +461,47 @@
     fbBadge: document.getElementById('firebaseStatusBadge'),
   };
   let mpLastCmdTs = 0;
+  let mpSelectedMode = 'coop'; // 'coop' | 'survive'
+
+  function applyMpModeUi(mode) {
+    const isSurvive = mode === 'survive';
+    mpSelectedMode = isSurvive ? 'survive' : 'coop';
+    if (mpEl.modeCoopBtn) mpEl.modeCoopBtn.classList.toggle('active', !isSurvive);
+    if (mpEl.modeSurviveBtn) mpEl.modeSurviveBtn.classList.toggle('active', isSurvive);
+    if (mpEl.hostStagePreview) {
+      mpEl.hostStagePreview.textContent = isSurvive
+        ? 'Survive · M1 (6L · 0.84×) → M2 (6L · 0.92×) → M3 (7L · 1.01×)'
+        : 'Co-op · M1 (6L · 0.78×) → M2 (6L · 0.86×) → M3 (7L · 0.94×)';
+    }
+    if (mpEl.modeDesc) {
+      mpEl.modeDesc.textContent = isSurvive
+        ? 'No firing! Dodge indestructible rocks and see who lasts till the end.'
+        : 'Whole class blasts giant 2-lane boulders together. Crashed pilots return as invincible white Assisting Drones (¼ damage).';
+    }
+    if (mpEl.waitModeBadge) {
+      mpEl.waitModeBadge.className = isSurvive ? 'mp-wait-mode-badge survive' : 'mp-wait-mode-badge coop';
+      mpEl.waitModeBadge.textContent = isSurvive
+        ? 'SURVIVE MODE · DODGE ONLY (NO FIRING)'
+        : 'CO-OP MODE · BLAST 2-LANE ROCKS';
+    }
+  }
+
+  function renderMpSurvivors(wrapEl, listEl, survivors) {
+    if (!wrapEl || !listEl) return;
+    if (!survivors || !survivors.length) {
+      wrapEl.style.display = 'none';
+      listEl.innerHTML = '';
+      return;
+    }
+    wrapEl.style.display = 'block';
+    listEl.innerHTML = survivors
+      .slice(0, 24)
+      .map((p) => {
+        const hs = houseStyleFor(p.house);
+        return `<span class="mp-survivor-chip" style="background:${hs.bg};color:${hs.text};">${escapeHtml(p.name || p.id)}</span>`;
+      })
+      .join('');
+  }
 
   function houseStyleFor(houseName) {
     const t = sheet.resolveHouse(houseName || 'Blue');
@@ -461,7 +537,7 @@
       .map((t) => {
         const hCls = `house-${String(t.house || 'blue').toLowerCase()}`;
         const dCls = t.drone ? ' is-drone' : '';
-        const lbl = t.drone ? `${escapeHtml(t.name)} · ASSIST` : escapeHtml(t.name);
+        const lbl = t.drone ? `${escapeHtml(t.name)} · DRONE` : escapeHtml(t.name);
         return `<div class="mp-name-tag ${hCls}${dCls}" style="left:${t.x}px;top:${t.y}px;">${lbl}</div>`;
       })
       .join('');
@@ -470,6 +546,7 @@
   function renderMpHostLobby(room) {
     if (!room || !mp) return;
     const players = mp.client.getPlayersArray();
+    applyMpModeUi(room.mpMode || mpSelectedMode || 'coop');
     if (mpEl.hostPin) mpEl.hostPin.textContent = room.pin || '----';
     if (mpEl.hostModeBadge) {
       mpEl.hostModeBadge.className = room.mode === 'live' ? 'sync-pill live' : 'sync-pill';
@@ -503,13 +580,17 @@
   function showMpIntermission(stageNum) {
     if (!mp) return;
     const stats = mp.client.getSummaryStats();
+    const isSurvive = stats.mpMode === 'survive';
     const isTeacher = mp.client.role === 'teacher';
     const nextStage = stageNum + 1;
-    if (mpEl.intTitle) mpEl.intTitle.textContent = `M${stageNum} Complete!`;
+    if (mpEl.intTitle) mpEl.intTitle.textContent = `M${stageNum} Complete · ${isSurvive ? 'Survive' : 'Co-op'}`;
     if (mpEl.intBadge) mpEl.intBadge.textContent = `NEXT: M${nextStage}`;
     if (mpEl.intAlive) mpEl.intAlive.textContent = `${stats.alive}/${stats.total}`;
-    if (mpEl.intDrones) mpEl.intDrones.textContent = String(stats.drones);
-    if (mpEl.intHits) mpEl.intHits.textContent = stats.totalHits.toLocaleString();
+    if (mpEl.intDrones) mpEl.intDrones.textContent = String(isSurvive ? stats.eliminated : stats.drones);
+    if (mpEl.intDronesLbl) mpEl.intDronesLbl.textContent = isSurvive ? 'Eliminated' : 'Assisting Drones';
+    if (mpEl.intHits) mpEl.intHits.textContent = isSurvive ? `${stats.alive}` : stats.totalHits.toLocaleString();
+    if (mpEl.intHitsLbl) mpEl.intHitsLbl.textContent = isSurvive ? 'Still Standing' : 'Team Hits';
+    renderMpSurvivors(mpEl.intSurvivorsWrap, mpEl.intSurvivors, isSurvive ? stats.survivors : []);
     renderMpHouseGrid(mpEl.intHouses, stats.byHouse);
     if (mpEl.intContinueBtn) {
       mpEl.intContinueBtn.style.display = isTeacher ? 'inline-flex' : 'none';
@@ -524,19 +605,34 @@
   function showMpFinalSummary() {
     if (!mp) return;
     const stats = mp.client.getSummaryStats();
+    const isSurvive = stats.mpMode === 'survive';
     closeAllMpModals();
+    if (mpEl.sumTitle) {
+      mpEl.sumTitle.textContent = isSurvive
+        ? 'Survive Complete · Last Standing'
+        : 'Co-op Complete · Fleet Results';
+    }
     if (mpEl.sumAlive) mpEl.sumAlive.textContent = `${stats.alive}/${stats.total}`;
-    if (mpEl.sumDrones) mpEl.sumDrones.textContent = String(stats.drones);
-    if (mpEl.sumHits) mpEl.sumHits.textContent = stats.totalHits.toLocaleString();
+    if (mpEl.sumDrones) mpEl.sumDrones.textContent = String(isSurvive ? stats.eliminated : stats.drones);
+    if (mpEl.sumDronesLbl) mpEl.sumDronesLbl.textContent = isSurvive ? 'Eliminated' : 'Assisting Drones';
+    if (mpEl.sumHits) mpEl.sumHits.textContent = isSurvive ? `${stats.survivors.length}` : stats.totalHits.toLocaleString();
+    if (mpEl.sumHitsLbl) mpEl.sumHitsLbl.textContent = isSurvive ? 'Last Standing' : 'Co-op Hits';
+    renderMpSurvivors(mpEl.sumSurvivorsWrap, mpEl.sumSurvivors, isSurvive ? stats.survivors : []);
     renderMpHouseGrid(mpEl.sumHouses, stats.byHouse);
     if (mpEl.sumPodium) {
       mpEl.sumPodium.innerHTML = stats.ranked
-        .slice(0, 8)
+        .slice(0, 12)
         .map((p, i) => {
           const hs = houseStyleFor(p.house);
-          const tag = p.drone ? ' · ASSIST' : '';
+          const badge = isSurvive
+            ? p.alive !== false && !p.eliminated
+              ? '<span class="wave-badge">SURVIVED</span>'
+              : `<span class="wave-badge">OUT Q${p.survivedWave || 1}</span>`
+            : p.drone
+              ? '<span class="wave-badge">DRONE</span>'
+              : '';
           return `<li class="mp-podium-row" style="background:${hs.bg};color:${hs.text};">
-            <span class="left"><span>#${i + 1}</span><span>${escapeHtml(p.name || p.id)}${tag}</span></span>
+            <span class="left"><span>#${i + 1}</span><span>${escapeHtml(p.name || p.id)}</span>${badge}</span>
             <span>${(Number(p.score) || 0).toLocaleString()}</span>
           </li>`;
         })
@@ -564,18 +660,29 @@
 
   function launchMpGameplay(room) {
     if (!room || !mp) return;
+    const mode = room.mpMode === 'survive' ? 'survive' : 'coop';
+    const isSurvive = mode === 'survive';
     closeAllMpModals();
     showScreen('playing');
     const isTeacher = mp.client.role === 'teacher';
     if (el.leftBtn) el.leftBtn.style.visibility = isTeacher ? 'hidden' : 'visible';
     if (el.rightBtn) el.rightBtn.style.visibility = isTeacher ? 'hidden' : 'visible';
+    if (mpEl.alivePill) {
+      mpEl.alivePill.classList.remove('is-drone', 'is-eliminated');
+      mpEl.alivePill.style.display = 'inline-flex';
+    }
     if (el.controlHint) {
+      el.controlHint.classList.remove('fade-out', 'drone-hint', 'survive-hint');
+      if (isSurvive && !isTeacher) el.controlHint.classList.add('survive-hint');
       el.controlHint.textContent = isTeacher
-        ? `ROOM ${room.pin} · Teacher Macro Fleet View`
-        : 'Tap anywhere to FIRE at shared rocks · ◀ ▶ to steer';
+        ? `ROOM ${room.pin} · ${isSurvive ? 'SURVIVE' : 'CO-OP'} Macro Fleet View`
+        : isSurvive
+          ? 'SURVIVE MODE · Dodge rocks! (Firing disabled)'
+          : 'CO-OP MODE · Tap anywhere to FIRE at 2-lane rocks! · ◀ ▶ to steer';
     }
     engine.startMultiplayerGame({
       role: mp.client.role,
+      mpMode: mode,
       localPlayerId: mp.client.playerId,
       shipNum: isTeacher ? currentShipNum : getMpChosenShip(),
       questions: room.questions,
@@ -587,6 +694,7 @@
     mp.client.onUpdate((room) => {
       if (!room) return;
       const players = mp.client.getPlayersArray();
+      if (room.mpMode) applyMpModeUi(room.mpMode);
       if (mpEl.waitCount) mpEl.waitCount.textContent = String(players.length);
       if (mp.client.role === 'teacher' && mpEl.hostLobby && mpEl.hostLobby.classList.contains('active')) {
         renderMpHostLobby(room);
@@ -597,8 +705,18 @@
         if (mpEl.alivePill) {
           const st = mp.client.getSummaryStats();
           mpEl.alivePill.style.display = 'inline-flex';
-          mpEl.alivePill.textContent =
-            engine.mpIsDrone ? 'DRONE · ASSIST' : `${st.alive}/${st.total} ALIVE`;
+          if (engine.mpEliminated) {
+            mpEl.alivePill.classList.remove('is-drone');
+            mpEl.alivePill.classList.add('is-eliminated');
+            mpEl.alivePill.textContent = `ELIMINATED · Q${engine.step}`;
+          } else if (engine.mpIsDrone) {
+            mpEl.alivePill.classList.remove('is-eliminated');
+            mpEl.alivePill.classList.add('is-drone');
+            mpEl.alivePill.textContent = 'ASSISTING DRONE · ¼ DMG';
+          } else {
+            mpEl.alivePill.classList.remove('is-drone', 'is-eliminated');
+            mpEl.alivePill.textContent = `${st.alive}/${st.total} ALIVE`;
+          }
         }
       }
       const cmd = room.hostCmd;
@@ -637,6 +755,20 @@
     });
   }
 
+  [mpEl.modeCoopBtn, mpEl.modeSurviveBtn].forEach((btn) => {
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      if (!mp) return;
+      audio.playTap();
+      const mode = btn.dataset.mpMode === 'survive' ? 'survive' : 'coop';
+      applyMpModeUi(mode);
+      if (mp.client.room && mp.client.role === 'teacher' && mp.client.hostSetMode) {
+        await mp.client.hostSetMode(mode);
+        renderMpHostLobby(mp.client.room);
+      }
+    });
+  });
+
   async function showHostMultiplayerModal() {
     if (!mp) return;
     audio.unlock();
@@ -645,6 +777,7 @@
     const res = await mp.client.createRoom({
       id: verifiedStudentId || 'Teacher1',
       name: verifiedStudentName || 'Teacher',
+      mpMode: mpSelectedMode,
     });
     if (res && res.ok) {
       renderMpHostLobby(res.room);
@@ -782,7 +915,13 @@
       engine.stopMultiplayerGame();
       if (el.leftBtn) el.leftBtn.style.visibility = 'visible';
       if (el.rightBtn) el.rightBtn.style.visibility = 'visible';
-      if (mpEl.alivePill) mpEl.alivePill.style.display = 'none';
+      if (mpEl.alivePill) {
+        mpEl.alivePill.style.display = 'none';
+        mpEl.alivePill.classList.remove('is-drone', 'is-eliminated');
+      }
+      if (el.controlHint) {
+        el.controlHint.classList.remove('drone-hint', 'survive-hint');
+      }
       engine.setMode('hangar');
       enterHangar();
     });
@@ -1991,7 +2130,13 @@
       closeAllMpModals();
       if (el.leftBtn) el.leftBtn.style.visibility = 'visible';
       if (el.rightBtn) el.rightBtn.style.visibility = 'visible';
-      if (mpEl.alivePill) mpEl.alivePill.style.display = 'none';
+      if (mpEl.alivePill) {
+        mpEl.alivePill.style.display = 'none';
+        mpEl.alivePill.classList.remove('is-drone', 'is-eliminated');
+      }
+      if (el.controlHint) {
+        el.controlHint.classList.remove('drone-hint', 'survive-hint');
+      }
       if (mpEl.nameOverlay) mpEl.nameOverlay.innerHTML = '';
       engine.setMode('hangar');
       enterHangar();

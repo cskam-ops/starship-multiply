@@ -71,8 +71,8 @@
 
   function scaleMeteorHp(isIce, playerCount) {
     const n = Math.max(1, Number(playerCount) || 1);
-    if (isIce) return Math.max(2, Math.round(2 + n * 0.72));
-    return Math.max(1, Math.round(1 + n * 0.42));
+    if (isIce) return Math.max(5, Math.round(5 + n * 1.15));
+    return Math.max(3, Math.round(3 + n * 0.85));
   }
 
   function buildChoices(base, target, count) {
@@ -93,7 +93,8 @@
     return { values: vals, correctLane };
   }
 
-  function generateMatchQuestions() {
+  function generateMatchQuestions(mpMode) {
+    const mode = mpMode === 'survive' ? 'survive' : 'coop';
     const list = [];
     for (let qNum = 1; qNum <= 30; qNum++) {
       const st = getStageForQuestion(qNum);
@@ -101,59 +102,118 @@
       const b = randInt(st.bMin, st.bMax);
       const target = a * b;
       const { values, correctLane } = buildChoices(a, target, st.lanes);
-      const count = randInt(st.minMeteors, st.maxMeteors);
-
-      // Build lane-separated meteor layout (fireballs NEVER share a lane with normal/ice meteors!)
       const meteors = [];
-      const fireballLanes = new Set();
-      if (st.allowFire) {
-        const fbCount = randInt(1, 2);
-        const avail = [];
-        for (let l = 0; l < st.lanes; l++) avail.push(l);
-        while (fireballLanes.size < fbCount && avail.length > 0) {
-          const pickIdx = Math.floor(Math.random() * avail.length);
-          const ln = avail.splice(pickIdx, 1)[0];
+
+      if (mode === 'survive') {
+        // Survive Mode: no shooting allowed — slightly fewer rocks & slightly slower speed!
+        const fbCount = st.allowFire ? 1 : 0;
+        const fireballLanes = new Set();
+        if (fbCount > 0) {
+          const ln = randInt(0, st.lanes - 1);
           fireballLanes.add(ln);
           meteors.push({
             idx: meteors.length,
             lane: ln,
+            laneSpan: 1,
             kind: 'fireball',
-            depth: 10 + Math.random() * 24,
+            indestructible: true,
+            depth: 14 + Math.random() * 18,
           });
         }
-      }
+        const avail = [];
+        for (let l = 0; l < st.lanes; l++) {
+          if (!fireballLanes.has(l)) avail.push(l);
+        }
+        // Keep at least 2 safe lanes open for dodging!
+        const rockCount = st.id === 1 ? randInt(2, 3) : randInt(3, 4);
+        const used = new Set();
+        for (let i = 0; i < rockCount && avail.length > 0; i++) {
+          const picks = avail.filter((l) => !used.has(l));
+          const pool = picks.length ? picks : avail;
+          const ln = pool[Math.floor(Math.random() * pool.length)];
+          used.add(ln);
+          const isIce = Boolean(st.allowIce && Math.random() < 0.35);
+          meteors.push({
+            idx: meteors.length,
+            lane: ln,
+            laneSpan: 1,
+            kind: isIce ? 'ice' : 'normal',
+            indestructible: true,
+            depth: 8 + i * 10 + Math.random() * 5,
+          });
+        }
+        list.push({
+          qNum,
+          stage: st.id,
+          lanes: st.lanes,
+          speedMult: Number((st.speedMult * 0.84).toFixed(2)),
+          a,
+          b,
+          target,
+          choices: values,
+          correctLane,
+          meteors,
+        });
+      } else {
+        // Co-operate Mode: slower speed + GIANT 2-lane-wide boulders for whole class to blast together!
+        const fireballLanes = new Set();
+        if (st.allowFire) {
+          const fbLane = Math.random() < 0.5 ? 0 : st.lanes - 1;
+          fireballLanes.add(fbLane);
+          meteors.push({
+            idx: meteors.length,
+            lane: fbLane,
+            laneSpan: 1,
+            kind: 'fireball',
+            indestructible: true,
+            depth: 18 + Math.random() * 14,
+          });
+        }
 
-      const blastableLanes = [];
-      for (let l = 0; l < st.lanes; l++) {
-        if (!fireballLanes.has(l)) blastableLanes.push(l);
-      }
-      if (!blastableLanes.length) blastableLanes.push(correctLane);
+        // Valid starting lanes for a 2-lane-wide boulder (lane & lane+1, neither overlapping a fireball lane)
+        const pairStarts = [];
+        for (let l = 0; l <= st.lanes - 2; l++) {
+          if (!fireballLanes.has(l) && !fireballLanes.has(l + 1)) pairStarts.push(l);
+        }
+        const boulderCount = st.id === 1 ? randInt(1, 2) : 2;
+        const chosenPairs = [];
+        // Prefer at least one boulder guarding near the correct lane for exciting teamwork!
+        const guardPairs = pairStarts.filter((p) => p === correctLane || p + 1 === correctLane);
+        if (guardPairs.length && Math.random() < 0.72) {
+          chosenPairs.push(guardPairs[Math.floor(Math.random() * guardPairs.length)]);
+        }
+        let guard = 0;
+        while (chosenPairs.length < boulderCount && pairStarts.length > 0 && guard < 30) {
+          guard++;
+          const cand = pairStarts[Math.floor(Math.random() * pairStarts.length)];
+          const overlaps = chosenPairs.some((cp) => Math.abs(cp - cand) <= 1);
+          if (!overlaps || guard > 14) chosenPairs.push(cand);
+        }
+        chosenPairs.forEach((ln, i) => {
+          const isIce = Boolean(st.allowIce && (i === 0 || Math.random() < 0.45));
+          meteors.push({
+            idx: meteors.length,
+            lane: ln,
+            laneSpan: 2,
+            kind: isIce ? 'ice' : 'normal',
+            indestructible: false,
+            depth: 8 + i * 15 + Math.random() * 4,
+          });
+        });
 
-      // Place at least 1 blastable meteor across varied lanes (preferring safe/correct coverage)
-      const wantNormal = Math.max(2, count - meteors.length);
-      for (let i = 0; i < wantNormal; i++) {
-        const ln = blastableLanes[(i + Math.floor(Math.random() * blastableLanes.length)) % blastableLanes.length];
-        const isIce = Boolean(st.allowIce && Math.random() < 0.36);
-        meteors.push({
-          idx: meteors.length,
-          lane: ln,
-          kind: isIce ? 'ice' : 'normal',
-          depth: 6 + (i * 8.5) + Math.random() * 4.5,
+        list.push({
+          qNum,
+          stage: st.id,
+          lanes: st.lanes,
+          speedMult: Number((st.speedMult * 0.78).toFixed(2)),
+          a,
+          b,
+          target,
+          choices: values,
+          correctLane,
+          meteors,
         });
       }
-
-      list.push({
-        qNum,
-        stage: st.id,
-        lanes: st.lanes,
-        speedMult: st.speedMult,
-        a,
-        b,
-        target,
-        choices: values,
-        correctLane,
-        meteors,
-      });
     }
     return list;
   }
@@ -380,11 +440,13 @@
       this.playerId = sanitizeKey((hostInfo && hostInfo.id) || 'teacher_host');
       const live = isLiveConfigured();
       this.mode = live ? 'live' : 'demo';
+      const mpMode = hostInfo && hostInfo.mpMode === 'survive' ? 'survive' : 'coop';
 
-      const questions = generateMatchQuestions();
+      const questions = generateMatchQuestions(mpMode);
       this.room = {
         pin: this.pin,
         mode: this.mode,
+        mpMode, // 'survive' | 'coop'
         status: 'lobby', // lobby | playing | intermission | finished
         hostName: (hostInfo && hostInfo.name) || 'Teacher',
         stage: 1,
@@ -405,6 +467,24 @@
       }
       this._emit();
       return { ok: true, pin: this.pin, mode: this.mode, room: this.room };
+    }
+
+    /** Teacher switches between Survive Mode and Co-operate Mode in the lobby */
+    async hostSetMode(mpMode) {
+      if (!this.room || this.role !== 'teacher' || this.room.status !== 'lobby') return;
+      const nextMode = mpMode === 'survive' ? 'survive' : 'coop';
+      if (this.room.mpMode === nextMode) return;
+      this.room.mpMode = nextMode;
+      this.room.questions = generateMatchQuestions(nextMode);
+      if (this.mode === 'live') {
+        await this._fbPatch(`/rooms/${this.pin}`, {
+          mpMode: nextMode,
+          questions: this.room.questions,
+        }).catch(() => {});
+      } else {
+        this._broadcastDemoRoom();
+      }
+      this._emit();
     }
 
     /** Demo helper: add simulated classmates to the lobby (for testing without 50 iPads!) */
@@ -662,14 +742,14 @@
     }
 
     reportMeteorHit(qNum, mIdx, dmg) {
-      if (!this.room) return;
+      if (!this.room || this.room.mpMode === 'survive') return;
       const key = `${qNum}_${mIdx}`;
-      const d = Math.max(1, Number(dmg) || 1);
+      const d = Math.max(0.25, Number(dmg) || 1);
       this.room.meteorHits = this.room.meteorHits || {};
-      this.room.meteorHits[key] = (this.room.meteorHits[key] || 0) + d;
+      this.room.meteorHits[key] = Number(((this.room.meteorHits[key] || 0) + d).toFixed(2));
       if (this.mode === 'live') {
         // Atomic-ish delta flush throttled every 160ms so 50 iPads never storm Firebase
-        this.pendingHits[key] = (this.pendingHits[key] || 0) + d;
+        this.pendingHits[key] = Number(((this.pendingHits[key] || 0) + d).toFixed(2));
         if (!this.hitFlushTimer) {
           this.hitFlushTimer = setTimeout(async () => {
             const batch = Object.assign({}, this.pendingHits);
@@ -679,7 +759,7 @@
               const cur = (await this._fbGet(`/rooms/${this.pin}/meteorHits`)) || {};
               const updates = {};
               Object.keys(batch).forEach((k) => {
-                updates[k] = (Number(cur[k]) || 0) + batch[k];
+                updates[k] = Number(((Number(cur[k]) || 0) + batch[k]).toFixed(2));
               });
               await this._fbPatch(`/rooms/${this.pin}/meteorHits`, updates);
             } catch (e) {}
@@ -701,10 +781,12 @@
         const qNum = this.room.wave || 1;
         const st = getStageForQuestion(qNum);
         const q = this.room.questions && this.room.questions[qNum - 1];
+        const isSurvive = this.room.mpMode === 'survive';
         let changed = false;
 
         Object.values(players).forEach((p) => {
           if (!p.isBot) return;
+          if (isSurvive && !p.alive && p.eliminated) return;
           changed = true;
           // Bots smoothly shift lanes toward the correct lane (or dodge fireballs!)
           if (Math.random() < 0.35 && q) {
@@ -716,28 +798,35 @@
               p.lane = Math.max(0, Math.min(st.lanes - 1, p.lane + (Math.random() < 0.5 ? -1 : 1)));
             }
           }
-          // Bots help shoot cooperative rocks!
-          if (q && q.meteors && Math.random() < (p.drone ? 0.4 : 0.55)) {
-            const blastables = q.meteors.filter((m) => m.kind !== 'fireball');
+          // In Co-op Mode only, bots help shoot giant 2-lane rocks (Drones deal 1/4 = 0.25 dmg!)
+          if (!isSurvive && q && q.meteors && Math.random() < (p.drone ? 0.42 : 0.55)) {
+            const blastables = q.meteors.filter((m) => m.kind !== 'fireball' && !m.indestructible);
             if (blastables.length > 0) {
               const target = blastables[Math.floor(Math.random() * blastables.length)];
               const k = `${qNum}_${target.idx}`;
+              const dmg = p.drone ? 0.25 : 1;
               this.room.meteorHits = this.room.meteorHits || {};
-              this.room.meteorHits[k] = (this.room.meteorHits[k] || 0) + 1;
-              p.hits = (p.hits || 0) + 1;
-              p.score = (p.score || 0) + 25;
+              this.room.meteorHits[k] = Number(((this.room.meteorHits[k] || 0) + dmg).toFixed(2));
+              p.hits = Number(((p.hits || 0) + dmg).toFixed(2));
+              p.score = (p.score || 0) + (p.drone ? 6 : 25);
             }
           }
-          // Rare simulated shield loss -> Support Drone transition so host sees ASSIST badges!
-          if (!p.drone && Math.random() < 0.025) {
+          // Rare simulated shield loss -> Drone (Co-op) or Eliminated (Survive)
+          if (!p.drone && !p.eliminated && Math.random() < (isSurvive ? 0.04 : 0.025)) {
             p.lives = Math.max(0, (p.lives || 3) - 1);
             if (p.lives <= 0) {
-              p.drone = true;
               p.alive = false;
+              p.survivedWave = qNum;
+              if (isSurvive) {
+                p.eliminated = true;
+              } else {
+                p.drone = true;
+              }
             }
-          } else if (!p.drone && Math.random() < 0.14) {
+          } else if (!p.drone && !p.eliminated && Math.random() < 0.14) {
             p.correct = (p.correct || 0) + 1;
             p.score = (p.score || 0) + 100;
+            p.survivedWave = qNum;
           }
         });
 
@@ -755,20 +844,43 @@
 
     getSummaryStats() {
       const list = this.getPlayersArray();
+      const mpMode = (this.room && this.room.mpMode) || 'coop';
       const total = list.length;
-      const alive = list.filter((p) => !p.drone && p.lives > 0).length;
+      const aliveList = list.filter((p) => !p.drone && !p.eliminated && (p.lives === undefined || p.lives > 0));
+      const alive = aliveList.length;
       const drones = list.filter((p) => p.drone).length;
+      const eliminated = list.filter((p) => p.eliminated).length;
       const byHouse = { Red: { alive: 0, total: 0, score: 0 }, Blue: { alive: 0, total: 0, score: 0 }, Green: { alive: 0, total: 0, score: 0 }, Yellow: { alive: 0, total: 0, score: 0 } };
       let totalHits = 0;
       list.forEach((p) => {
         const hk = byHouse[p.house] ? p.house : 'Blue';
         byHouse[hk].total++;
-        if (!p.drone && p.lives > 0) byHouse[hk].alive++;
+        if (!p.drone && !p.eliminated && (p.lives === undefined || p.lives > 0)) byHouse[hk].alive++;
         byHouse[hk].score += Number(p.score) || 0;
         totalHits += Number(p.hits) || 0;
       });
-      const ranked = list.slice().sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
-      return { total, alive, drones, byHouse, totalHits, ranked };
+      const ranked = list.slice().sort((a, b) => {
+        if (mpMode === 'survive') {
+          const aAlive = !a.eliminated && (a.lives === undefined || a.lives > 0) ? 1 : 0;
+          const bAlive = !b.eliminated && (b.lives === undefined || b.lives > 0) ? 1 : 0;
+          if (bAlive !== aAlive) return bAlive - aAlive;
+          const aW = Number(a.survivedWave) || 0;
+          const bW = Number(b.survivedWave) || 0;
+          if (bW !== aW) return bW - aW;
+        }
+        return (Number(b.score) || 0) - (Number(a.score) || 0);
+      });
+      return {
+        mpMode,
+        total,
+        alive,
+        drones,
+        eliminated,
+        survivors: aliveList,
+        byHouse,
+        totalHits: Math.round(totalHits),
+        ranked,
+      };
     }
 
     leave() {

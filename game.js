@@ -805,23 +805,23 @@
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 256, 256);
 
-    const bg = ctx.createRadialGradient(128, 128, 10, 128, 128, 56);
-    bg.addColorStop(0, 'rgba(2, 8, 22, 0.88)');
-    bg.addColorStop(0.6, 'rgba(4, 18, 42, 0.45)');
+    const bg = ctx.createRadialGradient(128, 128, 14, 128, 128, 68);
+    bg.addColorStop(0, 'rgba(2, 8, 22, 0.94)');
+    bg.addColorStop(0.62, 'rgba(4, 18, 42, 0.56)');
     bg.addColorStop(1, 'rgba(4, 18, 42, 0)');
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.arc(128, 128, 56, 0, Math.PI * 2);
+    ctx.arc(128, 128, 68, 0, Math.PI * 2);
     ctx.fill();
 
     const text = String(value);
-    const fontSize = text.length >= 3 ? 98 : 124;
+    const fontSize = text.length >= 3 ? 116 : text.length === 2 ? 148 : 164;
     ctx.font = `900 ${fontSize}px "Arial Rounded MT Bold", "SF Pro Rounded", "Helvetica Neue", Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.lineWidth = 14;
-    ctx.strokeStyle = 'rgba(2, 24, 48, 0.95)';
+    ctx.lineWidth = 16;
+    ctx.strokeStyle = 'rgba(2, 20, 44, 0.98)';
     ctx.strokeText(text, 128, 134);
 
     ctx.fillStyle = '#ffffff';
@@ -1656,68 +1656,68 @@
 
       const chSpecs = [
         {
-          // S1: Giant end black hole + 1 side BH + 1 side WH + 2 spinning galaxy clouds
-          bhRadius: 11.4,
+          // S1: Giant black hole cleanly on left outer edge + right WH cleanly on right edge
+          bhRadius: 11.0,
           bhJets: false,
           holes: [
-            { x: -46, y: 24, z: -128, r: 4.5, white: false },
-            { x: 48, y: 28, z: -134, r: 4.0, white: true },
+            { x: -94, y: 15, z: -124, r: 4.0, white: false },
+            { x: 66, y: 26, z: -134, r: 4.4, white: true },
           ],
           clouds: [
-            { x: -34, y: 36, z: -152, size: 50, tex: 0, spd: 0.14 },
-            { x: 38, y: 18, z: -156, size: 46, tex: 1, spd: -0.11 },
+            { x: -64, y: 36, z: -152, size: 50, tex: 0, spd: 0.14 },
+            { x: 60, y: 18, z: -156, size: 46, tex: 1, spd: -0.11 },
           ],
         },
         {
-          // S2: Giant end black hole + 2 side BH + 1 side WH + 3 spinning galaxy clouds
+          // S2: Giant black hole cleanly on left outer edge + balanced right WH/BH
+          bhRadius: 11.6,
+          bhJets: true,
+          holes: [
+            { x: -96, y: 14, z: -124, r: 4.4, white: false },
+            { x: 68, y: 24, z: -128, r: 4.6, white: true },
+            { x: 56, y: 42, z: -144, r: 3.4, white: false },
+          ],
+          clouds: [
+            { x: -66, y: 34, z: -152, size: 54, tex: 0, spd: 0.18 },
+            { x: 64, y: 22, z: -150, size: 52, tex: 2, spd: -0.15 },
+            { x: 52, y: 48, z: -164, size: 46, tex: 3, spd: 0.12 },
+          ],
+        },
+        {
+          // S3: Giant black hole left flank + outer balanced BH/WH + 4 spinning galaxy clouds
           bhRadius: 12.2,
           bhJets: true,
           holes: [
-            { x: -50, y: 22, z: -126, r: 4.8, white: false },
-            { x: 52, y: 26, z: -128, r: 4.5, white: true },
-            { x: -38, y: 42, z: -144, r: 3.4, white: false },
+            { x: -98, y: 15, z: -124, r: 4.6, white: false },
+            { x: 72, y: 24, z: -124, r: 4.8, white: true },
+            { x: -64, y: 48, z: -140, r: 3.8, white: true },
+            { x: 62, y: 44, z: -142, r: 4.0, white: false },
           ],
           clouds: [
-            { x: -38, y: 34, z: -152, size: 56, tex: 0, spd: 0.18 },
-            { x: 42, y: 22, z: -150, size: 52, tex: 2, spd: -0.15 },
-            { x: 8, y: 48, z: -164, size: 48, tex: 3, spd: 0.12 },
+            { x: -68, y: 32, z: -152, size: 56, tex: 1, spd: 0.22 },
+            { x: 66, y: 28, z: -150, size: 56, tex: 3, spd: -0.2 },
+            { x: -50, y: 50, z: -162, size: 46, tex: 2, spd: 0.16 },
+            { x: 48, y: 12, z: -158, size: 44, tex: 4, spd: -0.14 },
           ],
         },
         {
-          // S3: Giant end black hole + 2 side BH + 2 side WH + 4 spinning galaxy clouds
+          // S4: Massive black hole left flank + outer BH/WH + 5 spinning galaxy clouds
           bhRadius: 13.0,
           bhJets: true,
           holes: [
-            { x: -56, y: 24, z: -124, r: 5.0, white: false },
-            { x: 56, y: 26, z: -124, r: 4.8, white: true },
-            { x: -36, y: 44, z: -140, r: 3.9, white: true },
-            { x: 40, y: 44, z: -142, r: 4.0, white: false },
+            { x: -102, y: 15, z: -122, r: 4.8, white: false },
+            { x: 76, y: 24, z: -122, r: 5.0, white: true },
+            { x: -68, y: 48, z: -138, r: 4.0, white: true },
+            { x: 64, y: 46, z: -138, r: 4.2, white: false },
+            { x: -50, y: 12, z: -148, r: 3.0, white: false },
+            { x: 50, y: 14, z: -148, r: 3.0, white: true },
           ],
           clouds: [
-            { x: -46, y: 32, z: -152, size: 58, tex: 1, spd: 0.22 },
-            { x: 48, y: 28, z: -150, size: 58, tex: 3, spd: -0.2 },
-            { x: -16, y: 50, z: -162, size: 50, tex: 2, spd: 0.16 },
-            { x: 26, y: 12, z: -158, size: 44, tex: 4, spd: -0.14 },
-          ],
-        },
-        {
-          // S4 (6 Lanes!): Massive end black hole + 3 side BH + 3 side WH + 5 vivid spinning galaxy clouds!
-          bhRadius: 14.0,
-          bhJets: true,
-          holes: [
-            { x: -64, y: 24, z: -122, r: 5.2, white: false },
-            { x: 64, y: 26, z: -122, r: 5.0, white: true },
-            { x: -44, y: 46, z: -138, r: 4.2, white: true },
-            { x: 46, y: 46, z: -138, r: 4.2, white: false },
-            { x: -28, y: 12, z: -148, r: 3.0, white: false },
-            { x: 30, y: 14, z: -148, r: 3.0, white: true },
-          ],
-          clouds: [
-            { x: -50, y: 32, z: -152, size: 64, tex: 0, spd: 0.26 },
-            { x: 52, y: 32, z: -152, size: 64, tex: 2, spd: -0.24 },
-            { x: -24, y: 50, z: -162, size: 56, tex: 3, spd: 0.22 },
-            { x: 26, y: 48, z: -162, size: 54, tex: 4, spd: -0.2 },
-            { x: 0, y: 28, z: -176, size: 78, tex: 1, spd: 0.15 },
+            { x: -72, y: 32, z: -152, size: 60, tex: 0, spd: 0.26 },
+            { x: 72, y: 32, z: -152, size: 60, tex: 2, spd: -0.24 },
+            { x: -54, y: 50, z: -162, size: 48, tex: 3, spd: 0.22 },
+            { x: 54, y: 48, z: -162, size: 48, tex: 4, spd: -0.2 },
+            { x: 64, y: 18, z: -176, size: 66, tex: 1, spd: 0.15 },
           ],
         },
       ];
@@ -1725,7 +1725,7 @@
       this.challengeSets = chSpecs.map((spec) => {
         const set = new THREE.Group();
         const giantBH = makeVoidHole(spec.bhRadius, false, spec.bhJets);
-        giantBH.position.set(0, 35, -162);
+        giantBH.position.set(-72, 28, -158);
         set.add(giantBH);
 
         const animatedHoles = [giantBH];
@@ -1757,7 +1757,7 @@
         });
 
         set.visible = false;
-        set.userData = { giantBH, holes: animatedHoles, clouds: animatedClouds, baseBy: 35 };
+        set.userData = { giantBH, holes: animatedHoles, clouds: animatedClouds, baseBy: 31 };
         this.scene.add(set);
         return set;
       });
@@ -1904,11 +1904,13 @@
       //    ghostRT and composites ONE flat fullscreen quad at opacity 0.30 (70% transparent) so overlapping
       //    ships NEVER stack opacity or turn opaque!
       this.mpActive = false;
+      this.mpMode = 'coop'; // 'coop' | 'survive'
       this.mpRole = null; // 'teacher' | 'student'
       this.mpLocalId = '';
       this.mpStage = 1;
       this.mpPaused = false;
       this.mpIsDrone = false;
+      this.mpEliminated = false;
       this.mpQuestions = null;
       this.mpMeteorHits = {};
       this.mpPeerCount = 1;
@@ -3082,8 +3084,11 @@
       const raw = Math.min(maxBase, base + this.correctCount * step);
       if (this.mpActive) {
         const mpApi = window.STARWARP_MP;
+        const mpQ = this.mpQuestions && this.mpQuestions[this.step - 1];
         const st = mpApi ? mpApi.getStageForQuestion(this.step) : { speedMult: 1.0 };
-        this.speed = Math.min(maxBase, base + Math.max(0, this.step - 1) * 0.48) * (st.speedMult || 1.0);
+        const fallbackMult = (st.speedMult || 1.0) * (this.mpMode === 'survive' ? 0.84 : 0.78);
+        const modeMult = mpQ && typeof mpQ.speedMult === 'number' ? mpQ.speedMult : fallbackMult;
+        this.speed = Math.min(maxBase, base + Math.max(0, this.step - 1) * 0.44) * modeMult;
         return;
       }
       const gradeFactor =
@@ -3560,23 +3565,25 @@
 
     _makeHpBarTex(hp, maxHp) {
       const c = document.createElement('canvas');
-      c.width = 160;
-      c.height = 36;
+      c.width = 180;
+      c.height = 38;
       const ctx = c.getContext('2d');
-      ctx.clearRect(0, 0, 160, 36);
+      ctx.clearRect(0, 0, 180, 38);
       const frac = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
-      ctx.fillRect(6, 8, 148, 20);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+      ctx.fillRect(6, 7, 168, 24);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(6, 8, 148, 20);
+      ctx.strokeRect(6, 7, 168, 24);
       ctx.fillStyle = frac > 0.5 ? '#22c55e' : frac > 0.25 ? '#facc15' : '#ef4444';
-      ctx.fillRect(9, 11, Math.round(142 * frac), 14);
-      ctx.font = '900 13px "Arial", sans-serif';
+      ctx.fillRect(9, 10, Math.round(162 * frac), 18);
+      ctx.font = '900 14px "Arial", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(`${Math.max(0, hp)} / ${maxHp}`, 80, 18);
+      const safeHp = Math.max(0, Math.round(hp * 100) / 100);
+      const hpStr = Number.isInteger(safeHp) ? String(safeHp) : safeHp.toFixed(safeHp * 2 === Math.round(safeHp * 2) ? 1 : 2);
+      ctx.fillText(`${hpStr} / ${maxHp}`, 90, 19);
       const tex = new THREE.CanvasTexture(c);
       tex.needsUpdate = true;
       return tex;
@@ -3615,15 +3622,20 @@
         if (!p || !p.id) return;
         if (this.mpRole === 'student' && p.id === this.mpLocalId) return; // Never duplicate self as ghost!
         aliveIds.add(p.id);
+        const wantDrone = Boolean(p.drone) && this.mpMode === 'coop';
+        const isElim = Boolean(p.eliminated) || (this.mpMode === 'survive' && p.alive === false);
         let peer = this.mpPeers[p.id];
         if (!peer) {
           const shipNum = Number(p.shipNum) || 2;
           const hTheme = this._houseThemeForName(p.house);
-          const built = shipsApi.buildShipMesh(shipNum, hTheme);
+          const built = wantDrone && shipsApi.buildSupportDroneMesh
+            ? shipsApi.buildSupportDroneMesh()
+            : shipsApi.buildShipMesh(shipNum, hTheme);
           const holder = new THREE.Group();
           holder.add(built.root);
-          const sc = p.drone ? 0.52 : shipNum === 10 ? 0.72 : 0.78;
+          const sc = wantDrone ? 0.72 : shipNum === 10 ? 0.72 : 0.78;
           holder.scale.set(sc, sc, sc);
+          holder.visible = !isElim;
           targetParent.add(holder);
           const laneIdx = Math.max(0, Math.min(laneXs.length - 1, Number(p.lane) || (idx % laneXs.length)));
           const sx = laneXs[laneIdx];
@@ -3640,26 +3652,34 @@
             name: p.name || p.id,
             house: p.house || 'Blue',
             shipNum,
-            drone: Boolean(p.drone),
-            alive: p.alive !== false && !p.drone,
+            drone: wantDrone,
+            eliminated: isElim,
+            alive: p.alive !== false && !wantDrone && !isElim,
             lane: laneIdx,
             jitter: ((idx * 37) % 10 - 5) * 0.14,
           };
           this.mpPeers[p.id] = peer;
+        } else if (wantDrone && !peer.drone && shipsApi.buildSupportDroneMesh) {
+          // Swap destroyed Co-op teammate into the pure white 3D Assisting Drone!
+          if (peer.shipData && peer.shipData.root) peer.group.remove(peer.shipData.root);
+          peer.shipData = shipsApi.buildSupportDroneMesh();
+          peer.group.add(peer.shipData.root);
         }
         const laneIdx = Math.max(0, Math.min(laneXs.length - 1, Number(p.lane) || 0));
         peer.lane = laneIdx;
-        peer.drone = Boolean(p.drone);
-        peer.alive = p.alive !== false && !p.drone;
+        peer.drone = wantDrone;
+        peer.eliminated = isElim;
+        peer.alive = p.alive !== false && !wantDrone && !isElim;
         peer.name = p.name || peer.name;
+        peer.group.visible = !isElim;
         peer.targetX = laneXs[laneIdx] + (this.mpRole === 'teacher' ? peer.jitter : 0);
         peer.targetZ = peer.drone
-          ? -5.8 - (idx % 3) * 1.4
+          ? -5.6 - (idx % 3) * 1.4
           : this.mpRole === 'teacher'
             ? -4.6 + (idx % 4) * 2.55
             : (idx % 4) * 1.05 - 1.0;
-        const wantScale = peer.drone ? 0.48 : peer.shipNum === 10 ? 0.72 : 0.78;
-        peer.group.scale.lerp(new THREE.Vector3(wantScale, wantScale, wantScale), 0.3);
+        const wantScale = peer.drone ? 0.72 : peer.shipNum === 10 ? 0.72 : 0.78;
+        peer.group.scale.lerp(new THREE.Vector3(wantScale, wantScale, wantScale), 0.35);
       });
 
       // Remove disconnected peers
@@ -3677,7 +3697,7 @@
       this.mpMeteorHits = hitsMap;
       for (let i = this.meteors.length - 1; i >= 0; i--) {
         const m = this.meteors[i];
-        if (!m || m.isBulletproof || m.mpIdx === undefined) continue;
+        if (!m || m.isBulletproof || m.indestructible || m.mpIdx === undefined) continue;
         const key = `${this.step}_${m.mpIdx}`;
         const totalHits = Number(hitsMap[key]) || 0;
         const newHp = Math.max(0, m.maxHp - totalHits);
@@ -3699,14 +3719,17 @@
     startMultiplayerGame(opts) {
       this._clearMpPeers();
       this.mpActive = true;
+      this.mpMode = opts.mpMode === 'survive' ? 'survive' : 'coop';
       this.mpRole = opts.role === 'teacher' ? 'teacher' : 'student';
       this.mpLocalId = opts.localPlayerId || '';
       this.mpQuestions = Array.isArray(opts.questions) ? opts.questions : [];
       this.mpStage = 1;
       this.mpPaused = false;
       this.mpIsDrone = false;
+      this.mpEliminated = false;
       this.mpMeteorHits = {};
       this.gameMode = 'challenge'; // Purple Void aesthetic!
+      this.shipContainer.scale.set(1, 1, 1);
 
       if (opts.shipNum) {
         this.classicShipNum = opts.shipNum === 10 ? this.classicShipNum : opts.shipNum;
@@ -3777,13 +3800,20 @@
     }
 
     stopMultiplayerGame() {
+      const wasDrone = Boolean(this.mpIsDrone);
       this._clearMpPeers();
       this.mpActive = false;
+      this.mpMode = 'coop';
       this.mpRole = null;
       this.mpPaused = false;
       this.mpIsDrone = false;
+      this.mpEliminated = false;
       this.mpQuestions = null;
       this.mpMeteorHits = {};
+      this.shipContainer.scale.set(1, 1, 1);
+      if (wasDrone && this.selectedShipNum) {
+        this.setShip(this.selectedShipNum);
+      }
       if (this.mpSolidFleetGroup) this.mpSolidFleetGroup.visible = false;
       if (this.ghostFleetGroup) this.ghostFleetGroup.visible = false;
       if (this.cb.onMpNameTags) this.cb.onMpNameTags([]);
@@ -3856,7 +3886,7 @@
 
     moveLane(dir) {
       if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
-      if (this.mpActive && this.mpRole === 'teacher') return;
+      if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated)) return;
       const maxIdx = this.laneCount - 1;
       const next = Math.max(0, Math.min(maxIdx, this.lane + dir));
       if (next !== this.lane) {
@@ -3871,7 +3901,7 @@
 
     fireLaser() {
       if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
-      if (this.mpActive && this.mpRole === 'teacher') return;
+      if (this.mpActive && (this.mpRole === 'teacher' || this.mpMode === 'survive' || this.mpEliminated)) return;
       const now = performance.now();
       if (now - this.lastFireTime < 155) return;
       this.lastFireTime = now;
@@ -4121,6 +4151,7 @@
       const mpApi = window.STARWARP_MP;
       const list = mpQ && Array.isArray(mpQ.meteors) ? mpQ.meteors : [];
       const playerCount = Math.max(1, this.mpPeerCount || 1);
+      const laneSpacing = laneXs.length >= 2 ? Math.abs(laneXs[1] - laneXs[0]) : 3.2;
 
       list.forEach((def, idx) => {
         const laneIdx = Math.max(0, Math.min(laneXs.length - 1, Number(def.lane) || 0));
@@ -4132,6 +4163,8 @@
             ...fm,
             mpIdx: def.idx !== undefined ? def.idx : idx,
             lane: laneIdx,
+            laneSpan: 1,
+            hitHalfW: 1.55,
             hp: 999,
             maxHp: 999,
             speedMult: 1.3,
@@ -4142,21 +4175,59 @@
           return;
         }
         const isIce = def.kind === 'ice';
+        const isSurviveRock = this.mpMode === 'survive' || Boolean(def.indestructible);
+        const span = Number(def.laneSpan) === 2 && laneIdx + 1 < laneXs.length ? 2 : 1;
+        const mx = span === 2
+          ? (laneXs[laneIdx] + laneXs[laneIdx + 1]) * 0.5
+          : laneXs[laneIdx];
+        const hitHalfW = span === 2 ? laneSpacing * 0.88 : 1.55;
+
+        if (isSurviveRock) {
+          const m = this._createMeteorMesh(isIce ? 2 : 1, false);
+          m.group.position.set(mx, 0.35, -44 - (def.depth || idx * 8));
+          // Slightly bolder rock rim, NO HP bar because Survive rocks are dodge-only!
+          if (m.warnRingMat) m.warnRingMat.color.setHex(0xf43f5e);
+          this.meteorGroup.add(m.group);
+          this.meteors.push({
+            ...m,
+            mpIdx: def.idx !== undefined ? def.idx : idx,
+            lane: laneIdx,
+            laneSpan: span,
+            indestructible: true,
+            hitHalfW,
+            hp: 999,
+            maxHp: 999,
+            speedMult: 1.0,
+            hitFlash: 0,
+            rx: 1.35 + Math.random() * 1.1,
+            ry: 1.05 + Math.random() * 1.1,
+          });
+          return;
+        }
+
         const maxHp = mpApi ? mpApi.scaleMeteorHp(isIce, playerCount) : isIce ? 4 : 2;
         const hitsAlready = Number((this.mpMeteorHits || {})[`${this.step}_${def.idx !== undefined ? def.idx : idx}`]) || 0;
         const hp = Math.max(0, maxHp - hitsAlready);
         if (hp <= 0) return;
         const m = this._createMeteorMesh(isIce ? 2 : 1, false);
+        if (span === 2) {
+          m.rock.scale.set(1.92, 1.38, 1.42);
+          if (m.warnRing) m.warnRing.scale.set(1.82, 1.32, 1.0);
+          if (m.armorRing) m.armorRing.scale.set(1.78, 1.34, 1.42);
+        }
         const hpBarMat = new THREE.MeshBasicMaterial({
           map: this._makeHpBarTex(hp, maxHp),
           transparent: true,
           depthTest: false,
         });
-        const hpBar = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.54), hpBarMat);
-        hpBar.position.set(0, 1.95, 0.4);
+        const hpBar = new THREE.Mesh(
+          new THREE.PlaneGeometry(span === 2 ? 3.85 : 2.5, span === 2 ? 0.66 : 0.56),
+          hpBarMat
+        );
+        hpBar.position.set(0, span === 2 ? 2.45 : 1.95, 0.5);
         hpBar.renderOrder = 14;
         m.group.add(hpBar);
-        m.group.position.set(laneXs[laneIdx], 0.35, -42 - (def.depth || idx * 7));
+        m.group.position.set(mx, 0.35, -42 - (def.depth || idx * 8));
         this.meteorGroup.add(m.group);
         this.meteors.push({
           ...m,
@@ -4164,12 +4235,15 @@
           hpBarMat,
           mpIdx: def.idx !== undefined ? def.idx : idx,
           lane: laneIdx,
+          laneSpan: span,
+          indestructible: false,
+          hitHalfW,
           hp,
           maxHp,
           speedMult: 1.0,
           hitFlash: 0,
-          rx: 1.35 + Math.random() * 1.1,
-          ry: 1.05 + Math.random() * 1.1,
+          rx: 1.1 + Math.random() * 0.9,
+          ry: 0.9 + Math.random() * 0.9,
         });
       });
     }
@@ -4270,7 +4344,7 @@
           transparent: true,
           depthTest: false,
         });
-        const label = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 2.55), labelMat);
+        const label = new THREE.Mesh(new THREE.PlaneGeometry(3.05, 3.05), labelMat);
         label.position.set(0, 0, 0.28);
         label.renderOrder = 10;
         pGroup.add(label);
@@ -4450,7 +4524,7 @@
     }
 
     _handleShieldLoss(reasonText) {
-      if (this.mpActive && (this.mpRole === 'teacher' || this.mpIsDrone)) {
+      if (this.mpActive && (this.mpRole === 'teacher' || this.mpIsDrone || this.mpEliminated)) {
         return false;
       }
       this.lives = Math.max(0, this.lives - 1);
@@ -4479,13 +4553,41 @@
 
       if (this.lives <= 0) {
         if (this.mpActive && this.mpRole === 'student') {
+          if (this.mpMode === 'survive') {
+            this.mpEliminated = true;
+            this.shipContainer.visible = false;
+            if (this.cb.onFeedback) {
+              this.cb.onFeedback({ type: 'sector', scoreText: 'ELIMINATED', subText: `OUT AT Q${this.step} · SPECTATING` });
+            }
+            if (this.cb.onMpPlayerSync) {
+              this.cb.onMpPlayerSync({
+                lives: 0,
+                drone: false,
+                eliminated: true,
+                survivedWave: Math.max(0, this.step - 1),
+                alive: false,
+                score: this.score,
+                correct: this.correctCount,
+                force: true,
+              });
+            }
+            if (this.cb.onMpEliminated) this.cb.onMpEliminated(this.step);
+            this._emitHud();
+            return false;
+          }
+          // Co-op Mode: transform into the pure white 3D Assisting Drone (immune, 1/4 damage)!
           this.mpIsDrone = true;
-          this.shipContainer.scale.set(0.62, 0.62, 0.62);
+          if (shipsApi.buildSupportDroneMesh) {
+            if (this.shipData && this.shipData.root) this.shipContainer.remove(this.shipData.root);
+            this.shipData = shipsApi.buildSupportDroneMesh();
+            this.shipContainer.add(this.shipData.root);
+          }
+          this.shipContainer.scale.set(0.84, 0.84, 0.84);
           if (this.cb.onFeedback) {
-            this.cb.onFeedback({ type: 'sector', scoreText: 'SUPPORT DRONE', subText: 'KEEP BLASTING TO HELP!' });
+            this.cb.onFeedback({ type: 'sector', scoreText: 'ASSISTING DRONE', subText: 'WHITE DRONE · INVINCIBLE · ¼ DMG SHOTS!' });
           }
           if (this.cb.onMpPlayerSync) {
-            this.cb.onMpPlayerSync({ lives: 0, drone: true, alive: false, score: this.score, correct: this.correctCount, force: true });
+            this.cb.onMpPlayerSync({ lives: 0, drone: true, eliminated: false, alive: false, score: this.score, correct: this.correctCount, force: true });
           }
           if (this.cb.onMpDroneEnter) this.cb.onMpDroneEnter();
           this._emitHud();
@@ -4546,9 +4648,10 @@
 
       const isMpTeacher = this.mpActive && this.mpRole === 'teacher';
       const isMpDrone = this.mpActive && this.mpIsDrone;
+      const isMpElim = this.mpActive && this.mpEliminated;
 
-      if (this.mpActive && (isMpTeacher || isMpDrone || (chosen && chosen.isCorrect))) {
-        if (!isMpTeacher && chosen && chosen.isCorrect && !isMpDrone) {
+      if (this.mpActive && (isMpTeacher || isMpDrone || isMpElim || (chosen && chosen.isCorrect))) {
+        if (!isMpTeacher && !isMpDrone && !isMpElim && chosen && chosen.isCorrect) {
           this.correctCount += 1;
           this.streak += 1;
           if (this.streak > this.bestStreak) this.bestStreak = this.streak;
@@ -4562,8 +4665,17 @@
         }
         const completedStep = this.step;
         this.step += 1;
-        if (this.cb.onMpPlayerSync && !isMpTeacher) {
-          this.cb.onMpPlayerSync({ score: this.score, correct: this.correctCount, lives: this.lives, drone: this.mpIsDrone, alive: !this.mpIsDrone, force: true });
+        if (this.cb.onMpPlayerSync && !isMpTeacher && !isMpElim) {
+          this.cb.onMpPlayerSync({
+            score: this.score,
+            correct: this.correctCount,
+            lives: this.lives,
+            drone: this.mpIsDrone,
+            eliminated: false,
+            survivedWave: completedStep,
+            alive: !this.mpIsDrone,
+            force: true,
+          });
         }
         if (isMpTeacher && this.cb.onMpHostWave) {
           this.cb.onMpHostWave(Math.min(30, this.step));
@@ -4677,9 +4789,11 @@
       const sObj = this._getActiveSectorDef(this.sector);
       this.cb.onHudUpdate({
         mpActive: Boolean(this.mpActive),
+        mpMode: this.mpMode || 'coop',
         mpRole: this.mpRole,
         mpStage: this.mpStage,
         mpIsDrone: Boolean(this.mpIsDrone),
+        mpEliminated: Boolean(this.mpEliminated),
         gameMode: this.gameMode,
         sectorPrefix: this.mpActive ? 'M' : isChallenge ? 'S' : 'G',
         qA: isChallenge ? this.challengeA : this.selectedShipNum,
@@ -5081,54 +5195,64 @@
           const m = this.meteors[j];
           const dz = Math.abs(l.mesh.position.z - m.group.position.z);
           const dx = Math.abs(l.mesh.position.x - m.group.position.x);
-          if (dz < 2.3 && dx < 1.55) {
+          const halfW = m.hitHalfW || 1.55;
+          if (dz < 2.4 && dx < halfW) {
             hit = true;
-            if (m.isBulletproof) {
+            if (m.isBulletproof || m.indestructible) {
               m.hitFlash = 0.25;
               this._spawnBurst(m.group.position.x, m.group.position.y, m.group.position.z + 0.9, 0xfef08a, 10);
               audio.playRicochet();
               if (this.cb.onFeedback) {
-                this.cb.onFeedback({ type: 'immune', text: 'BULLETPROOF! DODGE!' });
+                this.cb.onFeedback({ type: 'immune', text: m.isBulletproof ? 'BULLETPROOF! DODGE!' : 'INDESTRUCTIBLE! DODGE!' });
               }
               break;
             }
 
-            m.hp -= 1;
+            const dmg = this.mpActive && this.mpIsDrone ? 0.25 : 1;
+            m.hp = Math.max(0, Math.round((m.hp - dmg) * 100) / 100);
             m.hitFlash = 0.25;
             if (this.mpActive && m.mpIdx !== undefined && this.cb.onMpMeteorHit) {
-              this.cb.onMpMeteorHit(this.step, m.mpIdx, 1);
+              this.cb.onMpMeteorHit(this.step, m.mpIdx, dmg);
             }
             if (m.hp <= 0) {
               this.meteorsBlasted += 1;
-              this.score += 25;
+              this.score += this.mpActive && this.mpIsDrone ? 6 : 25;
               this._spawnMeteorExplosion(
                 m.group.position.x,
                 m.group.position.y,
                 m.group.position.z,
-                m.maxHp >= 2
+                m.maxHp >= 2 || m.laneSpan === 2
               );
-              audio.playMeteorBoom(m.maxHp >= 2);
+              audio.playMeteorBoom(m.maxHp >= 2 || m.laneSpan === 2);
               this.meteorGroup.remove(m.group);
               this.meteors.splice(j, 1);
               this._emitHud();
               if (this.cb.onFeedback) {
                 this.cb.onFeedback({
                   type: 'blast',
-                  scoreText: '+25',
-                  subText: this.mpActive ? 'TEAM BLAST!' : 'METEOR BLAST!',
+                  scoreText: this.mpActive && this.mpIsDrone ? '+6' : '+25',
+                  subText: this.mpActive
+                    ? this.mpIsDrone
+                      ? 'DRONE ASSIST!'
+                      : 'TEAM BLAST!'
+                    : 'METEOR BLAST!',
                 });
               }
             } else {
               if (m.hpBarMat) this._updateMeteorHpBar(m);
+              if (this.mpActive && this.mpIsDrone) {
+                this.score += 6;
+                this._emitHud();
+              }
               // Armored meteor cracked! Shatter outer cyan ring & shift warning glow to amber
               if (m.armorRing && m.hp <= 1) m.armorRing.visible = false;
               if (m.warnRingMat) m.warnRingMat.color.setHex(0xfb923c);
               this._spawnBurst(
-                m.group.position.x,
+                l.mesh.position.x,
                 m.group.position.y,
-                m.group.position.z,
-                0x38bdf8,
-                16
+                m.group.position.z + 0.7,
+                this.mpIsDrone ? 0xe0f2fe : 0x38bdf8,
+                this.mpIsDrone ? 10 : 16
               );
               audio.playTap();
             }
