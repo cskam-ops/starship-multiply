@@ -182,6 +182,13 @@
     onLightspeedFlash: handleLightspeedFlash,
     onLightspeedEnd: handleLightspeedEnd,
     onGameOver: handleGameOver,
+    onSelectShip: (shipNum) => {
+      if (!el.hangarScreen || !el.hangarScreen.classList.contains('active')) return;
+      if (el.hangarScreen.classList.contains('launching')) return;
+      audio.unlock();
+      audio.playTap();
+      selectShip(shipNum);
+    },
   });
 
   function initSplash() {
