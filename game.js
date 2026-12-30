@@ -2118,124 +2118,91 @@
         return tex;
       };
 
-      // Forged wrought-iron barred gate texture for locked bays (vertical bars + riveted crossbeams)
-      const makeIronGateTex = (glyph) => {
+      // Compact translucent red-accent LOCKED badge for the bottom of laser-sealed bays
+      const makeLockedBadgeTex = (glyph) => {
         const c = document.createElement('canvas');
         c.width = 256;
-        c.height = 320;
+        c.height = 72;
         const ctx = c.getContext('2d');
-
-        // Deep dark recessed bay interior behind the iron bars
-        const bg = ctx.createLinearGradient(0, 0, 0, 320);
-        bg.addColorStop(0, '#050811');
-        bg.addColorStop(0.55, '#0b101d');
-        bg.addColorStop(1, '#04060c');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, 256, 320);
-
-        // Subtle arched silhouette behind bars for realistic hangar depth
-        const glow = ctx.createRadialGradient(128, 155, 16, 128, 155, 120);
-        glow.addColorStop(0, 'rgba(56, 82, 122, 0.22)');
-        glow.addColorStop(1, 'rgba(5, 8, 17, 0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, 256, 320);
-
-        // Heavy vertical wrought-iron bars with cylindrical metallic shading
-        const barXs = [26, 56, 86, 116, 140, 170, 200, 230];
-        barXs.forEach((bx) => {
-          // Drop shadow behind bar
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-          ctx.fillRect(bx - 5, 16, 16, 288);
-          // Cylindrical steel gradient
-          const grad = ctx.createLinearGradient(bx - 6, 0, bx + 6, 0);
-          grad.addColorStop(0, '#141a24');
-          grad.addColorStop(0.28, '#526074');
-          grad.addColorStop(0.5, '#7c8ba1');
-          grad.addColorStop(0.75, '#2b3545');
-          grad.addColorStop(1, '#0f141e');
-          ctx.fillStyle = grad;
-          ctx.fillRect(bx - 6, 14, 12, 292);
-          // Decorative iron bar collars where bars meet crossbeams
-          [62, 154, 248].forEach((cy) => {
-            ctx.fillStyle = '#3c485b';
-            ctx.fillRect(bx - 8, cy - 3, 16, 6);
-          });
-        });
-
-        // Heavy horizontal riveted iron crossbeams (top, center, bottom)
-        const drawBeam = (by, bh) => {
-          const bg2 = ctx.createLinearGradient(0, by, 0, by + bh);
-          bg2.addColorStop(0, '#64748b');
-          bg2.addColorStop(0.22, '#334155');
-          bg2.addColorStop(0.78, '#1b2432');
-          bg2.addColorStop(1, '#0a0f18');
-          ctx.fillStyle = bg2;
-          ctx.fillRect(0, by, 256, bh);
-          ctx.strokeStyle = '#070b12';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(0, by, 256, bh);
-          // Steel rivets across each bar intersection
-          barXs.forEach((bx) => {
-            ctx.beginPath();
-            ctx.arc(bx, by + bh * 0.5, 3, 0, Math.PI * 2);
-            ctx.fillStyle = '#94a3b8';
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(bx + 1, by + bh * 0.5 + 1, 2.2, 0, Math.PI * 2);
-            ctx.fillStyle = '#1e293b';
-            ctx.fill();
-          });
-        };
-        drawBeam(0, 18);
-        drawBeam(52, 20);
-        drawBeam(144, 20);
-        drawBeam(238, 20);
-        drawBeam(302, 18);
-
-        // Heavy side perimeter steel posts
-        [0, 240].forEach((sx) => {
-          const sg = ctx.createLinearGradient(sx, 0, sx + 16, 0);
-          sg.addColorStop(0, '#111827');
-          sg.addColorStop(0.45, '#475569');
-          sg.addColorStop(1, '#0b1019');
-          ctx.fillStyle = sg;
-          ctx.fillRect(sx, 0, 16, 320);
-        });
-
-        // Clean riveted dark-iron central padlock shield
-        const px = 62;
-        const py = 104;
-        const pw = 132;
-        const ph = 108;
-        ctx.fillStyle = 'rgba(2, 6, 16, 0.96)';
-        ctx.fillRect(px, py, pw, ph);
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(px, py, pw, ph);
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(px + 5, py + 5, pw - 10, ph - 10);
-        // Corner bolts on shield
-        [[px + 10, py + 10], [px + pw - 10, py + 10], [px + 10, py + ph - 10], [px + pw - 10, py + ph - 10]].forEach(([rx, ry]) => {
-          ctx.beginPath();
-          ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
-          ctx.fillStyle = '#cbd5e1';
-          ctx.fill();
-        });
+        ctx.clearRect(0, 0, 256, 72);
+        // Rounded dark glass pill
+        const r = 18;
+        ctx.beginPath();
+        ctx.moveTo(8 + r, 8);
+        ctx.lineTo(248 - r, 8);
+        ctx.quadraticCurveTo(248, 8, 248, 8 + r);
+        ctx.lineTo(248, 64 - r);
+        ctx.quadraticCurveTo(248, 64, 248 - r, 64);
+        ctx.lineTo(8 + r, 64);
+        ctx.quadraticCurveTo(8, 64, 8, 64 - r);
+        ctx.lineTo(8, 8 + r);
+        ctx.quadraticCurveTo(8, 8, 8 + r, 8);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(15, 6, 12, 0.84)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 56, 92, 0.92)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '900 44px "Arial Black", Arial, sans-serif';
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillText(String(glyph), 128, 144);
-        ctx.font = '900 17px "Arial", sans-serif';
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillText('🔒 LOCKED', 128, 186);
+        ctx.font = '900 26px "Arial", sans-serif';
+        ctx.fillStyle = '#ffe4e6';
+        ctx.fillText(`🔒 LOCKED · ${String(glyph)}`, 128, 37);
 
         const tex = new THREE.CanvasTexture(c);
         tex.needsUpdate = true;
         return tex;
       };
+
+      // Shared brushed-silver metal frame + laser materials for locked containment barriers
+      const laserFrameMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+      const laserEmitterMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+      const laserCoreMat = new THREE.MeshBasicMaterial({
+        color: 0xfff1f2,
+        transparent: true,
+        opacity: 0.98,
+        depthWrite: false,
+      });
+      const laserHaloMat = new THREE.MeshBasicMaterial({
+        color: 0xff1744,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const laserBloomMat = new THREE.MeshBasicMaterial({
+        color: 0xef4444,
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const laserVeilMat = new THREE.MeshBasicMaterial({
+        color: 0xff1e42,
+        transparent: true,
+        opacity: 0.055,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const laserFlareMat = new THREE.MeshBasicMaterial({
+        map: this.glowHaloTex,
+        color: 0xff2a55,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      this.laserBarrierMats = { laserHaloMat, laserBloomMat, laserVeilMat, laserFlareMat };
+      // Sleek dark obsidian 3D silhouette material with a whisper of crimson rim sheen
+      this.silhouetteMat = new THREE.MeshPhongMaterial({
+        color: 0x05070e,
+        emissive: 0x1a060c,
+        specular: 0x9f1239,
+        shininess: 30,
+      });
 
       const floorGlowTex = this.glowHaloTex;
 
@@ -2364,17 +2331,87 @@
         shipHolder.add(dockedShipData.root);
         bay.add(shipHolder);
 
-        // Heavy armored Iron Blast Gate shutter (slides DOWN to close locked bays, UP when unlocked!)
+        // 3D Vertical Red Laser Security Barrier (shows the dark 3D ship silhouette right behind the glowing beams!)
         const closedGateY = -1.6 + bayH * 0.5;
         const openGateY = closedGateY + bayH + 0.65;
-        const ironGate = new THREE.Mesh(
-          new THREE.BoxGeometry(innerW + 0.02, bayH - 0.08, 0.24),
-          new THREE.MeshLambertMaterial({
-            map: makeIronGateTex(glyph),
-            color: 0xb8c4d4,
+        const ironGate = new THREE.Group();
+        ironGate.position.set(0, closedGateY, bayD * 0.54);
+
+        const beamCount = isUlt ? 6 : 5;
+        const frameW = innerW + 0.08;
+        const frameH = bayH - 0.06;
+        const barThick = 0.14;
+
+        // Sleek brushed-silver perimeter frame (inspired by the metallic portal rim)
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.1, barThick, 0.2), laserFrameMat);
+        topBar.position.y = frameH * 0.5;
+        ironGate.add(topBar);
+        const botBar = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.1, barThick, 0.2), laserFrameMat);
+        botBar.position.y = -frameH * 0.5;
+        ironGate.add(botBar);
+        [-1, 1].forEach((side) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(barThick, frameH + 0.08, 0.2), laserFrameMat);
+          post.position.x = side * (frameW * 0.5);
+          ironGate.add(post);
+        });
+
+        // Subtle translucent crimson energy veil (keeps 3D silhouette super crisp!)
+        const veil = new THREE.Mesh(new THREE.PlaneGeometry(frameW - barThick, frameH - barThick), laserVeilMat);
+        veil.position.z = -0.02;
+        ironGate.add(veil);
+
+        // Glowing vertical red laser beams with white-hot cores + top/bottom emitters & flares
+        const spanW = frameW - 0.95;
+        const beamH = frameH - barThick * 0.8;
+        const coreGeo = new THREE.CylinderGeometry(0.022, 0.022, beamH, 8);
+        const haloGeo = new THREE.CylinderGeometry(0.072, 0.072, beamH, 10);
+        const bloomGeo = new THREE.CylinderGeometry(0.16, 0.16, beamH, 10);
+        const emitterGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.18, 10);
+        const flareGeo = new THREE.PlaneGeometry(0.68, 0.42);
+        const laserBeams = [];
+
+        for (let bi = 0; bi < beamCount; bi++) {
+          const t = beamCount === 1 ? 0.5 : bi / (beamCount - 1);
+          const lx = -spanW * 0.5 + t * spanW;
+
+          const core = new THREE.Mesh(coreGeo, laserCoreMat);
+          core.position.x = lx;
+          ironGate.add(core);
+
+          const halo = new THREE.Mesh(haloGeo, laserHaloMat);
+          halo.position.x = lx;
+          ironGate.add(halo);
+
+          const bloom = new THREE.Mesh(bloomGeo, laserBloomMat);
+          bloom.position.x = lx;
+          ironGate.add(bloom);
+
+          // Top & bottom laser emitter/receiver nozzles + hot crimson flares
+          [1, -1].forEach((ey) => {
+            const cap = new THREE.Mesh(emitterGeo, laserEmitterMat);
+            cap.position.set(lx, ey * (frameH * 0.5 - 0.09), 0);
+            if (ey < 0) cap.rotation.x = Math.PI;
+            ironGate.add(cap);
+
+            const flare = new THREE.Mesh(flareGeo, laserFlareMat);
+            flare.position.set(lx, ey * (frameH * 0.5 - 0.14), 0.06);
+            ironGate.add(flare);
+          });
+          laserBeams.push({ halo, bloom });
+        }
+
+        // Compact floating LOCKED pill badge near the bottom (leaves the entire ship silhouette clear!)
+        const lockPill = new THREE.Mesh(
+          new THREE.PlaneGeometry(isUlt ? 2.15 : 1.95, 0.56),
+          new THREE.MeshBasicMaterial({
+            map: makeLockedBadgeTex(glyph),
+            transparent: true,
+            depthWrite: false,
           })
         );
-        ironGate.position.set(0, closedGateY, bayD * 0.50);
+        lockPill.position.set(0, -frameH * 0.5 + 1.04, 0.14);
+        ironGate.add(lockPill);
+
         ironGate.visible = false; // managed dynamically by setShipUnlocks()
         bay.add(ironGate);
 
@@ -2961,6 +2998,46 @@
       }
     }
 
+    _applyBaySilhouette(b) {
+      if (!b || !b.shipData || !b.shipData.root || !this.silhouetteMat) return;
+      const locked = Boolean(b.locked);
+      b.shipData.root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (locked) {
+          if (obj.userData.__origMat === undefined) obj.userData.__origMat = obj.material;
+          if (obj.userData.__origVis === undefined) obj.userData.__origVis = obj.visible;
+          const origMat = obj.userData.__origMat;
+          // Hide additive glow sprites/cones/rings so locked ship is a crisp dark 3D silhouette
+          if (origMat && origMat.blending === THREE.AdditiveBlending) {
+            obj.visible = false;
+          } else {
+            obj.material = this.silhouetteMat;
+          }
+        } else {
+          if (obj.userData.__origMat !== undefined) {
+            obj.material = obj.userData.__origMat;
+          }
+          if (obj.userData.__origVis !== undefined) {
+            obj.visible = obj.userData.__origVis;
+          }
+        }
+      });
+      if (b.shipData.flames) {
+        b.shipData.flames.forEach((f) => {
+          if (f.outer) f.outer.visible = !locked;
+          if (f.core) f.core.visible = !locked;
+          if (f.aura) f.aura.visible = !locked;
+          if (f.ribbon) f.ribbon.visible = !locked;
+        });
+      }
+      if (b.backMat) {
+        b.backMat.color.setHex(locked ? 0x994052 : 0xffffff);
+      }
+      if (b.pRingMat) {
+        b.pRingMat.color.set(locked ? 0xff1744 : b.shipData.def.glow);
+      }
+    }
+
     setHouseColor(houseTheme) {
       this.houseTheme = houseTheme || null;
       this.applyArmoryTheme(this.houseTheme);
@@ -2973,6 +3050,7 @@
           const g = b.shipData.def.glow;
           b.pRingMat.color.set(g);
           b.sheenMat.color.set(g);
+          this._applyBaySilhouette(b);
         });
       }
       this.setShip(this.selectedShipNum);
@@ -2988,8 +3066,10 @@
           b.locked = !isUnlocked;
           b.lockReason = r[b.shipNum] || '';
           if (b.ironGate) {
-            b.ironGate.visible = true;
+            b.ironGate.visible = b.locked;
+            b.ironGate.position.y = b.closedGateY;
           }
+          this._applyBaySilhouette(b);
         });
       }
     }
@@ -2997,7 +3077,11 @@
     setChallengeUnlocked(unlocked) {
       this.challengeLocked = !unlocked;
       const b = this.armoryBayMap && this.armoryBayMap[10];
-      if (b) b.locked = !unlocked;
+      if (b) {
+        b.locked = !unlocked;
+        if (b.ironGate) b.ironGate.visible = b.locked;
+        this._applyBaySilhouette(b);
+      }
     }
 
     setHangarOverview(isOverview) {
@@ -4027,12 +4111,9 @@
           const u = Math.min(1, tk.timer / tk.duration);
           const b = tk.bay;
 
-          // Keep Iron Gate fully open while launching and ensure ship is visible
+          // Ensure laser barrier is deactivated while launching and ship is visible
           if (b.shipHolder) b.shipHolder.visible = true;
-          if (b.ironGate) {
-            b.gateY += (b.openGateY - b.gateY) * Math.min(1, dt * 10);
-            b.ironGate.position.y = b.gateY;
-          }
+          if (b.ironGate) b.ironGate.visible = false;
 
           // Phase 1 (0 -> 0.42): Ship rotates nose STRAIGHT AT THE CAMERA (rotation.y = PI), rises & revs engines!
           const pTurn = Math.min(1, u / 0.42);
@@ -4074,39 +4155,55 @@
           return;
         }
 
+        // Subtle breathing energy pulse for all vertical red laser security barriers
+        if (this.laserBarrierMats) {
+          const lp = 0.5 + 0.5 * Math.sin(this.elapsed * 5.2);
+          this.laserBarrierMats.laserHaloMat.opacity = 0.66 + lp * 0.24;
+          this.laserBarrierMats.laserBloomMat.opacity = 0.18 + lp * 0.12;
+          this.laserBarrierMats.laserVeilMat.opacity = 0.04 + lp * 0.03;
+          this.laserBarrierMats.laserFlareMat.opacity = 0.78 + lp * 0.2;
+        }
+
         if (this.armoryBays) {
           this.armoryBays.forEach((b) => {
             const isActive = b.shipNum === this.selectedShipNum;
-            // Slide heavy Iron Blast Gate shutter smoothly DOWN when locked, UP when unlocked!
+            // Fixed vertical red laser barrier active on locked bays; off on unlocked bays
             if (b.ironGate) {
-              const wantGateY = b.locked ? b.closedGateY : b.openGateY;
-              b.gateY += (wantGateY - b.gateY) * Math.min(1, dt * 8);
-              b.ironGate.position.y = b.gateY;
-              b.ironGate.visible = b.gateY < b.openGateY - 0.15 || b.locked;
+              b.ironGate.position.y = b.closedGateY;
+              b.ironGate.visible = Boolean(b.locked);
             }
-            // Prevent any parked ship nose/wingtip from clipping through a lowered Iron Blast Gate
-            b.shipHolder.visible = !(b.locked && b.gateY < b.closedGateY + 2.2);
-            const hover = Math.sin(this.elapsed * (isActive ? 2.6 : 1.7) + b.slotIdx * 0.9) * (isActive ? 0.16 : 0.08);
+            // Show locked ship as a dark 3D silhouette tucked safely behind the red laser beams!
+            b.shipHolder.visible = true;
+            const hover = b.locked
+              ? Math.sin(this.elapsed * 1.1 + b.slotIdx * 0.9) * 0.05
+              : Math.sin(this.elapsed * (isActive ? 2.6 : 1.7) + b.slotIdx * 0.9) * (isActive ? 0.16 : 0.08);
             const targetY = b.baseY + (isActive && !b.locked ? 0.28 : 0) + hover;
+            const targetZ = b.locked ? b.baseZ - 0.52 : b.baseZ;
             b.shipHolder.position.y += (targetY - b.shipHolder.position.y) * Math.min(1, dt * 6);
-            b.shipHolder.position.z += (b.baseZ - b.shipHolder.position.z) * Math.min(1, dt * 6);
-            b.shipHolder.rotation.y += dt * (isActive && !b.locked ? 0.85 : 0.22);
-            b.shipHolder.rotation.z = Math.sin(this.elapsed * 1.4 + b.slotIdx) * 0.05;
-            const targetScale = b.baseScale * (isActive && !b.locked ? 1.12 : 0.96);
+            b.shipHolder.position.z += (targetZ - b.shipHolder.position.z) * Math.min(1, dt * 6);
+            if (b.locked) {
+              const targetYaw = 0.52 + Math.sin(this.elapsed * 0.55 + b.slotIdx) * 0.18;
+              b.shipHolder.rotation.y += (targetYaw - b.shipHolder.rotation.y) * Math.min(1, dt * 4);
+              b.shipHolder.rotation.z *= Math.max(0, 1 - dt * 5);
+            } else {
+              b.shipHolder.rotation.y += dt * (isActive ? 0.85 : 0.22);
+              b.shipHolder.rotation.z = Math.sin(this.elapsed * 1.4 + b.slotIdx) * 0.05;
+            }
+            const targetScale = b.baseScale * (b.locked ? 0.85 : isActive ? 1.12 : 0.96);
             b.shipHolder.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), Math.min(1, dt * 6));
-            b.plinth.rotation.y += dt * (isActive && !b.locked ? 0.75 : 0.18);
+            if (!b.locked) b.plinth.rotation.y += dt * (isActive ? 0.75 : 0.18);
             if (b.sheenMat) {
-              b.sheenMat.opacity = b.locked ? 0.08 : isActive ? (b.isUlt ? 0.62 : 0.44) : (b.isUlt ? 0.34 : 0.18);
+              b.sheenMat.opacity = b.locked ? 0.12 : isActive ? (b.isUlt ? 0.62 : 0.44) : (b.isUlt ? 0.34 : 0.18);
             }
             if (b.downLightMat) {
-              b.downLightMat.opacity = b.locked ? 0.18 : isActive ? 1.0 : 0.55;
+              b.downLightMat.opacity = b.locked ? 0.16 : isActive ? 1.0 : 0.55;
             }
-            if (b.shipData && b.shipData.spinners) {
+            if (!b.locked && b.shipData && b.shipData.spinners) {
               b.shipData.spinners.forEach((sp) => {
                 sp.mesh.rotation[sp.axis] += dt * sp.speed;
               });
             }
-            if (b.shipData && b.shipData.flames) {
+            if (!b.locked && b.shipData && b.shipData.flames) {
               b.shipData.flames.forEach((f) => {
                 const idleF = isActive ? 0.55 : 0.28;
                 const flk = idleF + Math.sin(this.elapsed * 12 + f.phase) * 0.06;
