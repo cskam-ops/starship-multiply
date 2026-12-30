@@ -1946,21 +1946,21 @@
       const ARMORY_RADIUS = 16.5;
       const ARMORY_STEP_RAD = (19 * Math.PI) / 180; // -76° .. 0° .. +76°
 
-      // Reflective glossy slate-blue curved floor (matches Iron Man base reference!)
+      // Reflective glossy curved floor (live-tinted by House Color / Teacher Purple!)
       const makeArmoryFloorTex = () => {
         const c = document.createElement('canvas');
         c.width = 512;
         c.height = 512;
         const ctx = c.getContext('2d');
         const g = ctx.createRadialGradient(256, 256, 18, 256, 256, 256);
-        g.addColorStop(0, '#1b3158');
-        g.addColorStop(0.45, '#11223d');
-        g.addColorStop(0.82, '#0b1629');
-        g.addColorStop(1, '#060c18');
+        g.addColorStop(0, '#c8d6ea');
+        g.addColorStop(0.45, '#91a7c4');
+        g.addColorStop(0.82, '#5c6f89');
+        g.addColorStop(1, '#364458');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, 512, 512);
         // Subtle radial brushed metallic panel rings
-        ctx.strokeStyle = 'rgba(148, 197, 255, 0.14)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
         ctx.lineWidth = 2;
         [70, 128, 178, 224].forEach((rr) => {
           ctx.beginPath();
@@ -1979,34 +1979,37 @@
         return tex;
       };
 
+      const floorMat = new THREE.MeshPhongMaterial({
+        color: 0x1a3058,
+        map: makeArmoryFloorTex(),
+        specular: 0x93c5fd,
+        shininess: 110,
+        emissive: 0x050f24,
+      });
       const floorDisc = new THREE.Mesh(
         new THREE.CylinderGeometry(24.5, 25.0, 0.42, 64),
-        new THREE.MeshPhongMaterial({
-          color: 0xffffff,
-          map: makeArmoryFloorTex(),
-          specular: 0x93c5fd,
-          shininess: 110,
-          emissive: 0x050f24,
-        })
+        floorMat
       );
       floorDisc.position.set(0, -1.86, 0);
       this.mothershipGroup.add(floorDisc);
 
-      // Concentric glowing floor trim arcs leading eye around the semi-circle
+      const arcMats = [];
       const makeArcStrip = (rad, width, colorHex, op) => {
+        const m = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: op,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        arcMats.push(m);
         const arc = new THREE.Mesh(
           new THREE.RingGeometry(rad - width * 0.5, rad + width * 0.5, 64, 1, Math.PI * 0.04, Math.PI * 0.92),
-          new THREE.MeshBasicMaterial({
-            color: colorHex,
-            transparent: true,
-            opacity: op,
-            side: THREE.DoubleSide,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
+          m
         );
         arc.rotation.x = -Math.PI / 2;
-        arc.rotation.z = Math.PI; // Open toward -Z semicircular bays!
+        arc.rotation.z = Math.PI;
         arc.position.y = -1.62;
         return arc;
       };
@@ -2014,19 +2017,11 @@
       this.mothershipGroup.add(makeArcStrip(13.65, 0.08, 0xe0f2fe, 0.4));
       this.mothershipGroup.add(makeArcStrip(5.6, 0.1, 0x38bdf8, 0.3));
 
-      // Center holographic floor compass emblem directly under the camera hub
-      const hubBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.6, 3.1, 0.16, 36),
-        new THREE.MeshPhongMaterial({ color: 0x16243d, emissive: 0x08172e, shininess: 85, specular: 0x7dd3fc })
-      );
-      hubBase.position.set(0, -1.58, 0);
-      this.mothershipGroup.add(hubBase);
-
-      // Shared high-detail brushed titanium alcove materials
+      // Shared high-detail brushed titanium alcove materials (dynamically tinted by House/Teacher color!)
       const armorMat = new THREE.MeshPhongMaterial({
         color: 0x1a263b,
         emissive: 0x060d1c,
-        shininess: 68,
+        shininess: 72,
         specular: 0x94a3b8,
       });
       const armorDark = new THREE.MeshPhongMaterial({
@@ -2038,21 +2033,31 @@
       const pillarSteel = new THREE.MeshPhongMaterial({
         color: 0x26354d,
         emissive: 0x071224,
-        shininess: 85,
+        shininess: 90,
         specular: 0xcbd5e1,
       });
       const whiteLedMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff });
       const purpleLedMat = new THREE.MeshBasicMaterial({ color: 0xf0abfc });
       const goldLedMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+      const railBarMats = [];
+      const pillarStreakMats = [];
+
+      // Center holographic floor compass emblem directly under the camera hub
+      const hubBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.6, 3.1, 0.16, 36),
+        armorMat
+      );
+      hubBase.position.set(0, -1.58, 0);
+      this.mothershipGroup.add(hubBase);
 
       // Dedicated ambient/fill lights illuminating the sleek metal alcoves & glossy floor
-      const armoryFillL = new THREE.PointLight(0x7dd3fc, 1.35, 36, 1.35);
+      const armoryFillL = new THREE.PointLight(0x7dd3fc, 0.95, 36, 1.35);
       armoryFillL.position.set(-9, 3.8, -5);
       this.mothershipGroup.add(armoryFillL);
-      const armoryFillR = new THREE.PointLight(0x7dd3fc, 1.35, 36, 1.35);
+      const armoryFillR = new THREE.PointLight(0x7dd3fc, 0.95, 36, 1.35);
       armoryFillR.position.set(9, 3.8, -5);
       this.mothershipGroup.add(armoryFillR);
-      const centerVaultLight = new THREE.PointLight(0xe879f9, 1.65, 22, 1.3);
+      const centerVaultLight = new THREE.PointLight(0xe879f9, 1.1, 24, 1.3);
       centerVaultLight.position.set(0, 3.2, -12.5);
       this.mothershipGroup.add(centerVaultLight);
 
@@ -2079,22 +2084,16 @@
         return tex;
       };
 
-      // Backlit slatted tech rear panel texture (replicating Iron Man Hall of Armor bay backplates!)
-      const makeBayBackTex = (isUlt) => {
+      // Backlit slatted tech rear panel with HUGE glowing bay number (2..9) or X painted straight behind each ship!
+      const makeBayBackTex = (glyph, isUlt, tintHex, frameHex) => {
         const c = document.createElement('canvas');
         c.width = 256;
         c.height = 320;
         const ctx = c.getContext('2d');
         const g = ctx.createLinearGradient(0, 0, 0, 320);
-        if (isUlt) {
-          g.addColorStop(0, '#1e0838');
-          g.addColorStop(0.5, '#130526');
-          g.addColorStop(1, '#090216');
-        } else {
-          g.addColorStop(0, '#15233a');
-          g.addColorStop(0.5, '#0d1729');
-          g.addColorStop(1, '#070d18');
-        }
+        g.addColorStop(0, tintHex || (isUlt ? '#260c47' : '#182b47'));
+        g.addColorStop(0.55, isUlt ? '#140529' : '#0d182b');
+        g.addColorStop(1, '#060a14');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, 256, 320);
         // Horizontal brushed steel louver slats
@@ -2102,44 +2101,141 @@
           ctx.fillStyle = y % 28 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.28)';
           ctx.fillRect(28, y, 200, 5);
         }
-        // Iconic backlit vertical rectangular frame strip behind every suit/ship
-        ctx.strokeStyle = isUlt ? 'rgba(240,171,252,0.88)' : 'rgba(224,242,254,0.82)';
+        // Iconic backlit vertical rectangular frame strip behind every ship
+        ctx.strokeStyle = frameHex || (isUlt ? 'rgba(240,171,252,0.88)' : 'rgba(224,242,254,0.82)');
         ctx.lineWidth = 6;
-        ctx.strokeRect(58, 34, 140, 242);
+        ctx.strokeRect(52, 28, 152, 254);
+
+        // MASSIVE luminous number / X so students instantly recognize every bay at a glance!
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '900 198px "Arial Black", "Helvetica Neue", Arial, sans-serif';
+        ctx.shadowColor = frameHex || (isUlt ? '#e879f9' : '#38bdf8');
+        ctx.shadowBlur = 24;
+        ctx.fillStyle = isUlt ? 'rgba(254, 240, 138, 0.42)' : 'rgba(240, 249, 255, 0.34)';
+        ctx.fillText(String(glyph), 128, 154);
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = isUlt ? 'rgba(240, 171, 252, 0.78)' : 'rgba(186, 230, 253, 0.62)';
+        ctx.strokeText(String(glyph), 128, 154);
+        ctx.restore();
+
         // Vertical LED dot columns flanking the frame
         ctx.fillStyle = isUlt ? '#fde047' : '#e0f2fe';
         for (let d = 0; d < 9; d++) {
-          ctx.fillRect(36, 48 + d * 26, 6, 6);
-          ctx.fillRect(214, 48 + d * 26, 6, 6);
+          ctx.fillRect(32, 48 + d * 26, 6, 6);
+          ctx.fillRect(218, 48 + d * 26, 6, 6);
         }
         const tex = new THREE.CanvasTexture(c);
         tex.needsUpdate = true;
         return tex;
       };
-      const bayBackStdTex = makeBayBackTex(false);
-      const bayBackUltTex = makeBayBackTex(true);
+
+      // Heavy industrial ribbed Iron Blast Gate shutter texture for locked bays!
+      const makeIronGateTex = (glyph) => {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 320;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#1e2533';
+        ctx.fillRect(0, 0, 256, 320);
+        // Horizontal heavy steel shutter ribs
+        for (let y = 0; y < 320; y += 22) {
+          const rg = ctx.createLinearGradient(0, y, 0, y + 22);
+          rg.addColorStop(0, '#3a465c');
+          rg.addColorStop(0.25, '#252e3f');
+          rg.addColorStop(0.82, '#141a26');
+          rg.addColorStop(1, '#0b0f18');
+          ctx.fillStyle = rg;
+          ctx.fillRect(0, y, 256, 22);
+        }
+        // Subtle vertical reinforcement struts + rivets
+        [24, 224].forEach((sx) => {
+          ctx.fillStyle = '#2d3748';
+          ctx.fillRect(sx, 0, 10, 320);
+        });
+        // Yellow/black diagonal hazard lock bar across middle
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 134, 256, 52);
+        ctx.clip();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 134, 256, 52);
+        ctx.fillStyle = '#f59e0b';
+        for (let x = -40; x < 300; x += 28) {
+          ctx.beginPath();
+          ctx.moveTo(x, 186);
+          ctx.lineTo(x + 14, 186);
+          ctx.lineTo(x + 34, 134);
+          ctx.lineTo(x + 20, 134);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+        // Central dark armored lock plate showing bay glyph + LOCKED
+        ctx.fillStyle = 'rgba(8, 12, 24, 0.96)';
+        ctx.fillRect(58, 108, 140, 104);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(58, 108, 140, 104);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '900 44px "Arial Black", Arial, sans-serif';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(String(glyph), 128, 146);
+        ctx.font = '900 18px "Arial", sans-serif';
+        ctx.fillStyle = '#fda4af';
+        ctx.fillText('🔒 LOCKED', 128, 186);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      };
 
       const floorGlowTex = this.glowHaloTex;
+
+      // Save helper reference so applyArmoryTheme() can repaint floor, metal, LEDs & backwalls live!
+      this.armoryMats = {
+        floorMat,
+        armorMat,
+        armorDark,
+        pillarSteel,
+        whiteLedMat,
+        purpleLedMat,
+        goldLedMat,
+        arcMats,
+        railBarMats,
+        pillarStreakMats,
+        armoryFillL,
+        armoryFillR,
+        centerVaultLight,
+        makeBayBackTex,
+      };
 
       // Build all 9 side-by-side armored garage bays curving in a smooth semi-circle!
       ARMORY_SLOTS.forEach((shipNum, slotIdx) => {
         const isUlt = shipNum === 10;
-        const yaw = (slotIdx - 4) * ARMORY_STEP_RAD; // -76° .. 0° .. +76°
+        const glyph = isUlt ? 'X' : String(shipNum);
+        const yaw = (slotIdx - 4) * ARMORY_STEP_RAD;
         const bx = Math.sin(yaw) * ARMORY_RADIUS;
         const bz = -Math.cos(yaw) * ARMORY_RADIUS;
 
         const bay = new THREE.Group();
         bay.position.set(bx, 0, bz);
-        bay.rotation.y = -yaw; // Face straight toward the semi-circle center (0,0,0)!
+        bay.rotation.y = -yaw;
 
         const innerW = isUlt ? 5.25 : 4.55;
         const bayH = isUlt ? 6.25 : 5.45;
         const bayD = isUlt ? 4.4 : 3.9;
 
-        // Back wall with iconic glowing rectangular Hall of Armor frame
+        // Back wall with HUGE luminous bay number / X inside iconic Hall of Armor frame!
+        const backMat = new THREE.MeshBasicMaterial({
+          map: makeBayBackTex(glyph, isUlt, null, null),
+        });
         const backWall = new THREE.Mesh(
           new THREE.PlaneGeometry(innerW, bayH),
-          new THREE.MeshBasicMaterial({ map: isUlt ? bayBackUltTex : bayBackStdTex })
+          backMat
         );
         backWall.position.set(0, -1.6 + bayH * 0.5, -bayD * 0.45);
         bay.add(backWall);
@@ -2165,7 +2261,7 @@
         downLight.position.set(0, -1.6 + bayH - 0.08, 0.55);
         bay.add(downLight);
 
-        // Illuminated bay header plaque (`02`..`09` or grand `X · OMEGA`)
+        // Illuminated bay header plaque (`BAY 02`..`09` or grand `UNIT X`)
         const plaqueTex = makePlaqueTex(
           isUlt ? 'UNIT X' : `BAY 0${shipNum}`,
           isUlt ? 'CHALLENGE APEX' : `MULTIPLES ×${shipNum}`,
@@ -2224,24 +2320,19 @@
         shipHolder.add(dockedShipData.root);
         bay.add(shipHolder);
 
-        // Optional translucent purple lock shield across Ultimate Bay X when Challenge Mode is locked!
-        let lockShield = null;
-        if (isUlt) {
-          lockShield = new THREE.Mesh(
-            new THREE.PlaneGeometry(innerW - 0.15, bayH - 0.2),
-            new THREE.MeshBasicMaterial({
-              color: 0xa855f7,
-              transparent: true,
-              opacity: 0.26,
-              blending: THREE.AdditiveBlending,
-              depthWrite: false,
-              side: THREE.DoubleSide,
-            })
-          );
-          lockShield.position.set(0, -1.6 + bayH * 0.5, bayD * 0.46);
-          bay.add(lockShield);
-          this.ultLockShield = lockShield;
-        }
+        // Heavy armored Iron Blast Gate shutter (slides DOWN to close locked bays, UP when unlocked!)
+        const closedGateY = -1.6 + bayH * 0.5;
+        const openGateY = closedGateY + bayH + 0.65;
+        const ironGate = new THREE.Mesh(
+          new THREE.BoxGeometry(innerW + 0.02, bayH - 0.08, 0.24),
+          new THREE.MeshLambertMaterial({
+            map: makeIronGateTex(glyph),
+            color: 0xb8c4d4,
+          })
+        );
+        ironGate.position.set(0, closedGateY, bayD * 0.50);
+        ironGate.visible = false; // managed dynamically by setShipUnlocks()
+        bay.add(ironGate);
 
         // Small blinking status beacon above every bay
         const bMat = new THREE.MeshBasicMaterial({
@@ -2257,18 +2348,26 @@
         this.mothershipGroup.add(bay);
         const bayObj = {
           shipNum,
+          glyph,
           slotIdx,
           yaw,
           isUlt,
           group: bay,
+          backMat,
           shipHolder,
           shipData: dockedShipData,
           plinth,
           pRingMat,
           downLightMat,
           sheenMat,
-          lockShield,
+          ironGate,
+          closedGateY,
+          openGateY,
+          gateY: openGateY,
+          locked: false,
+          lockReason: '',
           baseY: 0.55,
+          baseZ: 0.25,
           baseScale: shipScale,
         };
         this.armoryBays.push(bayObj);
@@ -2280,7 +2379,7 @@
         const pyaw = (p - 4.5) * ARMORY_STEP_RAD;
         const px = Math.sin(pyaw) * (ARMORY_RADIUS - 0.85);
         const pz = -Math.cos(pyaw) * (ARMORY_RADIUS - 0.85);
-        const isCenterPair = p === 4 || p === 5; // Flanking centerpiece Unit X!
+        const isCenterPair = p === 4 || p === 5;
 
         const pilGroup = new THREE.Group();
         pilGroup.position.set(px, 1.35, pz);
@@ -2289,7 +2388,6 @@
         const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 6.2, 1.55), pillarSteel);
         pilGroup.add(body);
 
-        // Twin vertical illuminated LED strip bars on the front face of each pillar
         [-0.22, 0.22].forEach((ox, bi) => {
           const lMat = isCenterPair ? (bi === 0 ? purpleLedMat : goldLedMat) : whiteLedMat;
           const led = new THREE.Mesh(new THREE.BoxGeometry(0.11, 5.75, 0.14), lMat);
@@ -2297,18 +2395,16 @@
           pilGroup.add(led);
         });
 
-        // Subtle reflective vertical floor streak directly beneath each bright pillar
-        const streak = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.95, 5.6),
-          new THREE.MeshBasicMaterial({
-            map: floorGlowTex,
-            color: isCenterPair ? 0xe879f9 : 0xbae6fd,
-            transparent: true,
-            opacity: isCenterPair ? 0.55 : 0.34,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
-        );
+        const sMat = new THREE.MeshBasicMaterial({
+          map: floorGlowTex,
+          color: isCenterPair ? 0xe879f9 : 0xbae6fd,
+          transparent: true,
+          opacity: isCenterPair ? 0.52 : 0.32,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        pillarStreakMats.push({ mat: sMat, isCenterPair });
+        const streak = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 5.6), sMat);
         streak.rotation.x = -Math.PI / 2;
         streak.position.set(0, -2.96, 3.2);
         pilGroup.add(streak);
@@ -2334,17 +2430,16 @@
         const p2 = railPoints[i + 1];
         const len = p1.distanceTo(p2);
         const mid = p1.clone().add(p2).multiplyScalar(0.5);
-        const bar = new THREE.Mesh(
-          new THREE.BoxGeometry(len, 0.04, 0.04),
-          new THREE.MeshBasicMaterial({ color: i === 4 ? 0xf0abfc : 0x7dd3fc, transparent: true, opacity: 0.72 })
-        );
+        const bMat = new THREE.MeshBasicMaterial({ color: i === 4 ? 0xf0abfc : 0x7dd3fc, transparent: true, opacity: 0.72 });
+        railBarMats.push({ mat: bMat, isCenter: i === 4 });
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, 0.04), bMat);
         bar.position.copy(mid);
         bar.lookAt(p2);
         bar.rotateY(Math.PI / 2);
         this.mothershipGroup.add(bar);
       }
 
-      // Sweeping curved dark steel ceiling ring beam & radial structural roof trusses
+      // Sweeping curved structural ceiling ring beam & radial roof trusses (above plaque height!)
       const ceilRing = new THREE.Mesh(
         new THREE.TorusGeometry(ARMORY_RADIUS - 0.8, 0.42, 8, 56, Math.PI * 0.96),
         armorMat
@@ -2749,12 +2844,85 @@
       }
     }
 
-    setHouseColor(houseTheme) {
-      this.houseTheme = houseTheme || null;
-      // Live-recolor all Classic ships (#2–#9) docked in the Iron Man armory (keep Unit X its royal flagship finish!)
+    applyArmoryTheme(houseTheme) {
+      if (!this.armoryMats) return;
+      const key = houseTheme && houseTheme.key ? String(houseTheme.key).toLowerCase() : 'blue';
+      const THEMES = {
+        blue: {
+          floor: 0x1a3058, floorSpec: 0x93c5fd, floorEm: 0x050f24,
+          armor: 0x1a2a44, armorDark: 0x0b1426, pillar: 0x263b5a,
+          armorEm: 0x060f20, armorSpec: 0x93c5fd,
+          led: 0xe0f7ff, accent: 0x38bdf8, fill: 0x7dd3fc,
+          backTint: '#173054', frameHex: '#bae6fd',
+        },
+        red: {
+          floor: 0x45141c, floorSpec: 0xfca5a5, floorEm: 0x1a0408,
+          armor: 0x461920, armorDark: 0x1c080c, pillar: 0x5c222a,
+          armorEm: 0x190509, armorSpec: 0xfca5a5,
+          led: 0xffe4e6, accent: 0xf87171, fill: 0xfda4af,
+          backTint: '#4f1821', frameHex: '#fecaca',
+        },
+        green: {
+          floor: 0x103824, floorSpec: 0x86efac, floorEm: 0x03140b,
+          armor: 0x153b27, armorDark: 0x07170e, pillar: 0x1e4d34,
+          armorEm: 0x04170c, armorSpec: 0x86efac,
+          led: 0xecfdf5, accent: 0x4ade80, fill: 0x6ee7b7,
+          backTint: '#14472c', frameHex: '#bbf7d0',
+        },
+        yellow: {
+          floor: 0x42320d, floorSpec: 0xfde047, floorEm: 0x171002,
+          armor: 0x4a3812, armorDark: 0x1c1404, pillar: 0x634b19,
+          armorEm: 0x1a1202, armorSpec: 0xfde047,
+          led: 0xfefce8, accent: 0xfacc15, fill: 0xfde047,
+          backTint: '#523d11', frameHex: '#fef08a',
+        },
+        purple: {
+          floor: 0x2c1147, floorSpec: 0xe879f9, floorEm: 0x120421,
+          armor: 0x331652, armorDark: 0x140624, pillar: 0x482170,
+          armorEm: 0x140524, armorSpec: 0xe879f9,
+          led: 0xf5d0fe, accent: 0xc084fc, fill: 0xd8b4fe,
+          backTint: '#3e1863', frameHex: '#f0abfc',
+        },
+      };
+      const t = THEMES[key] || THEMES.blue;
+      const m = this.armoryMats;
+
+      m.floorMat.color.setHex(t.floor);
+      m.floorMat.specular.setHex(t.floorSpec);
+      m.floorMat.emissive.setHex(t.floorEm);
+      m.armorMat.color.setHex(t.armor);
+      m.armorMat.emissive.setHex(t.armorEm);
+      m.armorMat.specular.setHex(t.armorSpec);
+      m.armorDark.color.setHex(t.armorDark);
+      m.pillarSteel.color.setHex(t.pillar);
+      m.pillarSteel.specular.setHex(t.armorSpec);
+      m.whiteLedMat.color.setHex(t.led);
+      m.armoryFillL.color.setHex(t.fill);
+      m.armoryFillR.color.setHex(t.fill);
+      m.centerVaultLight.color.setHex(key === 'purple' ? 0xfbbf24 : t.accent);
+      m.arcMats.forEach((am, i) => am.color.setHex(i === 1 ? t.led : t.accent));
+      m.railBarMats.forEach((rb) => rb.mat.color.setHex(rb.isCenter ? 0xfde047 : t.accent));
+      m.pillarStreakMats.forEach((ps) => ps.mat.color.setHex(ps.isCenterPair ? 0xfde047 : t.fill));
+
+      // Repaint every bay's huge backlit number wall to harmonize with the House/Teacher metal color!
       if (this.armoryBays) {
         this.armoryBays.forEach((b) => {
-          if (b.isUlt) return;
+          if (b.backMat && m.makeBayBackTex) {
+            if (b.backMat.map) b.backMat.map.dispose();
+            b.backMat.map = m.makeBayBackTex(b.glyph, b.isUlt, t.backTint, b.isUlt ? '#fde047' : t.frameHex);
+            b.backMat.needsUpdate = true;
+          }
+          if (b.downLightMat) b.downLightMat.color.setHex(b.isUlt ? 0xfde047 : t.led);
+        });
+      }
+    }
+
+    setHouseColor(houseTheme) {
+      this.houseTheme = houseTheme || null;
+      this.applyArmoryTheme(this.houseTheme);
+      // Live-recolor ALL 9 ships docked in the Iron Man armory (INCLUDING Omega-X!)
+      if (this.armoryBays) {
+        this.armoryBays.forEach((b) => {
           if (b.shipData && b.shipData.root) b.shipHolder.remove(b.shipData.root);
           b.shipData = shipsApi.buildShipMesh(b.shipNum, this.houseTheme);
           b.shipHolder.add(b.shipData.root);
@@ -2766,15 +2934,55 @@
       this.setShip(this.selectedShipNum);
     }
 
+    setShipUnlocks(unlockedMap, reasonMap) {
+      const u = unlockedMap || {};
+      const r = reasonMap || {};
+      this.challengeLocked = !u[10];
+      if (this.armoryBays) {
+        this.armoryBays.forEach((b) => {
+          const isUnlocked = u[b.shipNum] !== undefined ? Boolean(u[b.shipNum]) : b.shipNum === 2 || b.shipNum === 5;
+          b.locked = !isUnlocked;
+          b.lockReason = r[b.shipNum] || '';
+          if (b.ironGate) {
+            b.ironGate.visible = true;
+          }
+        });
+      }
+    }
+
     setChallengeUnlocked(unlocked) {
       this.challengeLocked = !unlocked;
-      if (this.ultLockShield) {
-        this.ultLockShield.visible = this.challengeLocked;
-      }
+      const b = this.armoryBayMap && this.armoryBayMap[10];
+      if (b) b.locked = !unlocked;
     }
 
     setHangarOverview(isOverview) {
       this.hangarOverview = Boolean(isOverview);
+    }
+
+    /**
+     * Play cinematic Hall of Armor takeoff sequence:
+     * Ship turns straight toward camera, rises slightly, ignites full thrusters,
+     * and rockets straight past the camera lens before entering gameplay!
+     */
+    triggerTakeoff(shipNum, onDone) {
+      if (this.takeoff && this.takeoff.active) return;
+      const bay = this.armoryBayMap && this.armoryBayMap[shipNum];
+      if (!bay || bay.locked) {
+        if (onDone) onDone();
+        return;
+      }
+      this.selectedShipNum = shipNum;
+      this.hangarOverview = false;
+      this.hangarTargetYaw = bay.yaw;
+      this.takeoff = {
+        active: true,
+        bay,
+        timer: 0,
+        duration: 1.38,
+        onDone: onDone || null,
+      };
+      audio.playLaunch();
     }
 
     setShip(shipNum) {
@@ -2785,7 +2993,6 @@
       this.shipData = shipsApi.buildShipMesh(shipNum, this.houseTheme);
       this.shipContainer.add(this.shipData.root);
 
-      // Rotate the semi-circle center camera smoothly to face this ship's Iron Man bay!
       const bay = this.armoryBayMap && this.armoryBayMap[shipNum];
       if (bay) {
         this.hangarTargetYaw = bay.yaw;
@@ -2816,6 +3023,7 @@
     setMode(mode) {
       this.mode = mode;
       if (mode === 'hangar') {
+        this.takeoff = null;
         this._clearWave();
         this._clearMeteors();
         this._clearLasers();
@@ -2830,9 +3038,21 @@
             u.group.visible = false;
           });
         }
+        // Reset any bay ship position after a prior takeoff launch!
+        if (this.armoryBays) {
+          this.armoryBays.forEach((b) => {
+            b.shipHolder.position.set(0, b.baseY, b.baseZ);
+            b.shipHolder.rotation.set(0.14, 0.28, 0);
+            b.shipHolder.scale.set(b.baseScale, b.baseScale, b.baseScale);
+            b.shipHolder.visible = true;
+          });
+        }
+        // Hide drifting background asteroids & speed streaks so NONE ever clip into the armory!
+        if (this.asteroids) this.asteroids.forEach((a) => (a.visible = false));
+        if (this.streaks) this.streaks.forEach((s) => (s.visible = false));
+
         this.miniWarp = 0;
         this.gameMode = 'classic';
-        // Hide gameplay shipContainer & old pad in Iron Man semi-circular hangar (ships live inside their 9 bays!)
         this.shipContainer.visible = false;
         this.hangarRing.visible = false;
         if (this.mothershipGroup) this.mothershipGroup.visible = true;
@@ -2844,6 +3064,9 @@
         audio.startHangarBgm();
         if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
       } else {
+        this.takeoff = null;
+        if (this.asteroids) this.asteroids.forEach((a) => (a.visible = true));
+        if (this.streaks) this.streaks.forEach((s) => (s.visible = true));
         this.shipContainer.visible = true;
         this.hangarRing.visible = false;
         if (this.mothershipGroup) this.mothershipGroup.visible = false;
@@ -3608,8 +3831,12 @@
         const lookX = Math.sin(this.hangarCamYaw) * lookDist;
         const lookZ = -Math.cos(this.hangarCamYaw) * lookDist;
         this.camera.lookAt(lookX, this.hangarOverview ? 1.15 : 0.72, lookZ);
-        const targetFov = this.hangarOverview ? (isNarrow ? 68 : 60) : isNarrow ? 60 : 50;
-        this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 5);
+        const takeoffBonusFov =
+          this.takeoff && this.takeoff.active
+            ? Math.min(1, Math.max(0, (this.takeoff.timer - 0.5) / 0.85)) * 18
+            : 0;
+        const targetFov = (this.hangarOverview ? (isNarrow ? 68 : 60) : isNarrow ? 60 : 50) + takeoffBonusFov;
+        this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6);
         this.camera.updateProjectionMatrix();
         return;
       }
@@ -3736,24 +3963,86 @@
       const inFlyIn = inIntro && flyP < 1;
 
       if (this.mode === 'hangar') {
+        if (this.takeoff && this.takeoff.active) {
+          this.takeoff.timer += dt;
+          const tk = this.takeoff;
+          const u = Math.min(1, tk.timer / tk.duration);
+          const b = tk.bay;
+
+          // Keep Iron Gate fully open while launching and ensure ship is visible
+          if (b.shipHolder) b.shipHolder.visible = true;
+          if (b.ironGate) {
+            b.gateY += (b.openGateY - b.gateY) * Math.min(1, dt * 10);
+            b.ironGate.position.y = b.gateY;
+          }
+
+          // Phase 1 (0 -> 0.42): Ship rotates nose STRAIGHT AT THE CAMERA (rotation.y = PI), rises & revs engines!
+          const pTurn = Math.min(1, u / 0.42);
+          const easeTurn = 1 - Math.pow(1 - pTurn, 3);
+          // Shortest-angle turn toward Math.PI so ship pivots crisply to face us!
+          const curY = b.shipHolder.rotation.y % (Math.PI * 2);
+          b.shipHolder.rotation.y = curY + (Math.PI - curY) * Math.min(1, dt * 9.5);
+          b.shipHolder.rotation.z *= Math.max(0, 1 - dt * 8);
+          b.shipHolder.rotation.x = 0.08 * easeTurn;
+
+          // Phase 2 (0.38 -> 1.0): Ignites roaring thrusters and ROCKETS straight forward past the camera lens!
+          const pFly = Math.max(0, (u - 0.38) / 0.62);
+          const easeFly = pFly * pFly * pFly;
+          b.shipHolder.position.y = b.baseY + easeTurn * 0.72 + easeFly * 0.9;
+          b.shipHolder.position.z = b.baseZ + easeFly * 19.5;
+          const sc = b.baseScale * (1.14 + easeFly * 0.35);
+          b.shipHolder.scale.set(sc, sc, sc);
+
+          if (b.shipData && b.shipData.spinners) {
+            b.shipData.spinners.forEach((sp) => {
+              sp.mesh.rotation[sp.axis] += dt * sp.speed * (1 + easeFly * 4);
+            });
+          }
+          if (b.shipData && b.shipData.flames) {
+            b.shipData.flames.forEach((f) => {
+              const boost = 0.8 + pTurn * 0.9 + easeFly * 1.9;
+              f.outer.scale.set(0.95, boost, 0.95);
+              f.core.scale.set(0.85, boost * 0.9, 0.85);
+              if (f.aura) f.aura.scale.set(1.05, boost * 1.05, 1.05);
+              if (f.ribbon) f.ribbon.scale.set(0.95, 0.95, boost);
+            });
+          }
+
+          if (u >= 1) {
+            const doneCb = tk.onDone;
+            this.takeoff = null;
+            if (doneCb) doneCb();
+          }
+          return;
+        }
+
         if (this.armoryBays) {
           this.armoryBays.forEach((b) => {
             const isActive = b.shipNum === this.selectedShipNum;
+            // Slide heavy Iron Blast Gate shutter smoothly DOWN when locked, UP when unlocked!
+            if (b.ironGate) {
+              const wantGateY = b.locked ? b.closedGateY : b.openGateY;
+              b.gateY += (wantGateY - b.gateY) * Math.min(1, dt * 8);
+              b.ironGate.position.y = b.gateY;
+              b.ironGate.visible = b.gateY < b.openGateY - 0.15 || b.locked;
+            }
+            // Prevent any parked ship nose/wingtip from clipping through a lowered Iron Blast Gate
+            b.shipHolder.visible = !(b.locked && b.gateY < b.closedGateY + 2.2);
             const hover = Math.sin(this.elapsed * (isActive ? 2.6 : 1.7) + b.slotIdx * 0.9) * (isActive ? 0.16 : 0.08);
-            const targetY = b.baseY + (isActive ? 0.28 : 0) + hover;
+            const targetY = b.baseY + (isActive && !b.locked ? 0.28 : 0) + hover;
             b.shipHolder.position.y += (targetY - b.shipHolder.position.y) * Math.min(1, dt * 6);
-            b.shipHolder.rotation.y += dt * (isActive ? 0.85 : 0.22);
+            b.shipHolder.position.z += (b.baseZ - b.shipHolder.position.z) * Math.min(1, dt * 6);
+            b.shipHolder.rotation.y += dt * (isActive && !b.locked ? 0.85 : 0.22);
             b.shipHolder.rotation.z = Math.sin(this.elapsed * 1.4 + b.slotIdx) * 0.05;
-            const targetScale = b.baseScale * (isActive ? 1.12 : 0.96);
+            const targetScale = b.baseScale * (isActive && !b.locked ? 1.12 : 0.96);
             b.shipHolder.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), Math.min(1, dt * 6));
-            b.plinth.rotation.y += dt * (isActive ? 0.75 : 0.18);
+            b.plinth.rotation.y += dt * (isActive && !b.locked ? 0.75 : 0.18);
             if (b.sheenMat) {
-              b.sheenMat.opacity = isActive ? (b.isUlt ? 0.62 : 0.44) : (b.isUlt ? 0.34 : 0.18);
+              b.sheenMat.opacity = b.locked ? 0.08 : isActive ? (b.isUlt ? 0.62 : 0.44) : (b.isUlt ? 0.34 : 0.18);
             }
             if (b.downLightMat) {
-              b.downLightMat.opacity = isActive ? 1.0 : 0.55;
+              b.downLightMat.opacity = b.locked ? 0.18 : isActive ? 1.0 : 0.55;
             }
-            // Animate subtle thrusters & spinning orbital halo rings on Unit X inside the armory!
             if (b.shipData && b.shipData.spinners) {
               b.shipData.spinners.forEach((sp) => {
                 sp.mesh.rotation[sp.axis] += dt * sp.speed;
@@ -3770,9 +4059,6 @@
               });
             }
           });
-        }
-        if (this.ultLockShield && this.ultLockShield.visible) {
-          this.ultLockShield.material.opacity = 0.2 + 0.08 * Math.sin(this.elapsed * 3.1);
         }
         if (this.hangarBeacons) {
           this.hangarBeacons.forEach((b) => {

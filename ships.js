@@ -629,8 +629,15 @@
 
   function getEffectiveDef(shipNum, houseTheme) {
     if (Number(shipNum) === 10 || shipNum === 'X') {
-      // Preserve Omega-X's iconic royal obsidian-violet, gold & neon-magenta flagship finish!
-      return CHALLENGE_SHIP;
+      if (!houseTheme || !houseTheme.primary) return CHALLENGE_SHIP;
+      return {
+        ...CHALLENGE_SHIP,
+        primary: houseTheme.primary,
+        secondary: houseTheme.secondary || CHALLENGE_SHIP.secondary,
+        accent: '#fef08a', // Keep imperial gold badge/trim for superior Apex identity!
+        glow: houseTheme.glow || CHALLENGE_SHIP.glow,
+        cockpit: houseTheme.cockpit || CHALLENGE_SHIP.cockpit,
+      };
     }
     const base = SHIP_DEFS.find((s) => s.num === shipNum) || SHIP_DEFS[0];
     if (!houseTheme || !houseTheme.primary) return base;
@@ -1146,129 +1153,189 @@
     }
 
     if (def.num === 10) {
-      // Clear #9 fallback children and craft the ULTIMATE Singularity Flagship: OMEGA-X!
+      // Clear #9 fallback children and craft the SUPERIOR APEX FLAGSHIP: OMEGA-X (House & Teacher themed!)
       while (root.children.length > 0) root.remove(root.children[0]);
       flames.length = 0;
       spinners.length = 0;
       navLights.length = 0;
 
-      const obsidianMat = mat(0x16072b, 0x3b0764, 0.14, 72, true);
-      const royalGoldMat = mat(0xfbbf24, 0xb45309, 0.18, 92, true);
-      const neonMagMat = solidGlowMat(0xe879f9);
+      const primaryArmor = mat(def.primary, def.primary, 0.2, 82, true);
+      const secondaryArmor = mat(def.secondary, def.glow, 0.16, 76, true);
+      const obsidianMat = mat(0x0d1120, 0x050814, 0.08, 68, true);
+      const royalGoldMat = mat(0xfbbf24, 0xb45309, 0.2, 98, true);
+      const neonPrimary = solidGlowMat(def.glow);
       const neonCyanMat = solidGlowMat(0x22d3ee);
 
-      // Sculpted obsidian-violet core fuselage + armored spine
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.54, 4.15), obsidianMat);
-      body.position.set(0, 0, 0.05);
+      // Multi-deck sculpted fuselage + raised armored reactor spine + lower keel
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.56, 4.4), primaryArmor);
+      body.position.set(0, 0, 0.1);
       root.add(body);
 
-      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 3.0), royalGoldMat);
-      spine.position.set(0, 0.34, 0.32);
+      const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 3.45), obsidianMat);
+      upperDeck.position.set(0, 0.34, 0.28);
+      root.add(upperDeck);
+
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 3.15), royalGoldMat);
+      spine.position.set(0, 0.48, 0.42);
       root.add(spine);
 
-      // Razor spearhead prow + forward golden lance tip
-      const prow = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.35, 8), obsidianMat);
+      const keel = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 3.1), obsidianMat);
+      keel.position.set(0, -0.34, 0.22);
+      root.add(keel);
+
+      // Sleek forward spearhead prow + split twin rail-mandibles + golden hyper-lance
+      const prow = new THREE.Mesh(new THREE.ConeGeometry(0.72, 2.55, 8), primaryArmor);
       prow.rotation.x = -Math.PI / 2;
-      prow.scale.set(1.08, 1, 0.52);
-      prow.position.set(0, -0.02, -3.05);
+      prow.scale.set(1.12, 1, 0.5);
+      prow.position.set(0, -0.02, -3.22);
       root.add(prow);
 
-      const lanceTip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.05, 8), royalGoldMat);
+      const lanceTip = new THREE.Mesh(new THREE.ConeGeometry(0.15, 1.35, 8), royalGoldMat);
       lanceTip.rotation.x = -Math.PI / 2;
-      lanceTip.position.set(0, -0.02, -4.4);
+      lanceTip.position.set(0, -0.02, -4.82);
       root.add(lanceTip);
 
-      // Iconic X-Wing Silhouette (upper + lower swept delta wings forming an unmistakable "X"!)
+      // Iconic Quad-Delta X-Wings, forward canards, twin angled stealth tail fins & 4 coiled rail-cannons!
       [-1, 1].forEach((side) => {
-        // Forward needle canards
-        const canard = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.1, 0.56), royalGoldMat);
-        canard.position.set(side * 0.92, -0.05, -2.05);
-        canard.rotation.y = side * -0.42;
-        root.add(canard);
+        // Split forward hyper-mandibles flanking the lance
+        const mandible = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 2.15), obsidianMat);
+        mandible.position.set(side * 0.62, -0.06, -2.55);
+        mandible.rotation.y = side * -0.1;
+        root.add(mandible);
+        const mGlow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 1.95), neonPrimary);
+        mGlow.position.set(side * 0.62, 0.05, -2.55);
+        mGlow.rotation.y = side * -0.1;
+        root.add(mGlow);
 
-        const canardEdge = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.06, 0.09), neonCyanMat);
-        canardEdge.position.set(side * 0.95, -0.04, -2.3);
-        canardEdge.rotation.y = side * -0.42;
+        // Swept forward razor canards
+        const canard = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.1, 0.6), royalGoldMat);
+        canard.position.set(side * 1.05, -0.04, -2.02);
+        canard.rotation.y = side * -0.44;
+        root.add(canard);
+        const canardEdge = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 0.1), neonCyanMat);
+        canardEdge.position.set(side * 1.08, -0.03, -2.28);
+        canardEdge.rotation.y = side * -0.44;
         root.add(canardEdge);
 
-        // Upper X-wing blade (angled upward)
-        const uWing = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.13, 1.48), obsidianMat);
-        uWing.position.set(side * 1.62, 0.68, 0.35);
-        uWing.rotation.z = side * 0.38;
+        // Side armored intake nacelles
+        const nacelle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 2.85), obsidianMat);
+        nacelle.position.set(side * 0.96, 0.02, 0.55);
+        root.add(nacelle);
+        const nacTrim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 2.45), royalGoldMat);
+        nacTrim.position.set(side * 0.96, 0.25, 0.52);
+        root.add(nacTrim);
+
+        // Upper X-Wing main blade + secondary inner fin
+        const uWing = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.14, 1.56), primaryArmor);
+        uWing.position.set(side * 1.82, 0.72, 0.35);
+        uWing.rotation.z = side * 0.36;
         uWing.rotation.y = side * -0.26;
         root.add(uWing);
 
-        const uTrim = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.07, 0.16), neonMagMat);
-        uTrim.position.set(side * 1.62, 0.72, -0.32);
-        uTrim.rotation.z = side * 0.38;
+        const uTrim = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.08, 0.18), neonPrimary);
+        uTrim.position.set(side * 1.82, 0.76, -0.36);
+        uTrim.rotation.z = side * 0.36;
         uTrim.rotation.y = side * -0.26;
         root.add(uTrim);
 
-        const uTipPod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.35, 10), royalGoldMat);
-        uTipPod.rotation.x = Math.PI / 2;
-        uTipPod.position.set(side * 2.75, 1.18, 0.25);
-        root.add(uTipPod);
-        addNavLight(root, navLights, side * 2.75, 1.18, -0.98, 0x22d3ee, 0.1);
+        const uInner = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.11, 0.72), secondaryArmor);
+        uInner.position.set(side * 1.52, 0.78, 1.15);
+        uInner.rotation.z = side * 0.36;
+        root.add(uInner);
 
-        // Lower X-wing blade (angled downward)
-        const lWing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.13, 1.42), obsidianMat);
-        lWing.position.set(side * 1.54, -0.58, 0.42);
-        lWing.rotation.z = side * -0.38;
+        // Heavy upper wingtip rail-cannon with twin golden coil collars
+        const uTipPod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 2.75, 10), obsidianMat);
+        uTipPod.rotation.x = Math.PI / 2;
+        uTipPod.position.set(side * 3.12, 1.24, 0.2);
+        root.add(uTipPod);
+        [-0.35, -0.85].forEach((cz) => {
+          const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 10), royalGoldMat);
+          coil.rotation.x = Math.PI / 2;
+          coil.position.set(side * 3.12, 1.24, cz);
+          root.add(coil);
+        });
+        addNavLight(root, navLights, side * 3.12, 1.24, -1.24, 0x22d3ee, 0.11);
+
+        // Lower X-Wing blade + edge vein
+        const lWing = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.14, 1.48), primaryArmor);
+        lWing.position.set(side * 1.72, -0.62, 0.42);
+        lWing.rotation.z = side * -0.36;
         lWing.rotation.y = side * -0.24;
         root.add(lWing);
 
-        const lTrim = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.07, 0.15), neonCyanMat);
-        lTrim.position.set(side * 1.54, -0.62, -0.22);
-        lTrim.rotation.z = side * -0.38;
+        const lTrim = new THREE.Mesh(new THREE.BoxGeometry(2.78, 0.08, 0.16), neonCyanMat);
+        lTrim.position.set(side * 1.72, -0.66, -0.26);
+        lTrim.rotation.z = side * -0.36;
         lTrim.rotation.y = side * -0.24;
         root.add(lTrim);
 
-        const lTipPod = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 2.15, 10), royalGoldMat);
+        // Heavy lower wingtip rail-cannon with golden coil collar
+        const lTipPod = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 2.45, 10), obsidianMat);
         lTipPod.rotation.x = Math.PI / 2;
-        lTipPod.position.set(side * 2.6, -1.04, 0.32);
+        lTipPod.position.set(side * 2.92, -1.12, 0.28);
         root.add(lTipPod);
-        addNavLight(root, navLights, side * 2.6, -1.04, -0.82, 0xe879f9, 0.095);
+        const lCoil = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.14, 10), royalGoldMat);
+        lCoil.rotation.x = Math.PI / 2;
+        lCoil.position.set(side * 2.92, -1.12, -0.58);
+        root.add(lCoil);
+        addNavLight(root, navLights, side * 2.92, -1.12, -0.98, def.glow, 0.1);
 
-        // Wing root reactor struts
-        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.38, 1.2), royalGoldMat);
-        strut.position.set(side * 0.88, 0.04, 0.72);
+        // Twin angled stealth tail crown fins!
+        const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.28, 1.62), royalGoldMat);
+        tailFin.position.set(side * 0.62, 0.92, 1.38);
+        tailFin.rotation.z = side * -0.26;
+        root.add(tailFin);
+        const finEdge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.18, 0.14), neonPrimary);
+        finEdge.position.set(side * 0.62, 0.94, 0.6);
+        finEdge.rotation.z = side * -0.26;
+        root.add(finEdge);
+
+        // Wing-root gold structural struts
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.48, 1.15), royalGoldMat);
+        strut.position.set(side * 0.92, 0.04, 0.72);
         root.add(strut);
       });
 
-      // Counter-rotating Singularity Arc Halo Rings behind the fuselage!
+      // Triple counter-rotating Singularity Gyro Halo Rings + radiant reactor core crystal!
       const ringA = new THREE.Mesh(
-        new THREE.TorusGeometry(1.18, 0.055, 8, 32),
-        new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.TorusGeometry(1.24, 0.058, 8, 36),
+        new THREE.MeshBasicMaterial({ color: def.glow, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
       );
-      ringA.position.set(0, 0.05, 1.48);
+      ringA.position.set(0, 0.04, 1.62);
       root.add(ringA);
-      spinners.push({ mesh: ringA, axis: 'z', speed: 2.2 });
+      spinners.push({ mesh: ringA, axis: 'z', speed: 2.3 });
 
       const ringB = new THREE.Mesh(
-        new THREE.TorusGeometry(1.48, 0.04, 8, 32),
-        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.TorusGeometry(1.58, 0.042, 8, 36),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })
       );
-      ringB.position.set(0, 0.05, 1.56);
+      ringB.position.set(0, 0.04, 1.72);
       root.add(ringB);
-      spinners.push({ mesh: ringB, axis: 'z', speed: -1.6 });
+      spinners.push({ mesh: ringB, axis: 'z', speed: -1.7 });
 
-      // Dorsal crown fin + radiant arc core
-      const crown = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.05, 1.38), royalGoldMat);
-      crown.position.set(0, 0.76, 1.12);
-      root.add(crown);
-      const coreGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), neonCyanMat);
-      coreGlow.position.set(0, 0.44, -0.18);
+      const ringC = new THREE.Mesh(
+        new THREE.TorusGeometry(1.88, 0.032, 8, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      ringC.position.set(0, 0.04, 1.8);
+      root.add(ringC);
+      spinners.push({ mesh: ringC, axis: 'z', speed: 1.15 });
+
+      const coreGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), neonCyanMat);
+      coreGlow.position.set(0, 0.56, -0.25);
       root.add(coreGlow);
 
-      addCockpit(root, { ...def, cockpit: '#0c0224', glow: '#e879f9' }, 0, 0.48, -0.95, 0.88, 0.44, 1.55);
+      addCockpit(root, { ...def, cockpit: '#0b0e1e', glow: def.glow }, 0, 0.52, -1.05, 0.92, 0.46, 1.65);
 
-      // Triple hyper-drive plasma thrusters!
-      addThruster(root, flames, 0, 0, 2.15, 0.42, 2.6, '#e879f9');
-      addThruster(root, flames, -1.02, 0, 1.85, 0.28, 1.92, '#22d3ee');
-      addThruster(root, flames, 1.02, 0, 1.85, 0.28, 1.92, '#22d3ee');
+      // 5-Thruster Hyper-Drive Array (massive center core + 2 inner wing-root + 2 outer boosters!)
+      addThruster(root, flames, 0, 0, 2.3, 0.44, 2.72, def.glow);
+      addThruster(root, flames, -0.96, 0.02, 2.0, 0.28, 1.98, '#22d3ee');
+      addThruster(root, flames, 0.96, 0.02, 2.0, 0.28, 1.98, '#22d3ee');
+      addThruster(root, flames, -1.75, -0.58, 1.48, 0.2, 1.42, '#fde047');
+      addThruster(root, flames, 1.75, -0.58, 1.48, 0.2, 1.42, '#fde047');
 
-      addDorsalBadge(root, def, 0.62, 0.28, 0.92, 0.28);
-      root.scale.set(0.84, 0.84, 0.84);
+      addDorsalBadge(root, def, 0.68, 0.24, 0.96, 0.28);
+      root.scale.set(0.82, 0.82, 0.82);
     }
 
     // Smooth hexagonal energy shield bubble (cached, zero wireframe lines!)

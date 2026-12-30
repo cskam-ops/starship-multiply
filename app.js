@@ -59,8 +59,8 @@
     studentIdInput: document.getElementById('studentIdInput'),
     pwToggleBtn: document.getElementById('pwToggleBtn'),
     loginError: document.getElementById('loginError'),
-    challengeBtn: document.getElementById('challengeBtn'),
     hostMultiplayerBtn: document.getElementById('hostMultiplayerBtn'),
+    joinMultiplayerBtn: document.getElementById('joinMultiplayerBtn'),
     launchBtn: document.getElementById('launchBtn'),
     openBoardBtn: document.getElementById('openBoardBtn'),
     bgmBtnHangar: document.getElementById('bgmBtnHangar'),
@@ -134,6 +134,12 @@
   let serverPassedShips = {};
   let passedByStudentMap = {};
   let passedState = { passed: {}, passedCount: 0, missing: [2, 3, 4, 5, 6, 7, 8, 9], challengeUnlocked: false };
+  let unlockState = {
+    unlockedMap: { 2: true, 5: true, 3: false, 4: false, 9: false, 6: false, 7: false, 8: false, 10: false },
+    reasonMap: {},
+    tierDone: { 1: false, 2: false, 3: false },
+    challengeUnlocked: false,
+  };
   let activeGameMode = 'classic';
   let verifiedIsTeacher = false;
   let classicShipNum = 2;
@@ -150,7 +156,7 @@
     if (savedMode === 'standard' || savedMode === 'beginner') currentGradeMode = savedMode;
   } catch (e) {}
 
-  // Optional teacher/dev preview flags: ?mode=standard & ?step=31 & ?house=red & ?challenge=1 & ?teacher=1
+  // Optional teacher/dev preview flags: ?mode=standard & ?step=31 & ?house=red & ?challenge=1 & ?teacher=1 & ?pass1=1
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get('mode');
   const urlStep = Number(params.get('step')) || 1;
@@ -158,6 +164,7 @@
   const urlName = (params.get('name') || '').trim();
   const urlChallenge = params.get('challenge') === '1';
   const urlTeacher = params.get('teacher') === '1';
+  const urlPass1 = params.get('pass1') === '1';
   const ARMORY_UI_ORDER = [2, 3, 4, 5, 10, 6, 7, 8, 9]; // Matches 3D Iron Man semi-circle 1:1!
   if (urlMode === 'standard' || urlMode === 'beginner') {
     currentGradeMode = urlMode;
@@ -283,35 +290,53 @@
     el.hudScreen.classList.toggle('active', name === 'playing');
   }
 
-  function isChallengeUnlocked() {
-    return Boolean(urlChallenge || verifiedIsTeacher || passedState.challengeUnlocked);
+  function isShipUnlocked(shipNum) {
+    if (verifiedIsTeacher || urlChallenge) return true;
+    return Boolean(unlockState && unlockState.unlockedMap && unlockState.unlockedMap[shipNum]);
   }
 
-  function updateChallengeButton() {
-    const unlocked = isChallengeUnlocked();
-    engine.setChallengeUnlocked(unlocked);
+  function isChallengeUnlocked() {
+    return isShipUnlocked(10);
+  }
+
+  function updateLaunchControls() {
+    const unlocked = isShipUnlocked(currentShipNum);
     if (el.hostMultiplayerBtn) {
       el.hostMultiplayerBtn.style.display = verifiedIsTeacher ? 'inline-flex' : 'none';
     }
-    if (!el.challengeBtn) return;
-    if (unlocked) {
-      el.challengeBtn.className = 'btn btn-challenge unlocked';
-      el.challengeBtn.textContent = '⚡ CHALLENGE (UNIT X) ▶';
-    } else {
-      el.challengeBtn.className = 'btn btn-challenge locked';
-      el.challengeBtn.textContent = `🔒 CHALLENGE (${passedState.passedCount}/8)`;
+    if (el.joinMultiplayerBtn) {
+      el.joinMultiplayerBtn.style.display = verifiedIsTeacher ? 'none' : 'inline-flex';
+    }
+    if (el.launchBtn) {
+      if (unlocked) {
+        el.launchBtn.classList.remove('launch-locked');
+        el.launchBtn.textContent =
+          currentShipNum === 10 ? 'LAUNCH UNIT X ▶' : 'LAUNCH MISSION ▶';
+      } else {
+        el.launchBtn.classList.add('launch-locked');
+        el.launchBtn.textContent = '🔒 LOCKED';
+      }
     }
   }
 
-  function showChallengeLockedModal() {
-    const missingList = passedState.missing.map((n) => `×${n}`).join(', ');
-    setVerifyState(
-      'locked-info',
-      'UNIT X · CHALLENGE LOCKED',
-      `Pass G1 Azure Nebula (10+ correct) on all ships #2–#9 to unlock Omega-X & Purple Void Challenge Mode!\nProgress: ${passedState.passedCount}/8 passed · Still needed: ${missingList || 'None'}`
-    );
+  function updateChallengeButton() {
+    engine.setShipUnlocks(unlockState.unlockedMap, unlockState.reasonMap);
+    updateLaunchControls();
+  }
+
+  function showShipLockedModal(shipNum) {
+    const label = shipNum === 10 ? 'UNIT X · OMEGA-X' : `SHIP #${shipNum}`;
+    const reason =
+      (unlockState.reasonMap && unlockState.reasonMap[shipNum]) ||
+      'Pass earlier star-tier ships (G1 Azure Nebula, 10+ correct) to open this bay!';
+    setVerifyState('locked-info', `${label} LOCKED`, reason);
+    el.verifyIcon.textContent = '🔒';
     el.verifyRetryBtn.style.display = 'none';
     el.verifyCloseBtn.textContent = 'Got It';
+  }
+
+  function showChallengeLockedModal() {
+    showShipLockedModal(10);
   }
 
   function showHostMultiplayerModal() {
@@ -325,6 +350,17 @@
     el.verifyCloseBtn.textContent = 'Got It';
   }
 
+  function showJoinMultiplayerModal() {
+    setVerifyState(
+      'locked-info',
+      'JOIN MULTIPLAYER MISSION',
+      'Student Multiplayer Join Mode is coming soon!\nWhen your teacher hosts a room, enter the room code here to race together.'
+    );
+    el.verifyIcon.textContent = '🤝';
+    el.verifyRetryBtn.style.display = 'none';
+    el.verifyCloseBtn.textContent = 'Got It';
+  }
+
   function renderPilotProfile() {
     pilotRecords = sheet.getPersonalRecordsByShip(cachedScores, verifiedStudentId);
     const sidKey = String(verifiedStudentId || '').trim().toLowerCase();
@@ -334,11 +370,12 @@
       serverPassedShips || {}
     );
     passedState = sheet.computePassedShips(cachedScores, verifiedStudentId, mergedServerPassed);
-    if (verifiedIsTeacher) {
+    if (verifiedIsTeacher || urlChallenge) {
       const allPassed = {};
       for (let s = 2; s <= 9; s++) allPassed[s] = true;
       passedState = { passed: allPassed, passedCount: 8, missing: [], challengeUnlocked: true };
     }
+    unlockState = sheet.computeStarUnlockState(passedState.passed, verifiedIsTeacher || urlChallenge);
 
     if (el.pilotIdText) el.pilotIdText.textContent = verifiedStudentId || '—';
     if (el.pilotNameText) {
@@ -388,30 +425,43 @@
 
   function updateShipCardRecords() {
     if (!el.shipGrid) return;
-    const unlocked = isChallengeUnlocked();
     el.shipGrid.querySelectorAll('.ship-chip').forEach((btn) => {
       const sNum = Number(btn.dataset.ship);
+      const unlocked = isShipUnlocked(sNum);
+      btn.classList.toggle('tier-locked', !unlocked);
+
       if (sNum === 10) {
         btn.classList.toggle('locked-x', !unlocked);
         btn.classList.toggle('passed', unlocked);
         const pbEl = btn.querySelector('.ship-pb');
         if (pbEl) {
-          if (pilotRecords.challengeBest) {
+          if (!unlocked) {
+            pbEl.className = 'ship-pb new';
+            pbEl.textContent = 'LOCKED';
+          } else if (pilotRecords.challengeBest) {
             pbEl.className = 'ship-pb best';
             pbEl.textContent = `★ ${Number(pilotRecords.challengeBest.score).toLocaleString()}`;
           } else {
-            pbEl.className = unlocked ? 'ship-pb best' : 'ship-pb new';
-            pbEl.textContent = unlocked ? 'READY' : 'LOCKED';
+            pbEl.className = 'ship-pb best';
+            pbEl.textContent = 'CHALLENGE';
           }
         }
         return;
       }
+
       const rec = pilotRecords.byShip[sNum];
-      const isPassed = Boolean(unlocked || (passedState.passed && passedState.passed[sNum]));
-      btn.classList.toggle('passed', isPassed);
+      const isPassed = Boolean(verifiedIsTeacher || (passedState.passed && passedState.passed[sNum]));
+      btn.classList.toggle('passed', unlocked && isPassed);
       const pbEl = btn.querySelector('.ship-pb');
       const gateEl = btn.querySelector('.ship-gate-tag');
-      if (rec) {
+      if (!unlocked) {
+        btn.classList.remove('played');
+        if (pbEl) {
+          pbEl.className = 'ship-pb new';
+          pbEl.textContent = 'LOCKED';
+        }
+        if (gateEl) gateEl.textContent = '';
+      } else if (rec) {
         btn.classList.add('played');
         if (pbEl) {
           pbEl.className = 'ship-pb best';
@@ -434,15 +484,25 @@
 
   function updateSelectedShipPb() {
     if (!el.shipPbBadge) return;
+    const unlocked = isShipUnlocked(currentShipNum);
+    if (!unlocked) {
+      el.shipPbBadge.className = 'ship-pb-pill locked-tip';
+      el.shipPbBadge.textContent = `🔒 ${(unlockState.reasonMap && unlockState.reasonMap[currentShipNum]) || 'Locked'}`;
+      if (el.gradeCheckBadge) {
+        el.gradeCheckBadge.textContent = `🔒 ${(unlockState.reasonMap && unlockState.reasonMap[currentShipNum]) || 'Pass earlier tier to unlock'}`;
+      }
+      return;
+    }
+
     if (currentShipNum === 10) {
-      if (isChallengeUnlocked()) {
-        el.shipPbBadge.className = 'ship-pb-pill has-pb';
-        el.shipPbBadge.textContent = pilotRecords.challengeBest
-          ? `★ Best: ${Number(pilotRecords.challengeBest.score).toLocaleString()}`
-          : '⚡ Challenge Unlocked';
-      } else {
-        el.shipPbBadge.className = 'ship-pb-pill';
-        el.shipPbBadge.textContent = `🔒 Locked (${passedState.passedCount}/8 Passed)`;
+      el.shipPbBadge.className = 'ship-pb-pill has-pb';
+      el.shipPbBadge.textContent = pilotRecords.challengeBest
+        ? `★ Best: ${Number(pilotRecords.challengeBest.score).toLocaleString()}`
+        : '⚡ Challenge Mode Ready';
+      if (el.gradeCheckBadge) {
+        el.gradeCheckBadge.textContent = verifiedIsTeacher
+          ? 'Teacher Mode · Unit X Challenge Ready · Score not ranked'
+          : 'Unit X selected · Launching Purple Void Challenge Mode!';
       }
       return;
     }
@@ -453,6 +513,11 @@
     } else {
       el.shipPbBadge.className = 'ship-pb-pill';
       el.shipPbBadge.textContent = 'First Mission';
+    }
+    if (el.gradeCheckBadge) {
+      el.gradeCheckBadge.textContent = verifiedIsTeacher
+        ? 'Teacher Mode · All Ships & Unit X Unlocked · Score not ranked'
+        : `Ready for launch · Select a ship (pick Unit X for Challenge Mode!)`;
     }
   }
 
@@ -578,8 +643,13 @@
   }
 
   function applyHouseColorToEngine(houseRaw) {
-    verifiedHouse = String(houseRaw || '').trim();
-    verifiedHouseTheme = sheet.resolveHouse(verifiedHouse);
+    if (houseRaw === '__TEACHER_PURPLE__' || verifiedIsTeacher) {
+      verifiedHouse = 'Purple';
+      verifiedHouseTheme = sheet.TEACHER_THEME || sheet.resolveHouse('purple');
+    } else {
+      verifiedHouse = String(houseRaw || '').trim();
+      verifiedHouseTheme = sheet.resolveHouse(verifiedHouse);
+    }
     engine.setHouseColor(verifiedHouseTheme);
     updateShipCardColors();
     selectShip(currentShipNum);
@@ -674,6 +744,7 @@
       btn.classList.toggle('selected', Number(btn.dataset.ship) === num);
     });
     updateSelectedShipPb();
+    updateLaunchControls();
     renderHomeBoard();
   }
 
@@ -929,28 +1000,43 @@
     setTimeout(() => el.studentIdInput.focus(), 180);
   }
 
-  function beginGameplay(gameMode) {
+  function beginGameplay(gameMode, skipTakeoff) {
     if (!verifiedStudentId && !urlMode) {
       showScreen('login');
       return;
     }
     const targetMode = gameMode === 'challenge' || currentShipNum === 10 ? 'challenge' : 'classic';
-    if (targetMode === 'challenge' && !isChallengeUnlocked()) {
-      showChallengeLockedModal();
+    const checkNum = targetMode === 'challenge' ? 10 : currentShipNum;
+    if (!isShipUnlocked(checkNum)) {
+      showShipLockedModal(checkNum);
       return;
     }
-    activeGameMode = targetMode;
-    el.gameOverModal.classList.remove('active');
-    el.boardModal.classList.remove('active');
-    hideVerifyOverlay();
-    showScreen('playing');
-    if (el.controlHint) {
-      el.controlHint.classList.remove('fade-out');
-      clearTimeout(window.__starwarpHintTimer);
-      window.__starwarpHintTimer = setTimeout(() => el.controlHint.classList.add('fade-out'), 5000);
+
+    const startNow = () => {
+      activeGameMode = targetMode;
+      el.hangarScreen.classList.remove('launching');
+      el.gameOverModal.classList.remove('active');
+      el.boardModal.classList.remove('active');
+      hideVerifyOverlay();
+      showScreen('playing');
+      if (el.controlHint) {
+        el.controlHint.classList.remove('fade-out');
+        clearTimeout(window.__starwarpHintTimer);
+        window.__starwarpHintTimer = setTimeout(() => el.controlHint.classList.add('fade-out'), 5000);
+      }
+      engine.startGame(urlStep, activeGameMode);
+    };
+
+    if (!skipTakeoff && engine.mode === 'hangar' && el.hangarScreen.classList.contains('active')) {
+      el.gameOverModal.classList.remove('active');
+      el.boardModal.classList.remove('active');
+      hideVerifyOverlay();
+      el.hangarScreen.classList.add('launching');
+      engine.triggerTakeoff(checkNum, startNow);
+    } else {
+      audio.playLaunch();
+      startNow();
     }
-    audio.playLaunch();
-    engine.startGame(urlStep, activeGameMode);
   }
 
   async function handlePilotLogin() {
@@ -971,8 +1057,12 @@
       verifiedStudentName = urlName || (urlTeacher ? 'Jimmy Kam' : 'Alexander Christopher Wong');
       verifiedClassValue = urlTeacher ? '7A1' : urlMode === 'standard' ? '6C14' : '2A22';
       serverPassedShips =
-        urlChallenge || urlTeacher ? { 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true } : {};
-      applyHouseColorToEngine(urlTeacher ? '' : urlHouse || 'red');
+        urlChallenge || urlTeacher
+          ? { 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true }
+          : urlPass1
+            ? { 2: true, 5: true }
+            : {};
+      applyHouseColorToEngine(urlTeacher ? '__TEACHER_PURPLE__' : urlHouse || 'red');
       setGradeMode(
         urlMode,
         urlTeacher ? 'Teacher' : urlMode === 'standard' ? 'P4–P6' : 'P1–P3',
@@ -1047,7 +1137,7 @@
       return;
     }
 
-    // Verified! Detect Teacher accounts ("Teacher1", "Teacher2", etc.)
+    // Verified! Detect Teacher accounts ("Teacher1", "Teacher2", etc.) -> Purple theme!
     verifiedStudentId = res.studentId || '';
     verifiedStudentName = res.studentName || '';
     verifiedClassValue = res.classValue || '';
@@ -1055,11 +1145,11 @@
     serverPassedShips = verifiedIsTeacher
       ? { 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true }
       : res.passedShips || {};
-    applyHouseColorToEngine(verifiedIsTeacher ? '' : res.house || '');
+    applyHouseColorToEngine(verifiedIsTeacher ? '__TEACHER_PURPLE__' : res.house || '');
     const modeName = verifiedIsTeacher ? 'Teacher Mode' : res.mode === 'standard' ? 'Standard Mode' : 'Beginner Mode';
     const clsPart = verifiedClassValue ? ` (${verifiedClassValue})` : '';
     const gLabel = verifiedIsTeacher ? 'Teacher' : res.grade ? `P${res.grade}` : res.mode === 'standard' ? 'P4–P6' : 'P1–P3';
-    const housePart = verifiedIsTeacher ? ' · All Levels Unlocked' : verifiedHouseTheme ? ` · ${verifiedHouseTheme.label} House` : '';
+    const housePart = verifiedIsTeacher ? ' · Purple Armory' : verifiedHouseTheme ? ` · ${verifiedHouseTheme.label} House` : '';
     setGradeMode(
       verifiedIsTeacher ? 'standard' : res.mode,
       gLabel,
@@ -1280,16 +1370,11 @@
       });
     }
 
-    if (el.challengeBtn) {
-      el.challengeBtn.addEventListener('click', () => {
+    if (el.joinMultiplayerBtn) {
+      el.joinMultiplayerBtn.addEventListener('click', () => {
         audio.unlock();
         audio.playTap();
-        selectShip(10);
-        if (isChallengeUnlocked()) {
-          beginGameplay('challenge');
-        } else {
-          showChallengeLockedModal();
-        }
+        showJoinMultiplayerModal();
       });
     }
 

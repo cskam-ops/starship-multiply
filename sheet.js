@@ -63,6 +63,89 @@
     },
   };
 
+  // Dedicated Royal Purple theme for Teacher accounts (not part of 4-house totals!)
+  const TEACHER_THEME = {
+    key: 'purple',
+    label: 'Purple',
+    bg: '#581c87',
+    uiColor: '#d8b4fe',
+    text: '#ffffff',
+    textShadow: '0 1px 2px rgba(0, 0, 0, 0.45)',
+    primary: '#6d28d9',
+    secondary: '#e879f9',
+    accent: '#fef08a',
+    glow: '#c084fc',
+    cockpit: '#1e0538',
+  };
+
+  const SHIP_TIER_MAP = {
+    2: 1, 5: 1,
+    3: 2, 4: 2, 9: 2,
+    6: 3, 7: 3, 8: 3,
+    10: 4, // Ultimate Challenge Ship Omega-X
+  };
+
+  function joinNums(nums) {
+    if (!nums.length) return '';
+    const labels = nums.map((n) => `×${n}`);
+    if (labels.length === 1) return labels[0];
+    if (labels.length === 2) return `${labels[0]} & ${labels[1]}`;
+    return `${labels.slice(0, -1).join(', ')} & ${labels[labels.length - 1]}`;
+  }
+
+  /**
+   * Star-tier unlock progression:
+   * - 1★ (#2, #5): always unlocked
+   * - 2★ (#3, #4, #9): requires passing ALL 1★ (#2, #5)
+   * - 3★ (#6, #7, #8): requires passing ALL 1★ & 2★
+   * - Unit X / Challenge (10): requires passing ALL 1★, 2★ & 3★
+   * Teachers automatically unlock every ship & Unit X.
+   */
+  function computeStarUnlockState(passedMap, isTeacher) {
+    const p = passedMap || {};
+    const unlockedMap = {};
+    const reasonMap = {};
+
+    const t1 = [2, 5];
+    const t2 = [3, 4, 9];
+    const t3 = [6, 7, 8];
+
+    const missing1 = t1.filter((n) => !p[n]);
+    const missing2 = t2.filter((n) => !p[n]);
+    const missing3 = t3.filter((n) => !p[n]);
+
+    const t1Done = isTeacher || missing1.length === 0;
+    const t2Done = isTeacher || (t1Done && missing2.length === 0);
+    const t3Done = isTeacher || (t2Done && missing3.length === 0);
+
+    t1.forEach((n) => {
+      unlockedMap[n] = true;
+      reasonMap[n] = '';
+    });
+    t2.forEach((n) => {
+      unlockedMap[n] = t1Done;
+      reasonMap[n] = t1Done ? '' : `Unlock by passing 1★ (${joinNums(missing1)})`;
+    });
+    t3.forEach((n) => {
+      unlockedMap[n] = t2Done;
+      reasonMap[n] = t2Done
+        ? ''
+        : missing1.length > 0
+          ? `Unlock by passing 1★ (${joinNums(missing1)}) then 2★`
+          : `Unlock by passing 2★ (${joinNums(missing2)})`;
+    });
+    unlockedMap[10] = t3Done;
+    reasonMap[10] = t3Done
+      ? ''
+      : missing1.length > 0
+        ? `Unlock by passing 1★, 2★ & 3★ ships`
+        : missing2.length > 0
+          ? `Unlock by passing 2★ (${joinNums(missing2)}) then 3★`
+          : `Unlock by passing 3★ (${joinNums(missing3)})`;
+
+    return { unlockedMap, reasonMap, tierDone: { 1: t1Done, 2: t2Done, 3: t3Done }, challengeUnlocked: t3Done };
+  }
+
   function adjustHex(hex, factor) {
     const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '').trim());
     if (!m) return hex;
@@ -471,6 +554,9 @@
   window.STARWARP_SHEET = {
     CHALLENGE_SHIP_ID,
     isTeacherId,
+    TEACHER_THEME,
+    SHIP_TIER_MAP,
+    computeStarUnlockState,
     HOUSE_ORDER,
     HOUSE_PALETTE,
     resolveHouse,
