@@ -385,7 +385,7 @@
       return {
         ok: true,
         source: 'local',
-        message: 'Saved locally (Google Sheet Web App URL not configured yet).',
+        message: 'Saved locally (Command uplink offline).',
       };
     }
 
@@ -400,13 +400,13 @@
       return {
         ok: data && data.ok !== false,
         source: 'sheet',
-        message: 'Synced to Google Sheet!',
+        message: 'Synced to Starfleet Leaderboard!',
       };
     } catch (err) {
       return {
         ok: false,
         source: 'local',
-        message: 'Saved on this iPad (Sheet sync failed: ' + (err.message || 'network') + ').',
+        message: 'Saved on this iPad (Sync pending: ' + (err.message || 'network') + ').',
       };
     }
   }
@@ -446,7 +446,7 @@
         return {
           ok: false,
           source: 'local',
-          error: err.message || 'Unable to load Google Sheet',
+          error: err.message || 'Unable to reach Starfleet Command',
           scores: filterNum ? fallback.filter((r) => r.ship === filterNum) : fallback,
           houseTotals: computeHouseTotals(fallback),
           passedByStudent: {},

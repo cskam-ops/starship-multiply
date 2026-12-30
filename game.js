@@ -1760,20 +1760,6 @@
           rimRing.add(bulb);
         }
         ug.add(rimRing);
-        const beamGlow = new THREE.Mesh(
-          new THREE.ConeGeometry(1.5, 4.2, 14, 1, true),
-          new THREE.MeshBasicMaterial({
-            color: 0x38bdf8,
-            transparent: true,
-            opacity: 0.2,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-            fog: false,
-          })
-        );
-        beamGlow.position.y = -2.4;
-        ug.add(beamGlow);
         ug.visible = false;
         this.scene.add(ug);
         this.ufos.push({
@@ -2132,60 +2118,118 @@
         return tex;
       };
 
-      // Heavy industrial ribbed Iron Blast Gate shutter texture for locked bays!
+      // Forged wrought-iron barred gate texture for locked bays (vertical bars + riveted crossbeams)
       const makeIronGateTex = (glyph) => {
         const c = document.createElement('canvas');
         c.width = 256;
         c.height = 320;
         const ctx = c.getContext('2d');
-        ctx.fillStyle = '#1e2533';
+
+        // Deep dark recessed bay interior behind the iron bars
+        const bg = ctx.createLinearGradient(0, 0, 0, 320);
+        bg.addColorStop(0, '#050811');
+        bg.addColorStop(0.55, '#0b101d');
+        bg.addColorStop(1, '#04060c');
+        ctx.fillStyle = bg;
         ctx.fillRect(0, 0, 256, 320);
-        // Horizontal heavy steel shutter ribs
-        for (let y = 0; y < 320; y += 22) {
-          const rg = ctx.createLinearGradient(0, y, 0, y + 22);
-          rg.addColorStop(0, '#3a465c');
-          rg.addColorStop(0.25, '#252e3f');
-          rg.addColorStop(0.82, '#141a26');
-          rg.addColorStop(1, '#0b0f18');
-          ctx.fillStyle = rg;
-          ctx.fillRect(0, y, 256, 22);
-        }
-        // Subtle vertical reinforcement struts + rivets
-        [24, 224].forEach((sx) => {
-          ctx.fillStyle = '#2d3748';
-          ctx.fillRect(sx, 0, 10, 320);
+
+        // Subtle arched silhouette behind bars for realistic hangar depth
+        const glow = ctx.createRadialGradient(128, 155, 16, 128, 155, 120);
+        glow.addColorStop(0, 'rgba(56, 82, 122, 0.22)');
+        glow.addColorStop(1, 'rgba(5, 8, 17, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 256, 320);
+
+        // Heavy vertical wrought-iron bars with cylindrical metallic shading
+        const barXs = [26, 56, 86, 116, 140, 170, 200, 230];
+        barXs.forEach((bx) => {
+          // Drop shadow behind bar
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+          ctx.fillRect(bx - 5, 16, 16, 288);
+          // Cylindrical steel gradient
+          const grad = ctx.createLinearGradient(bx - 6, 0, bx + 6, 0);
+          grad.addColorStop(0, '#141a24');
+          grad.addColorStop(0.28, '#526074');
+          grad.addColorStop(0.5, '#7c8ba1');
+          grad.addColorStop(0.75, '#2b3545');
+          grad.addColorStop(1, '#0f141e');
+          ctx.fillStyle = grad;
+          ctx.fillRect(bx - 6, 14, 12, 292);
+          // Decorative iron bar collars where bars meet crossbeams
+          [62, 154, 248].forEach((cy) => {
+            ctx.fillStyle = '#3c485b';
+            ctx.fillRect(bx - 8, cy - 3, 16, 6);
+          });
         });
-        // Yellow/black diagonal hazard lock bar across middle
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 134, 256, 52);
-        ctx.clip();
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(0, 134, 256, 52);
-        ctx.fillStyle = '#f59e0b';
-        for (let x = -40; x < 300; x += 28) {
-          ctx.beginPath();
-          ctx.moveTo(x, 186);
-          ctx.lineTo(x + 14, 186);
-          ctx.lineTo(x + 34, 134);
-          ctx.lineTo(x + 20, 134);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.restore();
-        // Central dark armored lock plate showing bay glyph + LOCKED
-        ctx.fillStyle = 'rgba(8, 12, 24, 0.96)';
-        ctx.fillRect(58, 108, 140, 104);
-        ctx.strokeStyle = '#fbbf24';
+
+        // Heavy horizontal riveted iron crossbeams (top, center, bottom)
+        const drawBeam = (by, bh) => {
+          const bg2 = ctx.createLinearGradient(0, by, 0, by + bh);
+          bg2.addColorStop(0, '#64748b');
+          bg2.addColorStop(0.22, '#334155');
+          bg2.addColorStop(0.78, '#1b2432');
+          bg2.addColorStop(1, '#0a0f18');
+          ctx.fillStyle = bg2;
+          ctx.fillRect(0, by, 256, bh);
+          ctx.strokeStyle = '#070b12';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(0, by, 256, bh);
+          // Steel rivets across each bar intersection
+          barXs.forEach((bx) => {
+            ctx.beginPath();
+            ctx.arc(bx, by + bh * 0.5, 3, 0, Math.PI * 2);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(bx + 1, by + bh * 0.5 + 1, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = '#1e293b';
+            ctx.fill();
+          });
+        };
+        drawBeam(0, 18);
+        drawBeam(52, 20);
+        drawBeam(144, 20);
+        drawBeam(238, 20);
+        drawBeam(302, 18);
+
+        // Heavy side perimeter steel posts
+        [0, 240].forEach((sx) => {
+          const sg = ctx.createLinearGradient(sx, 0, sx + 16, 0);
+          sg.addColorStop(0, '#111827');
+          sg.addColorStop(0.45, '#475569');
+          sg.addColorStop(1, '#0b1019');
+          ctx.fillStyle = sg;
+          ctx.fillRect(sx, 0, 16, 320);
+        });
+
+        // Clean riveted dark-iron central padlock shield
+        const px = 62;
+        const py = 104;
+        const pw = 132;
+        const ph = 108;
+        ctx.fillStyle = 'rgba(2, 6, 16, 0.96)';
+        ctx.fillRect(px, py, pw, ph);
+        ctx.strokeStyle = '#94a3b8';
         ctx.lineWidth = 4;
-        ctx.strokeRect(58, 108, 140, 104);
+        ctx.strokeRect(px, py, pw, ph);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(px + 5, py + 5, pw - 10, ph - 10);
+        // Corner bolts on shield
+        [[px + 10, py + 10], [px + pw - 10, py + 10], [px + 10, py + ph - 10], [px + pw - 10, py + ph - 10]].forEach(([rx, ry]) => {
+          ctx.beginPath();
+          ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fill();
+        });
+
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = '900 44px "Arial Black", Arial, sans-serif';
-        ctx.fillStyle = '#fef08a';
-        ctx.fillText(String(glyph), 128, 146);
-        ctx.font = '900 18px "Arial", sans-serif';
-        ctx.fillStyle = '#fda4af';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(String(glyph), 128, 144);
+        ctx.font = '900 17px "Arial", sans-serif';
+        ctx.fillStyle = '#fbbf24';
         ctx.fillText('🔒 LOCKED', 128, 186);
 
         const tex = new THREE.CanvasTexture(c);
@@ -3094,7 +3138,8 @@
       if (this.divePortal) this.divePortal.group.visible = false;
       this.diveState = { active: false, timer: 0, duration: 0.62 };
       this.miniWarp = 0;
-      this.ufoSpawnTimer = 2.6;
+      this.ufoSpawnTimer = 14 + Math.random() * 12;
+      this.pendingChallengeQ = null;
       if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
 
       this.lives = cfg.MAX_LIVES || 3;
@@ -3132,7 +3177,11 @@
       this.camera.fov = 50;
       this.camera.updateProjectionMatrix();
 
-      audio.startBgm();
+      if (this.gameMode === 'challenge' && audio.startChallengeBgm) {
+        audio.startChallengeBgm();
+      } else {
+        audio.startBgm();
+      }
       this._emitHud();
     }
 
@@ -3398,7 +3447,8 @@
       let base = this.selectedShipNum;
       let target = base * this.step;
       if (this.gameMode === 'challenge') {
-        const q = pickChallengeQuestion(this.step);
+        const q = this.pendingChallengeQ || pickChallengeQuestion(this.step);
+        this.pendingChallengeQ = null;
         this.challengeA = q.a;
         this.challengeB = q.b;
         base = q.a;
@@ -3484,6 +3534,7 @@
       this.waveGroup.add(waveHolder);
       this.activeWave = { holder: waveHolder, portals, target, correctLane, resolved: false };
       this._spawnMeteorsForWave(correctLane);
+      this._emitHud();
     }
 
     _spawnBurst(x, y, z, colorHex, count, skipShockwave) {
@@ -3776,6 +3827,13 @@
             : `Next multiple was ${target}`;
         if (this._handleShieldLoss(msg)) return;
         this.waveDelay = 0.55;
+      }
+
+      if (isChallenge) {
+        const nextQ = pickChallengeQuestion(this.step);
+        this.pendingChallengeQ = nextQ;
+        this.challengeA = nextQ.a;
+        this.challengeB = nextQ.b;
       }
 
       this._clearWave();
@@ -4319,11 +4377,12 @@
           });
         }
 
-        // Random UFO flybys across the purple sky!
+        // Rare atmospheric UFO flybys across the purple sky (max 1 at a time)
         if (this.mode === 'playing' && this.ufos && this.ufos.length > 0) {
           this.ufoSpawnTimer -= dt;
           if (this.ufoSpawnTimer <= 0) {
-            const idle = this.ufos.find((u) => !u.active);
+            const anyActive = this.ufos.some((u) => u.active);
+            const idle = anyActive ? null : this.ufos[0];
             if (idle) {
               const fromLeft = Math.random() < 0.5;
               const startX = fromLeft ? -58 : 58;
@@ -4339,7 +4398,7 @@
               idle.group.visible = true;
               idle.active = true;
             }
-            this.ufoSpawnTimer = 3.2 + Math.random() * 5.2;
+            this.ufoSpawnTimer = 24 + Math.random() * 18;
           }
           for (const u of this.ufos) {
             if (!u.active) continue;

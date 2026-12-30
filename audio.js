@@ -260,7 +260,7 @@
       });
     }
 
-    /* ---------------- BACKGROUND MUSIC (Ambient Hangar + Energetic Gameplay) ---------------- */
+    /* ---------------- BACKGROUND MUSIC (Ambient Hangar + Energetic Classic + Epic Challenge) ---------------- */
     startHangarBgm() {
       this._startBgmLoop('hangar');
     }
@@ -269,11 +269,21 @@
       this._startBgmLoop('game');
     }
 
+    startChallengeBgm() {
+      this._startBgmLoop('challenge');
+    }
+
     _startBgmLoop(mode) {
       this.unlock();
-      this.bgmMode = mode === 'hangar' ? 'hangar' : 'game';
+      this.bgmMode = mode === 'hangar' ? 'hangar' : mode === 'challenge' ? 'challenge' : 'game';
       if (this.bgmGain && this.ctx) {
-        const target = this.bgmMuted ? 0 : this.bgmMode === 'hangar' ? 0.16 : 0.22;
+        const target = this.bgmMuted
+          ? 0
+          : this.bgmMode === 'hangar'
+            ? 0.16
+            : this.bgmMode === 'challenge'
+              ? 0.24
+              : 0.22;
         this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
       }
       if (this.bgmPlaying) return;
@@ -298,7 +308,7 @@
         ],
       };
 
-      // Sector chord progressions (energetic space synthwave for gameplay)
+      // Sector chord progressions (energetic space synthwave for Classic gameplay)
       const progressions = {
         1: {
           bpm: 122,
@@ -342,6 +352,75 @@
         },
       };
 
+      // Epic cinematic boss-battle score for Purple Void Challenge Mode (S1–S4)
+      // Heavy war-drum ostinato, brassy minor power-chords, soaring heroic lead motif!
+      const challengeProgs = {
+        1: {
+          bpm: 130,
+          bass: [73.42, 73.42, 58.27, 58.27, 65.41, 65.41, 55.0, 55.0], // Dm - Bb - C - A
+          brass: [
+            [146.83, 220.0, 293.66],
+            [116.54, 174.61, 233.08],
+            [130.81, 196.0, 261.63],
+            [110.0, 164.81, 220.0],
+          ],
+          lead: [
+            [587.33, 698.46, 880.0, 698.46, 587.33, 523.25, 587.33, 880.0],
+            [466.16, 587.33, 698.46, 932.33, 698.46, 587.33, 523.25, 698.46],
+            [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 783.99, 1046.5],
+            [440.0, 554.37, 659.25, 880.0, 880.0, 783.99, 659.25, 554.37],
+          ],
+        },
+        2: {
+          bpm: 138,
+          bass: [82.41, 82.41, 65.41, 65.41, 73.42, 73.42, 61.74, 61.74], // Em - C - D - B
+          brass: [
+            [164.81, 246.94, 329.63],
+            [130.81, 196.0, 261.63],
+            [146.83, 220.0, 293.66],
+            [123.47, 185.0, 246.94],
+          ],
+          lead: [
+            [659.25, 783.99, 987.77, 783.99, 659.25, 587.33, 659.25, 987.77],
+            [523.25, 659.25, 783.99, 1046.5, 987.77, 783.99, 659.25, 783.99],
+            [587.33, 739.99, 880.0, 1174.66, 880.0, 739.99, 659.25, 880.0],
+            [493.88, 622.25, 739.99, 987.77, 1234.7, 987.77, 739.99, 622.25],
+          ],
+        },
+        3: {
+          bpm: 146,
+          bass: [73.42, 73.42, 87.31, 87.31, 98.0, 98.0, 110.0, 110.0], // Dm - F - G - A (escalating!)
+          brass: [
+            [146.83, 220.0, 349.23],
+            [174.61, 261.63, 349.23],
+            [196.0, 293.66, 392.0],
+            [220.0, 277.18, 329.63],
+          ],
+          lead: [
+            [587.33, 880.0, 1174.66, 1046.5, 880.0, 698.46, 880.0, 1174.66],
+            [698.46, 880.0, 1046.5, 1396.91, 1174.66, 1046.5, 880.0, 1046.5],
+            [783.99, 987.77, 1174.66, 1567.98, 1396.91, 1174.66, 987.77, 1174.66],
+            [880.0, 1108.73, 1318.5, 1760.0, 1318.5, 1108.73, 880.0, 1108.73],
+          ],
+        },
+        4: {
+          bpm: 154,
+          bass: [65.41, 65.41, 77.78, 77.78, 87.31, 87.31, 98.0, 98.0], // Cm - Eb - Fm - G (final boss!)
+          brass: [
+            [130.81, 196.0, 311.13],
+            [155.56, 233.08, 311.13],
+            [174.61, 261.63, 349.23],
+            [196.0, 246.94, 293.66],
+          ],
+          lead: [
+            [523.25, 783.99, 1046.5, 1244.51, 1046.5, 783.99, 932.33, 1046.5],
+            [622.25, 932.33, 1244.51, 1567.98, 1244.51, 1046.5, 932.33, 1244.51],
+            [698.46, 1046.5, 1396.91, 1567.98, 1396.91, 1244.51, 1046.5, 1396.91],
+            [783.99, 987.77, 1174.66, 1567.98, 1479.98, 1174.66, 987.77, 1567.98],
+          ],
+        },
+      };
+
       const scheduleNext = () => {
         if (!this.bgmPlaying) return;
 
@@ -366,6 +445,53 @@
               this._osc(note, note * 1.002, 0.52, 'triangle', 0.085, 0, this.bgmGain, true);
             }
           }
+          this.bgmStep++;
+          this.bgmTimer = setTimeout(scheduleNext, stepMs);
+          return;
+        }
+
+        if (this.bgmMode === 'challenge') {
+          const cp = challengeProgs[this.bgmSector] || challengeProgs[1];
+          const stepMs = (60 / cp.bpm / 4) * 1000;
+          const beat = this.bgmStep % 16;
+          const barIdx = Math.floor(this.bgmStep / 16) % 4;
+          const bassNote = cp.bass[Math.floor(this.bgmStep / 8) % cp.bass.length];
+          const brassChord = cp.brass[barIdx];
+          const leadSeq = cp.lead[barIdx];
+
+          if (this.ctx && this.ctx.state === 'running' && !this.bgmMuted && !this.muted) {
+            // Cinematic war-drum pulse (double-hit epic rhythm)
+            if (beat === 0 || beat === 3 || beat === 6 || beat === 8 || beat === 11 || beat === 14) {
+              const accent = beat === 0 || beat === 8 ? 0.62 : 0.42;
+              this._osc(145, 36, 0.19, 'sine', accent, 0, this.bgmGain, false);
+              this._noise(1100, 180, 0.07, 1.1, accent * 0.28, 0, this.bgmGain);
+            }
+            // Driving snare accent on 4 & 12
+            if (beat === 4 || beat === 12) {
+              this._noise(2600, 480, 0.14, 0.9, 0.24, 0, this.bgmGain);
+              this._osc(210, 95, 0.09, 'triangle', 0.16, 0, this.bgmGain, false);
+            }
+            // Relentless 16th-note galloping sub-bass ostinato
+            const bassVol = beat % 4 === 0 ? 0.24 : 0.14;
+            this._osc(bassNote, bassNote * 0.995, 0.11, 'sawtooth', bassVol, 0, this.bgmGain, false);
+            // Sweeping dark brass power-chord hit on every bar!
+            if (beat === 0) {
+              brassChord.forEach((n, idx) => {
+                this._osc(n, n * 1.004, 1.45, 'sawtooth', idx === 0 ? 0.11 : 0.075, idx * 0.02, this.bgmGain, true);
+              });
+            }
+            // Soaring heroic lead melody (8th-note steps)
+            if (beat % 2 === 0) {
+              const leadNote = leadSeq[(beat / 2) % leadSeq.length];
+              this._osc(leadNote, leadNote * 1.002, 0.2, 'sawtooth', 0.075, 0, this.bgmGain, true);
+              this._osc(leadNote, leadNote * 1.002, 0.2, 'triangle', 0.1, 0, this.bgmGain, true);
+            }
+            // Crisp metallic hi-hat tension
+            if (beat % 2 === 1) {
+              this._noise(7200, 3600, 0.035, 3.2, 0.09, 0, this.bgmGain);
+            }
+          }
+
           this.bgmStep++;
           this.bgmTimer = setTimeout(scheduleNext, stepMs);
           return;

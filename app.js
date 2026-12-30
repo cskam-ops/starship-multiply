@@ -92,6 +92,7 @@
     goShipBadge: document.getElementById('goShipBadge'),
     goPlayerLabel: document.getElementById('goPlayerLabel'),
     goScore: document.getElementById('goScore'),
+    goRankBadge: document.getElementById('goRankBadge'),
     goMaxMult: document.getElementById('goMaxMult'),
     goCorrect: document.getElementById('goCorrect'),
     goMeteors: document.getElementById('goMeteors'),
@@ -822,18 +823,12 @@
     if (isChallenge) {
       el.hudMissionLabel.textContent = `Challenge S${data.sector} · Question ${data.step}`;
       el.hudEquation.textContent = `${data.qA} × ${data.qB} = ?`;
-      const rangeHint =
-        data.sector === 4
-          ? '(11–20) × (11–20) · 6 Lanes'
-          : data.sector === 3
-            ? '(4–9) × (11–20) · Fireballs!'
-            : data.sector === 2
-              ? '(2–9) × (4–12) · 2-HP Ice Meteors'
-              : '(2–9) × (2–9) · Purple Void';
-      el.hudPrev.textContent = rangeHint;
+      el.hudPrev.textContent = '';
+      el.hudPrev.style.display = 'none';
     } else if (data.gradeMode === 'beginner') {
       el.hudMissionLabel.textContent = 'Enter Next Multiple';
       el.hudEquation.textContent = `${data.base} × ${data.step} = ?`;
+      el.hudPrev.style.display = '';
       el.hudPrev.textContent =
         data.prevMultiple > 0
           ? `Previous multiple: ${data.prevMultiple}`
@@ -841,6 +836,7 @@
     } else {
       el.hudMissionLabel.textContent = 'Galaxy Mission';
       el.hudEquation.innerHTML = `<span class="ord-big">${ordinal(data.step)}</span> <span class="ord-small">multiple of ${data.base}</span>`;
+      el.hudPrev.style.display = '';
       el.hudPrev.textContent =
         data.prevMultiple > 0 ? `Previous: ${data.prevMultiple}` : `Start of ${data.base} multiples`;
     }
@@ -1080,7 +1076,7 @@
       setVerifyState(
         'denied',
         'VERIFICATION UNAVAILABLE',
-        'Google Sheet Web App URL is not configured yet.'
+        'Command uplink is not configured yet.'
       );
       audio.playWrong();
       return;
@@ -1088,8 +1084,8 @@
 
     setVerifyState(
       'loading',
-      'Verifying Password...',
-      'Checking Year 26–27 Google Sheet roster'
+      'Verifying Pilot Identity...',
+      'Connecting to Starfleet Command...'
     );
 
     let res;
@@ -1102,7 +1098,7 @@
       setVerifyState(
         'denied',
         'CONNECTION TIMEOUT',
-        'Could not reach Google Sheet. Please check Wi-Fi and try again.'
+        'Could not reach Starfleet Command. Please check Wi-Fi and try again.'
       );
       audio.playWrong();
       return;
@@ -1112,7 +1108,7 @@
       setVerifyState(
         'denied',
         'VERIFICATION FAILED',
-        'Unable to reach the Google Sheet roster. Please try again.'
+        'Unable to verify pilot credentials. Please try again.'
       );
       audio.playWrong();
       return;
@@ -1131,7 +1127,7 @@
       setVerifyState(
         'denied',
         'ACCESS DENIED',
-        'Password was not found in the Year 26–27 roster. Please check and try again.'
+        'Passcode not recognized by Starfleet Command. Please check and try again.'
       );
       audio.playWrong();
       return;
@@ -1172,6 +1168,26 @@
     }, 680);
   }
 
+  function getPilotRank(score, isChallenge) {
+    const s = Number(score) || 0;
+    if (isChallenge) {
+      if (s >= 10000) return { icon: '👑', label: 'Quantum Legend', bg: 'linear-gradient(135deg, rgba(168,85,247,0.55), rgba(234,179,8,0.45))', border: '#fde047' };
+      if (s >= 6500) return { icon: '🌌', label: 'Void Commander', bg: 'linear-gradient(135deg, rgba(147,51,234,0.5), rgba(236,72,153,0.4))', border: '#f0abfc' };
+      if (s >= 4000) return { icon: '⚡', label: 'Hypernova Ace', bg: 'linear-gradient(135deg, rgba(126,34,206,0.48), rgba(56,189,248,0.38))', border: '#c084fc' };
+      if (s >= 2200) return { icon: '🚀', label: 'Galaxy Traveller', bg: 'linear-gradient(135deg, rgba(79,70,229,0.45), rgba(14,165,233,0.38))', border: '#7dd3fc' };
+      if (s >= 1000) return { icon: '🛸', label: 'Void Explorer', bg: 'linear-gradient(135deg, rgba(88,28,135,0.48), rgba(59,130,246,0.32))', border: '#a78bfa' };
+      return { icon: '🌟', label: 'Void Challenger', bg: 'linear-gradient(135deg, rgba(55,48,163,0.42), rgba(15,23,42,0.5))', border: '#94a3b8' };
+    }
+    if (s >= 10000) return { icon: '👑', label: 'Cosmic Legend', bg: 'linear-gradient(135deg, rgba(234,179,8,0.48), rgba(249,115,22,0.42))', border: '#fde047' };
+    if (s >= 7000) return { icon: '🌠', label: 'Supernova Commander', bg: 'linear-gradient(135deg, rgba(236,72,153,0.45), rgba(139,92,246,0.42))', border: '#f0abfc' };
+    if (s >= 4500) return { icon: '⚡', label: 'Starship Captain', bg: 'linear-gradient(135deg, rgba(14,165,233,0.45), rgba(16,185,129,0.38))', border: '#6ee7b7' };
+    if (s >= 2800) return { icon: '🧭', label: 'Nebula Navigator', bg: 'linear-gradient(135deg, rgba(56,189,248,0.4), rgba(99,102,241,0.38))', border: '#7dd3fc' };
+    if (s >= 1500) return { icon: '🚀', label: 'Galaxy Traveller', bg: 'linear-gradient(135deg, rgba(99,102,241,0.42), rgba(14,165,233,0.34))', border: '#93c5fd' };
+    if (s >= 700) return { icon: '☄️', label: 'Meteor Hunter', bg: 'linear-gradient(135deg, rgba(245,158,11,0.32), rgba(59,130,246,0.28))', border: '#fcd34d' };
+    if (s >= 250) return { icon: '🛰️', label: 'Space Scout', bg: 'linear-gradient(135deg, rgba(30,64,175,0.38), rgba(15,23,42,0.5))', border: '#94a3b8' };
+    return { icon: '🌟', label: 'Star Cadet', bg: 'linear-gradient(135deg, rgba(51,65,85,0.55), rgba(15,23,42,0.55))', border: '#64748b' };
+  }
+
   async function handleGameOver(summary) {
     const studentId = verifiedStudentId || getCleanStudentId() || 'guest';
     const studentName = verifiedStudentName || '';
@@ -1188,6 +1204,13 @@
     const houseLabel = verifiedHouseTheme ? ` · ${verifiedHouseTheme.label} House` : '';
     el.goPlayerLabel.textContent = `${nameLabel}${houseLabel} · ${currentGradeLabel}`;
     el.goScore.textContent = summary.score.toLocaleString();
+    if (el.goRankBadge) {
+      const rank = getPilotRank(summary.score, isChallenge);
+      el.goRankBadge.textContent = `${rank.icon} ${rank.label}`;
+      el.goRankBadge.style.background = rank.bg;
+      el.goRankBadge.style.borderColor = rank.border;
+      el.goRankBadge.style.display = 'inline-flex';
+    }
     el.goMaxMult.textContent = summary.maxMultiple;
     el.goCorrect.textContent = String(summary.correctCount);
     el.goMeteors.textContent = String(summary.meteorsBlasted || 0);
@@ -1223,7 +1246,7 @@
 
     if (urlMode || urlStep > 1) {
       el.syncStatusPill.className = 'sync-pill';
-      el.syncStatusPill.textContent = 'Preview mode (score not sent to Sheet)';
+      el.syncStatusPill.textContent = 'Preview mode (score not recorded)';
       return;
     }
 
@@ -1245,7 +1268,7 @@
     if (meta) {
       if (meta.source === 'sheet') {
         el.boardSourceBadge.className = 'sync-pill live';
-        el.boardSourceBadge.textContent = 'Google Sheet Live';
+        el.boardSourceBadge.textContent = 'Starfleet Live';
       } else {
         el.boardSourceBadge.className = meta.ok ? 'sync-pill' : 'sync-pill warn';
         el.boardSourceBadge.textContent = meta.ok ? 'Local Storage' : 'Offline Fallback';
