@@ -260,15 +260,15 @@
     const opts = {
       color,
       emissive: emissive || 0x000000,
-      emissiveIntensity: emissiveIntensity ? Math.min(emissiveIntensity, 0.14) : 0,
-      shininess: shininess !== undefined ? Math.min(shininess, 48) : 40,
-      specular: 0x93c5fd,
+      emissiveIntensity: emissiveIntensity ? Math.min(emissiveIntensity, 0.045) : 0,
+      shininess: shininess !== undefined ? Math.min(shininess, 22) : 18,
+      specular: 0x334155,
       flatShading: !useHull,
     };
     if (useHull) {
       opts.map = getHullTexture();
       opts.bumpMap = getHullBumpTexture();
-      opts.bumpScale = 0.026;
+      opts.bumpScale = 0.045;
     }
     return new THREE.MeshPhongMaterial(opts);
   }
@@ -1341,14 +1341,14 @@
     // v16.0: High-craft aerospace precision detailing (low-poly, zero wireframe, 60 FPS on iPad Safari)
     (function applyPrecisionDetails() {
       const darkAlloy = new THREE.MeshPhongMaterial({
-        color: 0x0f172a,
-        specular: 0x94a3b8,
-        shininess: 85,
+        color: 0x111827,
+        specular: 0x334155,
+        shininess: 18,
       });
       const titaniumMat = new THREE.MeshPhongMaterial({
-        color: 0xcbd5e1,
-        specular: 0xffffff,
-        shininess: 110,
+        color: 0x94a3b8,
+        specular: 0x475569,
+        shininess: 22,
       });
       const glowTrimMat = new THREE.MeshBasicMaterial({
         color: def.glow,

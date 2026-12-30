@@ -3844,6 +3844,19 @@ body {
 
 .mr-actions {
   justify-content: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+.mr-actions .btn {
+  white-space: nowrap;
+  flex: 1;
+}
+
+.mr-spotlight-meta .rank-badge {
+  white-space: nowrap;
+  width: fit-content;
+  margin-top: 2px;
 }
 
 .mr-back-btn {

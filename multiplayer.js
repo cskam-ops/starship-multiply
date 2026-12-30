@@ -105,8 +105,8 @@
       const meteors = [];
 
       if (mode === 'survive') {
-        // Survive Mode v16.0: ALL rocks are blazing indestructible fireballs! Players can still fire (sparks ricochet!)
-        const fbCount = st.id === 1 ? randInt(2, 3) : st.id === 2 ? randInt(3, 4) : randInt(3, 5);
+        // Survive Mode v16.1: ALL rocks are blazing indestructible fireballs — even more waves to weave through!
+        const fbCount = st.id === 1 ? randInt(3, 4) : st.id === 2 ? randInt(4, 6) : randInt(5, 7);
         const maxUniqueLanes = Math.max(2, st.lanes - 2); // Always keep >= 2 safe lanes open
         const usedLanes = [];
         for (let i = 0; i < fbCount; i++) {
@@ -127,7 +127,7 @@
             laneSpan: 1,
             kind: 'fireball',
             indestructible: true,
-            depth: 10 + i * 11 + Math.random() * 5,
+            depth: 8 + i * 9 + Math.random() * 4,
           });
         }
         list.push({
@@ -143,10 +143,10 @@
           meteors,
         });
       } else {
-        // Co-operate Mode v16.0: MORE giant 2-lane-wide boulders, tougher scaled HP + flanking fireballs in M3!
+        // Co-operate Mode v16.1: EVEN MORE giant tougher 2-lane boulders + flanking fireballs in M3!
         const fireballLanes = new Set();
         if (st.allowFire) {
-          const fbCount = Math.random() < 0.45 ? 2 : 1;
+          const fbCount = Math.random() < 0.55 ? 2 : 1;
           const edges = [0, st.lanes - 1].sort(() => Math.random() - 0.5);
           for (let f = 0; f < fbCount; f++) {
             const fbLane = edges[f];
@@ -157,7 +157,7 @@
               laneSpan: 1,
               kind: 'fireball',
               indestructible: true,
-              depth: 22 + f * 18 + Math.random() * 10,
+              depth: 20 + f * 16 + Math.random() * 8,
             });
           }
         }
@@ -167,24 +167,24 @@
         for (let l = 0; l <= st.lanes - 2; l++) {
           if (!fireballLanes.has(l) && !fireballLanes.has(l + 1)) pairStarts.push(l);
         }
-        const boulderCount = st.id === 1 ? randInt(2, 3) : st.id === 2 ? randInt(3, 4) : randInt(3, 4);
+        const boulderCount = st.id === 1 ? randInt(3, 4) : st.id === 2 ? randInt(4, 5) : randInt(5, 6);
         const chosenPairs = [];
         // Always bias the first boulder near the correct lane for exciting teamwork!
         const guardPairs = pairStarts.filter((p) => p === correctLane || p + 1 === correctLane);
-        if (guardPairs.length && Math.random() < 0.82) {
+        if (guardPairs.length && Math.random() < 0.85) {
           chosenPairs.push(guardPairs[Math.floor(Math.random() * guardPairs.length)]);
         }
         let guard = 0;
-        while (chosenPairs.length < boulderCount && pairStarts.length > 0 && guard < 40) {
+        while (chosenPairs.length < boulderCount && pairStarts.length > 0 && guard < 45) {
           guard++;
           const cand = pairStarts[Math.floor(Math.random() * pairStarts.length)];
           const sameAsLast = chosenPairs.length > 0 && chosenPairs[chosenPairs.length - 1] === cand;
           const tooClose = chosenPairs.some((cp) => Math.abs(cp - cand) <= 1);
-          if ((!tooClose && !sameAsLast) || (guard > 16 && !sameAsLast) || guard > 30) {
+          if ((!tooClose && !sameAsLast) || (guard > 16 && !sameAsLast) || guard > 32) {
             chosenPairs.push(cand);
           }
         }
-        const iceChance = st.id === 1 ? 0.3 : st.id === 2 ? 0.6 : 0.75;
+        const iceChance = st.id === 1 ? 0.35 : st.id === 2 ? 0.65 : 0.78;
         chosenPairs.forEach((ln, i) => {
           const isIce = Math.random() < iceChance || (st.allowIce && i === 0);
           meteors.push({
@@ -193,7 +193,7 @@
             laneSpan: 2,
             kind: isIce ? 'ice' : 'normal',
             indestructible: false,
-            depth: 6 + i * 13 + Math.random() * 4,
+            depth: 5 + i * 11 + Math.random() * 4,
           });
         });
 

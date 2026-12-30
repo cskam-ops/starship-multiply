@@ -1195,17 +1195,17 @@
         260
       );
 
-      // Balanced cinematic lighting (keeps riveted ship hulls crisp without pure-white blowouts!)
-      this.scene.add(new THREE.HemisphereLight(0xb8dcff, 0x162033, 0.85));
-      const key = new THREE.DirectionalLight(0xfff4e6, 1.08);
+      // Balanced matte-friendly lighting (shows every panel seam & 3D detail without glare!)
+      this.scene.add(new THREE.HemisphereLight(0xb8dcff, 0x162033, 0.56));
+      const key = new THREE.DirectionalLight(0xfff4e6, 0.72);
       key.position.set(10, 18, 12);
       this.scene.add(key);
-      const rim = new THREE.DirectionalLight(0x38bdf8, 1.05);
+      const rim = new THREE.DirectionalLight(0x38bdf8, 0.58);
       rim.position.set(-14, 7, -18);
       this.scene.add(rim);
 
       // Dynamic engine PointLight (subtle ship glow wash) + explosion/vortex flash PointLight
-      this.engineLight = new THREE.PointLight(0x22d3ee, 1.35, 13, 1.8);
+      this.engineLight = new THREE.PointLight(0x22d3ee, 0.72, 11, 2.0);
       this.engineLight.position.set(0, -0.35, 1.8);
       this.scene.add(this.engineLight);
 
@@ -1922,9 +1922,9 @@
       this.scene.add(this.mpSolidFleetGroup);
 
       this.ghostScene = new THREE.Scene();
-      const gAmb = new THREE.HemisphereLight(0xe0f2fe, 0x1e1b4b, 1.15);
+      const gAmb = new THREE.HemisphereLight(0xe0f2fe, 0x1e1b4b, 0.72);
       this.ghostScene.add(gAmb);
-      const gKey = new THREE.DirectionalLight(0xffffff, 1.1);
+      const gKey = new THREE.DirectionalLight(0xffffff, 0.68);
       gKey.position.set(10, 18, 12);
       this.ghostScene.add(gKey);
       this.ghostFleetGroup = new THREE.Group();
@@ -3630,11 +3630,11 @@
             depthBuffer: true,
           });
           this._thumbScene = new THREE.Scene();
-          this._thumbScene.add(new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 1.35));
-          const key = new THREE.DirectionalLight(0xffffff, 1.45);
+          this._thumbScene.add(new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 0.56));
+          const key = new THREE.DirectionalLight(0xffffff, 0.72);
           key.position.set(4, 6, -5);
           this._thumbScene.add(key);
-          const rim = new THREE.DirectionalLight(0x7dd3fc, 0.9);
+          const rim = new THREE.DirectionalLight(0x7dd3fc, 0.42);
           rim.position.set(-4, 2, 5);
           this._thumbScene.add(rim);
           this._thumbCam = new THREE.PerspectiveCamera(34, 128 / 96, 0.1, 40);
