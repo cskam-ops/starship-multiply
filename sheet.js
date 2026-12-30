@@ -1,17 +1,19 @@
 /**
- * Starship Multiply: Galaxy Run — Google Sheets, House Colors & Local Scoreboard Client (v3)
+ * Starship Multiply: Galaxy Run — Google Sheets, House Colors & Local Scoreboard Client (v4)
  */
 (function () {
   const cfg = window.STARWARP_CONFIG;
   const KEYS = cfg.LOCAL_STORAGE_KEYS;
 
   // Exact house colors sampled from the school's house color sample image
+  // + vivid uiColor tuned for dark Ramp menu number badges
   const HOUSE_ORDER = ['blue', 'green', 'red', 'yellow'];
   const HOUSE_PALETTE = {
     blue: {
       key: 'blue',
       label: 'Blue',
       bg: '#1e099f',
+      uiColor: '#60a5fa',
       text: '#ffffff',
       textShadow: '0 1px 2px rgba(0, 0, 0, 0.35)',
       primary: '#2c18c4',
@@ -24,6 +26,7 @@
       key: 'green',
       label: 'Green',
       bg: '#13750d',
+      uiColor: '#4ade80',
       text: '#ffffff',
       textShadow: '0 1px 2px rgba(0, 0, 0, 0.35)',
       primary: '#168f10',
@@ -36,6 +39,7 @@
       key: 'red',
       label: 'Red',
       bg: '#a10f0f',
+      uiColor: '#f87171',
       text: '#ffffff',
       textShadow: '0 1px 2px rgba(0, 0, 0, 0.35)',
       primary: '#c21414',
@@ -48,6 +52,7 @@
       key: 'yellow',
       label: 'Yellow',
       bg: '#dfb400',
+      uiColor: '#fde047',
       text: '#ffffff',
       textShadow: '0 1px 2px rgba(0, 0, 0, 0.72), 0 0 5px rgba(92, 58, 0, 0.55)',
       primary: '#e6bc00',
@@ -80,13 +85,12 @@
       return HOUSE_PALETTE.yellow;
     }
 
-    // Extra named colors if a school adds more houses later
     const extras = {
-      purple: { bg: '#6b21a8', label: 'Purple' },
-      violet: { bg: '#6d28d9', label: 'Violet' },
-      orange: { bg: '#c2410c', label: 'Orange' },
-      pink: { bg: '#be185d', label: 'Pink' },
-      cyan: { bg: '#0e7490', label: 'Cyan' },
+      purple: { bg: '#6b21a8', uiColor: '#c084fc', label: 'Purple' },
+      violet: { bg: '#6d28d9', uiColor: '#a78bfa', label: 'Violet' },
+      orange: { bg: '#c2410c', uiColor: '#fb923c', label: 'Orange' },
+      pink: { bg: '#be185d', uiColor: '#f472b6', label: 'Pink' },
+      cyan: { bg: '#0e7490', uiColor: '#22d3ee', label: 'Cyan' },
     };
     for (const k of Object.keys(extras)) {
       if (s.includes(k)) {
@@ -95,6 +99,7 @@
           key: k,
           label: raw,
           bg,
+          uiColor: extras[k].uiColor,
           text: '#ffffff',
           textShadow: '0 1px 2px rgba(0, 0, 0, 0.4)',
           primary: adjustHex(bg, 1.15),
@@ -106,13 +111,13 @@
       }
     }
 
-    // Direct hex color support (e.g. "#1e099f" in Column F)
     if (/^#[0-9a-f]{6}$/i.test(raw)) {
       const hex = raw.toLowerCase();
       return {
         key: hex,
         label: raw.toUpperCase(),
         bg: hex,
+        uiColor: adjustHex(hex, 1.45),
         text: '#ffffff',
         textShadow: '0 1px 3px rgba(0, 0, 0, 0.45)',
         primary: adjustHex(hex, 1.18),
@@ -126,17 +131,48 @@
     return null;
   }
 
+  /**
+   * Accumulate house totals counting ONLY EACH student's BEST score per multiplicand (ship).
+   */
   function computeHouseTotals(scores) {
     const totals = { blue: 0, green: 0, red: 0, yellow: 0 };
     if (!Array.isArray(scores)) return totals;
+    const bestPerStudentShip = {};
     for (const r of scores) {
-      const h = resolveHouse(r.house);
+      const sidKey = String(r.studentId || '').trim().toLowerCase();
+      const ship = Number(r.ship || 0);
       const sc = Number(r.score || 0);
-      if (h && isFinite(sc) && sc > 0) {
-        totals[h.key] = (totals[h.key] || 0) + Math.round(sc);
+      if (!sidKey || ship < 2 || ship > 9 || !isFinite(sc) || sc <= 0) continue;
+      const key = `${sidKey}|${ship}`;
+      if (!bestPerStudentShip[key] || sc > bestPerStudentShip[key].score) {
+        bestPerStudentShip[key] = { house: r.house, score: Math.round(sc) };
+      }
+    }
+    for (const key of Object.keys(bestPerStudentShip)) {
+      const item = bestPerStudentShip[key];
+      const h = resolveHouse(item.house);
+      if (h) {
+        totals[h.key] = (totals[h.key] || 0) + item.score;
       }
     }
     return totals;
+  }
+
+  /**
+   * Keep ONLY each student's single best score from a filtered score array (no duplicates!).
+   */
+  function dedupeBestPerStudent(rows) {
+    const byStudent = {};
+    if (!Array.isArray(rows)) return [];
+    for (const r of rows) {
+      const key = String(r.studentId || '').trim().toLowerCase();
+      if (!key) continue;
+      const sc = Number(r.score || 0);
+      if (!byStudent[key] || sc > Number(byStudent[key].score || 0)) {
+        byStudent[key] = r;
+      }
+    }
+    return Object.values(byStudent).sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
   }
 
   function getEndpointUrl() {
@@ -183,6 +219,7 @@
     return {
       studentId: String(row.studentId || row.StudentID || row.student_id || 'guest').trim(),
       studentName: String(row.studentName || row.StudentName || row.name || '').trim(),
+      classValue: String(row.classValue || row.classNo || row.Class || '').trim(),
       house: String(row.house || row.House || row.houseColor || '').trim(),
       ship: Number(row.ship || row.Ship || 2),
       score: Number(row.score || row.Score || 0),
@@ -199,12 +236,12 @@
   }
 
   /**
-   * Cross-check student grade, name, and house color from Google Sheet roster
-   * (Col A = 26-27 year, Col B = Student ID, Col C/D = Name, Col E = Grade, Col F = House Color).
+   * Verify student login via Column G password against Year 26-27 roster!
+   * Returns StudentID, Name, Current Class&No., Grade Mode, and House Color.
    */
-  async function lookupStudent(studentId) {
-    const cleanId = String(studentId || '').trim();
-    if (!cleanId) return { ok: false, found: false };
+  async function lookupByPassword(password) {
+    const cleanPw = String(password || '').trim();
+    if (!cleanPw) return { ok: false, found: false };
 
     const url = getEndpointUrl();
     if (!url || !/^https:\/\/script\.google\.com\//.test(url)) {
@@ -213,8 +250,8 @@
 
     try {
       const sep = url.includes('?') ? '&' : '?';
-      const query = `${sep}action=lookup&studentId=${encodeURIComponent(cleanId)}&year=${encodeURIComponent(
-        cfg.CURRENT_ACADEMIC_YEAR || '26-27'
+      const query = `${sep}action=lookup&password=${encodeURIComponent(cleanPw)}&year=${encodeURIComponent(
+        cfg.CURRENT_ACADEMIC_YEAR || '2627'
       )}`;
       const res = await fetch(url + query, { method: 'GET', cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -223,10 +260,10 @@
         ok: Boolean(data && data.ok !== false),
         found: Boolean(data && data.found),
         source: 'sheet',
-        studentId: data.studentId || cleanId,
+        studentId: data.studentId || '',
         studentName: String(data.studentName || '').trim(),
         house: String(data.house || '').trim(),
-        classValue: data.classValue || '',
+        classValue: String(data.classValue || '').trim(),
         grade: data.grade ? Number(data.grade) : null,
         mode: data.mode === 'standard' ? 'standard' : 'beginner',
         academicYear: data.academicYear || cfg.CURRENT_ACADEMIC_YEAR,
@@ -285,6 +322,7 @@
         const rows = Array.isArray(data) ? data : data.scores || [];
         const normalized = rows.map(normalizeRow);
         normalized.sort((a, b) => b.score - a.score);
+        // Always compute best-per-(student, multiplicand) houseTotals!
         const houseTotals =
           data && data.houseTotals && typeof data.houseTotals === 'object'
             ? data.houseTotals
@@ -365,10 +403,12 @@
     HOUSE_PALETTE,
     resolveHouse,
     computeHouseTotals,
+    dedupeBestPerStudent,
     getEndpointUrl,
     setEndpointUrlOverride,
     isLiveSheetConnected,
-    lookupStudent,
+    lookupByPassword,
+    lookupStudent: lookupByPassword, // alias for backwards compatibility
     submitScore,
     fetchScores,
     getPersonalBest,

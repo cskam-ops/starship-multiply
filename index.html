@@ -21,17 +21,17 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=8.1" />
+  <link rel="stylesheet" href="./styles.css?v=8.2" />
 </head>
 <body>
   <!-- DEVELOPER ENTERING LOGO SPLASH (C.M.S. ARCADE) -->
   <div id="splashScreen" class="splash-screen" role="presentation" aria-label="C.M.S. Arcade">
-    <img src="./assets/entering-logo.jpg?v=8.1" alt="C.M.S. Arcade" class="splash-logo" />
+    <img src="./assets/entering-logo.jpg?v=8.2" alt="C.M.S. Arcade" class="splash-logo" />
   </div>
 
   <!-- GAME COVER POSTER + PRESS TO START (shown after CMS logo fades out!) -->
   <div id="posterScreen" class="poster-screen" role="button" tabindex="0" aria-label="Starship Multiply Galaxy Run — Press to Start">
-    <img src="./assets/cover-poster.jpg?v=8.1" alt="Starship Multiply: Galaxy Run" class="poster-img" />
+    <img src="./assets/cover-poster.jpg?v=8.2" alt="Starship Multiply: Galaxy Run" class="poster-img" />
     <div class="poster-bottom-bar">
       <button id="pressStartBtn" class="press-start-btn" type="button">
         <span class="ps-glow"></span>
@@ -51,7 +51,7 @@
   </div>
   <div id="feedbackToast" role="status" aria-live="polite"></div>
 
-  <!-- MOTHERSHIP BLAST DOOR (slides bottom-to-top to reveal the hangar ramp after Pilot ID login!) -->
+  <!-- MOTHERSHIP BLAST DOOR (slides bottom-to-top to reveal the hangar ramp after Pilot login!) -->
   <div id="hangarGate" class="hangar-gate" aria-hidden="true">
     <div class="gate-grid"></div>
     <div class="gate-rib rib-l"></div>
@@ -67,7 +67,7 @@
     </div>
   </div>
 
-  <!-- STUDENT ID VERIFICATION / ACCESS DENIED OVERLAY -->
+  <!-- PASSWORD VERIFICATION / ACCESS DENIED OVERLAY -->
   <div id="verifyOverlay" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="verifyTitle">
     <div id="verifyCard" class="verify-card">
       <div id="verifySpinner" class="verify-spinner" aria-hidden="true">
@@ -75,7 +75,7 @@
         <div class="ring-inner"></div>
       </div>
       <div id="verifyIcon" class="verify-icon" style="display:none;"></div>
-      <h2 id="verifyTitle">Verifying Pilot ID...</h2>
+      <h2 id="verifyTitle">Verifying Password...</h2>
       <p id="verifySub">Checking Year 26–27 Google Sheet roster</p>
       <div id="verifyActions" class="modal-actions" style="display:none;">
         <button id="verifyRetryBtn" class="btn btn-primary" type="button">Try Again</button>
@@ -89,7 +89,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v8.1</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v8.2</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -102,19 +102,20 @@
       <div class="login-card interactive">
         <div class="login-kicker">PILOT CLEARANCE · YEAR 26–27</div>
         <h2 class="login-title">Report for Mission</h2>
-        <p class="login-desc">Enter your Student ID to unlock your hangar, grade level, and personal best records.</p>
+        <p class="login-desc">Enter your personal Password to unlock your hangar, house ship, and records.</p>
 
         <div class="id-field-wrap login-input-wrap">
-          <label for="studentIdInput">Student ID</label>
+          <label for="studentIdInput">Password</label>
           <input
             id="studentIdInput"
-            type="text"
-            maxlength="20"
+            type="password"
+            maxlength="32"
             autocomplete="off"
             autocapitalize="none"
             spellcheck="false"
-            placeholder="s27xxx"
+            placeholder="Enter password"
           />
+          <button id="pwToggleBtn" class="pw-toggle-btn" type="button" aria-label="Show password" title="Show password">👁</button>
         </div>
 
         <button id="loginSubmitBtn" class="btn btn-primary login-cta" type="button">
@@ -122,7 +123,7 @@
         </button>
 
         <div id="loginError" class="error-msg"></div>
-        <div class="login-footnote">Mode (P1–P3 / P4–P6) &amp; records sync automatically from Google Sheet</div>
+        <div class="login-footnote">Student ID, House Color &amp; Grade sync automatically from Google Sheet</div>
       </div>
     </main>
   </section>
@@ -132,7 +133,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Mission Hangar · v8.1</div>
+        <div class="subtitle">Mission Hangar · v8.2</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -161,7 +162,7 @@
       </div>
     </header>
 
-    <!-- Homepage Top 10 Honor Board (widened: ID, Name, House Color, Score + House Points!) -->
+    <!-- Homepage Top 10 Honor Board (widened: ID, Name, Current Class &No., House, Score + House Points!) -->
     <aside id="homeBoardPanel" class="home-board interactive" aria-label="Top 10 Leaderboard">
       <div class="hb-header">
         <div>
@@ -179,6 +180,7 @@
         <span>#</span>
         <span>ID</span>
         <span>Name</span>
+        <span class="hb-ch-class">Current Class &amp;No.</span>
         <span class="hb-ch-house">House</span>
         <span class="hb-ch-score">Score</span>
       </div>
@@ -331,6 +333,7 @@
               <th>Rank</th>
               <th>Student ID</th>
               <th>Name</th>
+              <th>Current Class &amp;No.</th>
               <th>House</th>
               <th>Ship</th>
               <th>Score</th>
@@ -340,7 +343,7 @@
             </tr>
           </thead>
           <tbody id="boardBody">
-            <tr><td colspan="9" class="empty-state">Loading scores...</td></tr>
+            <tr><td colspan="10" class="empty-state">Loading scores...</td></tr>
           </tbody>
         </table>
       </div>
@@ -349,8 +352,8 @@
         <summary>Teacher Setup · Google Sheet Connection</summary>
         <div style="font-size:12px;color:#94a3b8;line-height:1.45;">
           Target Sheet ID: <code>1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY</code> (Year
-          <code>26-27</code> Col A · Student ID Col B · Name Col C/D · Grade Col E · House Color Col F).
-          Deploy updated <code>apps-script/Code.gs</code> (v5) as a Web App and verify your <code>/exec</code> URL:
+          <code>2627</code> Col A · Student ID Col B · Name Col C · Current Class &amp;No. Col E · House Col F · Password Col G).
+          Deploy updated <code>apps-script/Code.gs</code> (v6) as a Web App and verify your <code>/exec</code> URL:
         </div>
         <input
           id="sheetUrlInput"
@@ -371,12 +374,12 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=8.1"></script>
-  <script src="./config.js?v=8.1"></script>
-  <script src="./audio.js?v=8.1"></script>
-  <script src="./sheet.js?v=8.1"></script>
-  <script src="./ships.js?v=8.1"></script>
-  <script src="./game.js?v=8.1"></script>
-  <script src="./app.js?v=8.1"></script>
+  <script src="./lib/three.min.js?v=8.2"></script>
+  <script src="./config.js?v=8.2"></script>
+  <script src="./audio.js?v=8.2"></script>
+  <script src="./sheet.js?v=8.2"></script>
+  <script src="./ships.js?v=8.2"></script>
+  <script src="./game.js?v=8.2"></script>
+  <script src="./app.js?v=8.2"></script>
 </body>
 </html>

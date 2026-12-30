@@ -1,21 +1,31 @@
 /**
- * Starship Multiply: Galaxy Run — Google Apps Script Backend (v5)
+ * Starship Multiply: Galaxy Run — Google Apps Script Backend (v6)
  *
  * Connected Google Sheet ID:
  *   1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY
  *
- * Roster Verification Rules:
- *   - Column A: Academic Year (e.g. "26-27" or "2026-2027" or "2627")
- *   - Column B: Student ID (e.g. "s26007", "s27001")
- *   - Column C / D (auto-detected by header): Student Name
- *     (Set NAME_COL_1BASED below to 3 or 4 if you want to pin a specific column.)
- *   - Column E: Class / Grade (checks LEFT character: 1, 2, 3 -> Beginner | 4, 5, 6 -> Standard)
- *   - Column F: House Color (e.g. "Blue", "Green", "Red", "Yellow", "藍", "綠", "紅", "黃", or "#hex")
+ * Roster Columns:
+ *   - Column A: Academic Year (e.g. "2627" or "26-27")
+ *   - Column B: Student ID (e.g. "s23102") — used for display & score records
+ *   - Column C: Name (English Name, falls back to Col D if blank)
+ *   - Column D: Secondary / Chinese Name (fallback)
+ *   - Column E: Class&No. (e.g. "6C14") — Grade LEFT digit: 1-3 Beginner | 4-6 Standard
+ *               Always read LIVE from roster for "Current Class &No." leaderboard column!
+ *   - Column F: House Color (Blue / Green / Red / Yellow / 藍 / 綠 / 紅 / 黃 / #hex)
+ *   - Column G: Student Passwords (e.g. "s23102ff") — used for LOGIN verification!
  *
  * Score Storage Tab ("Scores"):
  *   A: Timestamp | B: StudentID | C: Ship | D: Score | E: MaxMultiple |
  *   F: CorrectCount | G: BestStreak | H: Accuracy | I: DurationSec |
  *   J: MeteorsBlasted | K: Sector | L: GradeMode | M: StudentName | N: House
+ *
+ * House Points Rule (v6):
+ *   For EACH student and EACH multiplicand (ship #2-#9), count ONLY that student's
+ *   SINGLE BEST score toward their house total.
+ *
+ * Leaderboard Rule (v6):
+ *   Return best record per (StudentID, Ship) — frontend further deduplicates per StudentID
+ *   when viewing "All Ships" so no student ever appears twice in any leaderboard.
  *
  * Deployment steps:
  *   1. Open your Google Sheet -> Extensions -> Apps Script.
@@ -28,9 +38,10 @@ var SHEET_ID = '1dW_zpdh75_vUJlMq73UsLiht_QYeXpoEk7BeWe71dWY';
 var SCORES_SHEET_NAME = 'Scores';
 var ROSTER_SHEET_NAME = ''; // Empty = first tab that isn't "Scores"
 var CURRENT_ACADEMIC_YEAR = '2627';
-var NAME_COL_1BASED = 0;  // 0 = auto-detect from Row 1 headers (falls back to Col D / Col C)
-var GRADE_COL_1BASED = 5; // Column E!
-var HOUSE_COL_1BASED = 6; // Column F!
+var NAME_COL_1BASED = 3;     // Column C ("Name")
+var GRADE_COL_1BASED = 5;    // Column E ("Class&No.")
+var HOUSE_COL_1BASED = 6;    // Column F ("House")
+var PASSWORD_COL_1BASED = 7; // Column G ("Student Passwords")
 
 var HEADERS = [
   'Timestamp',
@@ -133,57 +144,27 @@ function parseGradeFromColE_(val) {
   return null;
 }
 
-/**
- * Auto-detects Student Name column index (0-based) from Row 1 headers.
- * Prefers English Name if both Chinese and English columns exist; otherwise falls back to Col D / Col C.
- */
-function detectNameColIdx_(headerRow) {
-  if (NAME_COL_1BASED > 0) return NAME_COL_1BASED - 1;
-  var engIdx = -1;
-  var anyNameIdx = -1;
-  for (var c = 0; c < headerRow.length; c++) {
-    if (c === 0 || c === 1 || c === GRADE_COL_1BASED - 1 || c === HOUSE_COL_1BASED - 1) continue;
-    var h = String(headerRow[c] || '').trim().toLowerCase();
-    if (!h) continue;
-    if (h.indexOf('id') !== -1 || h.indexOf('year') !== -1 || h.indexOf('house') !== -1 || h.indexOf('color') !== -1 || h.indexOf('colour') !== -1) {
-      continue;
-    }
-    if (h.indexOf('eng') !== -1 || h.indexOf('英文') !== -1) {
-      engIdx = c;
-    }
-    if (anyNameIdx === -1 && (h.indexOf('name') !== -1 || h.indexOf('姓名') !== -1 || h.indexOf('中文') !== -1 || h.indexOf('名') !== -1)) {
-      anyNameIdx = c;
-    }
-  }
-  if (engIdx !== -1) return engIdx;
-  if (anyNameIdx !== -1) return anyNameIdx;
-  return -1; // fallback per-row to Col D (3) or Col C (2)
-}
-
-function extractNameFromRow_(row, detectedIdx) {
-  if (detectedIdx >= 0 && detectedIdx < row.length) {
-    var v = String(row[detectedIdx] || '').trim();
-    if (v) return v;
-  }
-  // Safe fallback: prefer Col D (idx 3), then Col C (idx 2)
+function extractNameFromRow_(row) {
+  var cIdx = NAME_COL_1BASED - 1; // Col C (idx 2)
+  var cVal = cIdx < row.length ? String(row[cIdx] || '').trim() : '';
+  if (cVal) return cVal;
   var dVal = row.length > 3 ? String(row[3] || '').trim() : '';
-  var cVal = row.length > 2 ? String(row[2] || '').trim() : '';
-  if (dVal && cVal) return dVal; // usually Col C = Chinese or Surname, Col D = English name
-  return dVal || cVal || '';
+  return dVal || '';
 }
 
-function buildRosterMap_(academicYear) {
-  var map = {};
+function loadRosterMaps_(academicYear) {
+  var byId = {};
+  var byPw = {};
   var targetYear = normalizeYear_(academicYear || CURRENT_ACADEMIC_YEAR);
   var sheet = getRosterSheet_();
   var lastRow = sheet.getLastRow();
-  var lastCol = Math.max(HOUSE_COL_1BASED, sheet.getLastColumn());
-  if (lastRow < 1) return map;
+  var lastCol = Math.max(PASSWORD_COL_1BASED, sheet.getLastColumn());
+  if (lastRow < 1) return { byId: byId, byPw: byPw };
 
   var data = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-  var nameIdx = detectNameColIdx_(data[0] || []);
   var colEIdx = GRADE_COL_1BASED - 1;
   var colFIdx = HOUSE_COL_1BASED - 1;
+  var colGIdx = PASSWORD_COL_1BASED - 1;
 
   for (var r = 0; r < data.length; r++) {
     var row = data[r];
@@ -193,16 +174,16 @@ function buildRosterMap_(academicYear) {
 
     var rowYear = normalizeYear_(row[0]);
     var isCurrentYear = !targetYear || rowYear === targetYear;
-    if (map[rowId] && !isCurrentYear) continue; // never overwrite current year with older year
 
     var colEVal = colEIdx < row.length ? row[colEIdx] : '';
     var colFVal = colFIdx < row.length ? row[colFIdx] : '';
+    var colGVal = colGIdx < row.length ? row[colGIdx] : '';
     var grade = parseGradeFromColE_(colEVal);
     var mode = grade && grade >= 4 ? 'standard' : 'beginner';
 
-    map[rowId] = {
+    var rec = {
       studentId: rowIdRaw,
-      studentName: extractNameFromRow_(row, nameIdx),
+      studentName: extractNameFromRow_(row),
       academicYear: rowYear || targetYear,
       classValue: String(colEVal || '').trim(),
       grade: grade,
@@ -210,31 +191,56 @@ function buildRosterMap_(academicYear) {
       house: String(colFVal || '').trim(),
       isCurrentYear: isCurrentYear,
     };
+
+    if (!byId[rowId] || isCurrentYear) {
+      byId[rowId] = rec;
+    }
+
+    var pwKey = String(colGVal || '').trim().toLowerCase();
+    if (pwKey && pwKey !== 'student passwords' && pwKey !== 'password' && isCurrentYear) {
+      byPw[pwKey] = rec;
+    }
   }
-  return map;
+  return { byId: byId, byPw: byPw };
 }
 
-function lookupStudent_(studentId, academicYear) {
+function formatLookupHit_(rec) {
+  return {
+    ok: true,
+    found: true,
+    studentId: rec.studentId,
+    studentName: rec.studentName,
+    academicYear: rec.academicYear,
+    classValue: rec.classValue,
+    grade: rec.grade,
+    mode: rec.mode,
+    house: rec.house,
+  };
+}
+
+function lookupStudentByPassword_(password, academicYear) {
+  var targetPw = String(password || '').trim().toLowerCase();
+  var targetYear = normalizeYear_(academicYear || CURRENT_ACADEMIC_YEAR);
+  if (!targetPw) return { ok: false, found: false, error: 'Missing password' };
+
+  var maps = loadRosterMaps_(targetYear);
+  var rec = maps.byPw[targetPw];
+  if (rec && rec.isCurrentYear) {
+    return formatLookupHit_(rec);
+  }
+  return { ok: true, found: false, academicYear: targetYear };
+}
+
+function lookupStudentById_(studentId, academicYear) {
   var targetId = String(studentId || '').trim().toLowerCase();
   var targetYear = normalizeYear_(academicYear || CURRENT_ACADEMIC_YEAR);
   if (!targetId) return { ok: false, found: false, error: 'Missing studentId' };
 
-  var rosterMap = buildRosterMap_(targetYear);
-  var rec = rosterMap[targetId];
+  var maps = loadRosterMaps_(targetYear);
+  var rec = maps.byId[targetId];
   if (rec && rec.isCurrentYear) {
-    return {
-      ok: true,
-      found: true,
-      studentId: rec.studentId,
-      studentName: rec.studentName,
-      academicYear: rec.academicYear,
-      classValue: rec.classValue,
-      grade: rec.grade,
-      mode: rec.mode,
-      house: rec.house,
-    };
+    return formatLookupHit_(rec);
   }
-
   return { ok: true, found: false, studentId: targetId, academicYear: targetYear };
 }
 
@@ -271,7 +277,7 @@ function doPost(e) {
 
     // Backfill Name & House directly from roster if client didn't supply them
     if (!studentName || !house) {
-      var info = lookupStudent_(studentId, CURRENT_ACADEMIC_YEAR);
+      var info = lookupStudentById_(studentId, CURRENT_ACADEMIC_YEAR);
       if (info && info.found) {
         if (!studentName) studentName = info.studentName || '';
         if (!house) house = info.house || '';
@@ -310,7 +316,10 @@ function doGet(e) {
   try {
     var params = (e && e.parameter) || {};
     if (params.action === 'lookup') {
-      return jsonResponse_(lookupStudent_(params.studentId, params.year));
+      if (params.password !== undefined) {
+        return jsonResponse_(lookupStudentByPassword_(params.password, params.year));
+      }
+      return jsonResponse_(lookupStudentById_(params.studentId, params.year));
     }
 
     var shipFilter = params.ship ? Number(params.ship) : null;
@@ -324,11 +333,13 @@ function doGet(e) {
       });
     }
 
-    var rosterMap = buildRosterMap_(CURRENT_ACADEMIC_YEAR);
+    var rosterMaps = loadRosterMaps_(CURRENT_ACADEMIC_YEAR);
+    var rosterById = rosterMaps.byId;
     var numCols = Math.min(HEADERS.length, sheet.getLastColumn());
     var values = sheet.getRange(2, 1, lastRow - 1, numCols).getValues();
-    var scores = [];
-    var houseTotals = { blue: 0, green: 0, red: 0, yellow: 0 };
+
+    // Keep ONLY each student's SINGLE BEST score for EACH multiplicand (ship #2-#9)!
+    var bestPerStudentShip = {};
 
     for (var i = 0; i < values.length; i++) {
       var r = values[i];
@@ -336,34 +347,50 @@ function doGet(e) {
       var sidKey = sid.toLowerCase();
       var ship = Number(r[2] || 0);
       var sc = Number(r[3] || 0);
+      if (!sidKey || ship < 2 || ship > 9 || !isFinite(sc)) continue;
 
-      var rosterInfo = rosterMap[sidKey] || null;
+      var rosterInfo = rosterById[sidKey] || null;
       var sName = String(r[12] || '').trim() || (rosterInfo ? rosterInfo.studentName : '');
       var sHouse = String(r[13] || '').trim() || (rosterInfo ? rosterInfo.house : '');
+      // ALWAYS read Current Class &No. LIVE from roster Column E!
+      var sClass = rosterInfo ? rosterInfo.classValue : '';
+      var sGradeMode = String(r[11] || '').trim();
+      if (!sGradeMode && rosterInfo) sGradeMode = rosterInfo.mode;
 
-      // Accumulate house totals across ALL score rows (even outside Top 300)
-      var hKey = normalizeHouseKey_(sHouse);
-      if (hKey && isFinite(sc) && sc > 0) {
-        houseTotals[hKey] = (houseTotals[hKey] || 0) + Math.round(sc);
+      var dedupeKey = sidKey + '|' + ship;
+      var prev = bestPerStudentShip[dedupeKey];
+      if (!prev || sc > prev.score) {
+        bestPerStudentShip[dedupeKey] = {
+          timestamp: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || ''),
+          studentId: sid,
+          studentName: sName,
+          classValue: sClass,
+          house: sHouse,
+          ship: ship,
+          score: sc,
+          maxMultiple: String(r[4] || ''),
+          correctCount: Number(r[5] || 0),
+          bestStreak: Number(r[6] || 0),
+          accuracy: Number(r[7] || 0),
+          durationSec: Number(r[8] || 0),
+          meteorsBlasted: Number(r[9] || 0),
+          sectorReached: Number(r[10] || 1),
+          gradeMode: sGradeMode,
+        };
       }
+    }
 
-      if (shipFilter && ship !== shipFilter) continue;
-      scores.push({
-        timestamp: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || ''),
-        studentId: sid,
-        studentName: sName,
-        house: sHouse,
-        ship: ship,
-        score: sc,
-        maxMultiple: String(r[4] || ''),
-        correctCount: Number(r[5] || 0),
-        bestStreak: Number(r[6] || 0),
-        accuracy: Number(r[7] || 0),
-        durationSec: Number(r[8] || 0),
-        meteorsBlasted: Number(r[9] || 0),
-        sectorReached: Number(r[10] || 1),
-        gradeMode: String(r[11] || ''),
-      });
+    var houseTotals = { blue: 0, green: 0, red: 0, yellow: 0 };
+    var scores = [];
+    var keys = Object.keys(bestPerStudentShip);
+    for (var k = 0; k < keys.length; k++) {
+      var item = bestPerStudentShip[keys[k]];
+      var hKey = normalizeHouseKey_(item.house);
+      if (hKey && item.score > 0) {
+        houseTotals[hKey] = (houseTotals[hKey] || 0) + Math.round(item.score);
+      }
+      if (shipFilter && item.ship !== shipFilter) continue;
+      scores.push(item);
     }
 
     scores.sort(function (a, b) {
@@ -372,7 +399,7 @@ function doGet(e) {
 
     return jsonResponse_({
       ok: true,
-      scores: scores.slice(0, 300),
+      scores: scores.slice(0, 600),
       houseTotals: houseTotals,
     });
   } catch (err) {

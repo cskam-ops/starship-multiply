@@ -57,6 +57,7 @@
     shipPbBadge: document.getElementById('shipPbBadge'),
     gradeCheckBadge: document.getElementById('gradeCheckBadge'),
     studentIdInput: document.getElementById('studentIdInput'),
+    pwToggleBtn: document.getElementById('pwToggleBtn'),
     loginError: document.getElementById('loginError'),
     launchBtn: document.getElementById('launchBtn'),
     openBoardBtn: document.getElementById('openBoardBtn'),
@@ -416,20 +417,51 @@
       .join('');
   }
 
+  const SHIP_DIFFICULTY = {
+    2: 1,
+    5: 1,
+    3: 2,
+    4: 2,
+    9: 2,
+    6: 3,
+    7: 3,
+    8: 3,
+  };
+
+  function updateShipCardColors() {
+    if (!el.shipGrid) return;
+    el.shipGrid.querySelectorAll('.ship-chip').forEach((btn) => {
+      const sNum = Number(btn.dataset.ship);
+      const baseDef = ships.find((s) => s.num === sNum) || ships[0];
+      const chipColor =
+        verifiedHouseTheme && (verifiedHouseTheme.uiColor || verifiedHouseTheme.glow)
+          ? verifiedHouseTheme.uiColor || verifiedHouseTheme.glow
+          : baseDef.glow;
+      btn.style.setProperty('--ship-color', chipColor);
+      const numEl = btn.querySelector('.num');
+      if (numEl) {
+        numEl.style.color = chipColor;
+        numEl.style.textShadow = `0 0 12px ${chipColor}66`;
+      }
+    });
+  }
+
   function applyHouseColorToEngine(houseRaw) {
     verifiedHouse = String(houseRaw || '').trim();
     verifiedHouseTheme = sheet.resolveHouse(verifiedHouse);
     engine.setHouseColor(verifiedHouseTheme);
+    updateShipCardColors();
     selectShip(currentShipNum);
   }
 
   function renderHomeBoard() {
     el.hbTitle.textContent = `Multiples of ${currentShipNum}`;
     renderHouseTotalsStrip(el.hbHouseTotals);
-    const filtered = cachedScores
-      .filter((r) => Number(r.ship) === currentShipNum && rowMatchesBand(r, hbBand))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10);
+    const matching = cachedScores.filter(
+      (r) => Number(r.ship) === currentShipNum && rowMatchesBand(r, hbBand)
+    );
+    // Keep ONLY each student's SINGLE BEST record (no duplicate students!)
+    const filtered = sheet.dedupeBestPerStudent(matching).slice(0, 10);
 
     if (!filtered.length) {
       const lbl = hbBand === 'beginner' ? 'P1–P3' : 'P4–P6';
@@ -452,12 +484,14 @@
           : '';
         const nameText = r.studentName || '—';
         const isLong = nameText.length > 16;
+        const classText = r.classValue || '—';
         const houseLabel = hTheme ? hTheme.label : r.house || '—';
         return `
           <li class="hb-item${cls}"${styleAttr}>
             <span class="hb-rank">${rank}</span>
             <span class="hb-id" title="${escapeHtml(r.studentId)}">${escapeHtml(r.studentId)}</span>
             <span class="hb-name${isLong ? ' long-name' : ''}" title="${escapeHtml(nameText)}">${escapeHtml(nameText)}</span>
+            <span class="hb-class" title="${escapeHtml(classText)}">${escapeHtml(classText)}</span>
             <span class="hb-house-cell">${escapeHtml(houseLabel)}</span>
             <span class="hb-score">${Number(r.score).toLocaleString()}</span>
           </li>
@@ -491,7 +525,8 @@
     el.shipDot.style.boxShadow = `0 0 10px ${def.glow}`;
     el.shipTitle.textContent = `#${def.num} ${def.name}`;
     const houseSuffix = verifiedHouseTheme ? ` · ${verifiedHouseTheme.label} House` : '';
-    el.shipRole.textContent = `${def.role} · Multiples of ${def.num}${houseSuffix}`;
+    const starCount = SHIP_DIFFICULTY[def.num] || 1;
+    el.shipRole.textContent = `${'★'.repeat(starCount)} · ${def.role} · Multiples of ${def.num}${houseSuffix}`;
 
     el.shipGrid.querySelectorAll('.ship-chip').forEach((btn) => {
       btn.classList.toggle('selected', Number(btn.dataset.ship) === num);
@@ -503,6 +538,7 @@
   function buildShipGrid() {
     el.shipGrid.innerHTML = '';
     ships.forEach((s) => {
+      const stars = SHIP_DIFFICULTY[s.num] || 1;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ship-chip';
@@ -510,6 +546,7 @@
       btn.style.setProperty('--ship-color', s.glow);
       btn.innerHTML = `
         <span class="num" style="color:${s.glow};">${s.num}</span>
+        <span class="ship-stars" aria-label="Difficulty ${stars} of 3">${'★'.repeat(stars)}</span>
         <span class="mini-name">${s.name}</span>
         <span class="ship-pb new">NEW</span>
         <span class="ship-gate-tag"></span>
@@ -521,6 +558,7 @@
       });
       el.shipGrid.appendChild(btn);
     });
+    updateShipCardColors();
     updateShipCardRecords();
   }
 
@@ -695,10 +733,16 @@
     verifiedClassValue = '';
     pilotRecords = { byShip: {}, playedCount: 0, totalBestScore: 0 };
     el.studentIdInput.value = '';
+    el.studentIdInput.type = 'password';
+    if (el.pwToggleBtn) {
+      el.pwToggleBtn.classList.remove('showing');
+      el.pwToggleBtn.setAttribute('aria-label', 'Show password');
+    }
     el.loginError.textContent = '';
     el.gameOverModal.classList.remove('active');
     el.boardModal.classList.remove('active');
     engine.setHouseColor(null);
+    updateShipCardColors();
     engine.setMode('hangar');
     selectShip(currentShipNum);
     updateShipCardRecords();
@@ -729,9 +773,9 @@
   async function handlePilotLogin() {
     audio.unlock();
     audio.startHangarBgm();
-    const id = (el.studentIdInput.value || '').trim();
-    if (!id) {
-      el.loginError.textContent = 'Please enter your Student ID (e.g. s27xxx).';
+    const pw = (el.studentIdInput.value || '').trim();
+    if (!pw) {
+      el.loginError.textContent = 'Please enter your Password.';
       el.studentIdInput.focus();
       return;
     }
@@ -739,9 +783,9 @@
 
     // Teacher URL preview mode enters Hangar immediately without Sheet deny gate
     if (urlMode) {
-      verifiedStudentId = id;
+      verifiedStudentId = 's26003';
       verifiedStudentName = urlName || 'Alexander Christopher Wong';
-      verifiedClassValue = urlMode === 'standard' ? '6A1' : '2A1';
+      verifiedClassValue = urlMode === 'standard' ? '6C14' : '2A22';
       applyHouseColorToEngine(urlHouse || 'red');
       setGradeMode(urlMode, urlMode === 'standard' ? 'P4–P6' : 'P1–P3', 'Preview Mode', true);
       hbBand = currentGradeMode;
@@ -763,14 +807,14 @@
 
     setVerifyState(
       'loading',
-      'Verifying Pilot ID...',
-      `Checking "${id}" in Year 26–27 roster`
+      'Verifying Password...',
+      'Checking Year 26–27 Google Sheet roster'
     );
 
     let res;
     try {
       res = await Promise.race([
-        sheet.lookupStudent(id),
+        sheet.lookupByPassword(pw),
         new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 9000)),
       ]);
     } catch (err) {
@@ -800,17 +844,18 @@
       verifiedHouseTheme = null;
       verifiedClassValue = '';
       engine.setHouseColor(null);
+      updateShipCardColors();
       setVerifyState(
         'denied',
         'ACCESS DENIED',
-        `Student ID "${id}" was not found in the Year 26–27 roster.`
+        'Password was not found in the Year 26–27 roster. Please check and try again.'
       );
       audio.playWrong();
       return;
     }
 
-    // Verified! Apply student name, grade, and HOUSE COLOR (recolors spacecraft!)
-    verifiedStudentId = res.studentId || id;
+    // Verified! Display Student ID, Name, Current Class &No., Grade & HOUSE COLOR (recolors spacecraft & ramp!)
+    verifiedStudentId = res.studentId || '';
     verifiedStudentName = res.studentName || '';
     verifiedClassValue = res.classValue || '';
     applyHouseColorToEngine(res.house || '');
@@ -908,9 +953,11 @@
     renderHouseTotalsStrip(el.modalHouseTotals);
 
     const filterNum = boardFilter !== 'all' ? Number(boardFilter) : null;
-    const rows = cachedScores
-      .filter((r) => rowMatchesBand(r, modalBand) && (!filterNum || Number(r.ship) === filterNum))
-      .sort((a, b) => b.score - a.score);
+    const matching = cachedScores.filter(
+      (r) => rowMatchesBand(r, modalBand) && (!filterNum || Number(r.ship) === filterNum)
+    );
+    // Keep ONLY each student's SINGLE BEST score (no duplicate students!)
+    const rows = sheet.dedupeBestPerStudent(matching);
 
     const currentId = getCleanStudentId();
     const pb = sheet.getPersonalBest(rows, currentId);
@@ -925,7 +972,7 @@
 
     if (!rows.length) {
       const bandLabel = modalBand === 'beginner' ? 'P1–P3' : 'P4–P6';
-      el.boardBody.innerHTML = `<tr><td colspan="9" class="empty-state">No ${bandLabel} scores yet. Launch a mission to claim Rank #1!</td></tr>`;
+      el.boardBody.innerHTML = `<tr><td colspan="10" class="empty-state">No ${bandLabel} scores yet. Launch a mission to claim Rank #1!</td></tr>`;
       return;
     }
 
@@ -942,6 +989,7 @@
         const shipLabel = shipDef ? `#${shipDef.num} ${shipDef.name}` : `#${r.ship}`;
         const nameText = r.studentName || '—';
         const isLong = nameText.length > 18;
+        const classText = r.classValue || '—';
         const houseLabel = hTheme ? hTheme.label : r.house || '—';
         const rowCls = (hTheme ? 'house-row' : '') + (isMe ? ' me-row' : '');
         const rowStyle = hTheme
@@ -952,6 +1000,7 @@
             <td><span class="rank-badge${rankCls}">${rank}</span></td>
             <td><strong>${escapeHtml(r.studentId)}</strong></td>
             <td class="name-cell"><div class="name-flex${isLong ? ' long-name' : ''}" title="${escapeHtml(nameText)}">${escapeHtml(nameText)}</div></td>
+            <td class="class-cell">${escapeHtml(classText)}</td>
             <td><span class="house-chip-inline">${escapeHtml(houseLabel)}</span></td>
             <td><span class="ship-cell-badge">${escapeHtml(shipLabel)}</span></td>
             <td><strong>${Number(r.score).toLocaleString()}</strong></td>
@@ -965,7 +1014,7 @@
   }
 
   async function loadScoreboard() {
-    el.boardBody.innerHTML = '<tr><td colspan="9" class="empty-state">Loading scores...</td></tr>';
+    el.boardBody.innerHTML = '<tr><td colspan="10" class="empty-state">Loading scores...</td></tr>';
     const meta = await refreshScoresCache();
     renderModalScoreboard(meta);
   }
@@ -982,6 +1031,16 @@
   }
 
   function bindControls() {
+    if (el.pwToggleBtn) {
+      el.pwToggleBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const isPw = el.studentIdInput.type === 'password';
+        el.studentIdInput.type = isPw ? 'text' : 'password';
+        el.pwToggleBtn.classList.toggle('showing', isPw);
+        el.pwToggleBtn.setAttribute('aria-label', isPw ? 'Hide password' : 'Show password');
+        el.studentIdInput.focus();
+      });
+    }
     if (el.loginSubmitBtn) {
       el.loginSubmitBtn.addEventListener('click', handlePilotLogin);
     }
