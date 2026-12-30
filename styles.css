@@ -1960,12 +1960,12 @@ body {
   flex-shrink: 0;
 }
 
-/* Widened Hangar Top 10 Honor Roll panel with clean clearance below top bar */
+/* Widened Hangar Top 10 Honor Roll panel with clean clearance above ship banner & below top bar */
 .home-board {
-  top: calc(92px + var(--safe-top));
-  width: min(410px, calc(100vw - 32px));
-  max-height: calc(100dvh - 300px);
-  padding: 12px 12px 10px;
+  top: calc(84px + var(--safe-top));
+  width: min(505px, calc(100vw - 32px));
+  max-height: calc(100dvh - 350px);
+  padding: 10px 12px 10px;
 }
 
 /* Accumulated House Points strip (both Hangar panel & Full Scoreboard modal) */
