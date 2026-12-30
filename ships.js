@@ -1637,6 +1637,8 @@
     DEFS: SHIP_DEFS,
     CHALLENGE_SHIP,
     getEffectiveDef,
+    getHullTexture,
+    getHullBumpTexture,
     buildShipMesh,
     buildSupportDroneMesh,
   };
