@@ -1959,6 +1959,19 @@
       });
       this.ghostQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ghostQuadMat);
       this.ghostOrthoScene.add(this.ghostQuad);
+      // v29.0: Street Fighter Super-style dim scrim + isolated beam pass during Boss laser firing!
+      this.bossBeamDim = 0;
+      this.beamDimScene = new THREE.Scene();
+      this.beamDimMat = new THREE.MeshBasicMaterial({
+        color: 0x02030c,
+        transparent: true,
+        opacity: 0,
+        depthTest: false,
+        depthWrite: false,
+      });
+      this.beamDimQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.beamDimMat);
+      this.beamDimScene.add(this.beamDimQuad);
+      this.beamSoloScene = new THREE.Scene();
       this.renderer.autoClear = false;
 
       // Decorative drifting asteroids outside 5-lane margins (now with cratered bumpMap!)
@@ -6260,6 +6273,7 @@
         if (this.mpBoss.beamSheathMat) this.mpBoss.beamSheathMat.dispose();
         if (this.mpBoss.screenTex) this.mpBoss.screenTex.dispose();
       }
+      this.bossBeamDim = 0;
       if (audio && audio.setBossEnrage) audio.setBossEnrage(false);
       if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(0, 0);
       if (this.bossGroup) {
@@ -6274,13 +6288,22 @@
       if (!this.mpBoss || !this.mpBoss.screenCtx || !this.mpBoss.screenTex) return;
       const ctx = this.mpBoss.screenCtx;
       const c = this.mpBoss.screenCanvas;
+      const isYellowBoss = Number(this.mpBoss.stage) === 2;
       const col = '#' + new THREE.Color(colorHex !== undefined ? colorHex : this.mpBoss.def.accentHex).getHexString();
       const core = '#' + new THREE.Color(this.mpBoss.def.coreHex !== undefined ? this.mpBoss.def.coreHex : 0xffffff).getHexString();
       ctx.clearRect(0, 0, c.width, c.height);
 
-      // Soft radial energy aura behind the text (NO boxy black card!)
-      const rg = ctx.createRadialGradient(c.width / 2, c.height * 0.56, 18, c.width / 2, c.height * 0.56, c.width * 0.44);
-      rg.addColorStop(0.0, col + '66');
+      // Soft dark contrast halo behind the floating energy text (NO boxy black card!) so bright yellow C2 pops crisply!
+      const rgDark = ctx.createRadialGradient(c.width / 2, c.height * 0.56, 20, c.width / 2, c.height * 0.56, c.width * 0.42);
+      rgDark.addColorStop(0.0, isYellowBoss ? 'rgba(9, 6, 22, 0.78)' : 'rgba(6, 10, 26, 0.52)');
+      rgDark.addColorStop(0.58, isYellowBoss ? 'rgba(18, 10, 28, 0.46)' : 'rgba(6, 10, 26, 0.22)');
+      rgDark.addColorStop(1.0, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rgDark;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Soft outer energy aura tint
+      const rg = ctx.createRadialGradient(c.width / 2, c.height * 0.56, 24, c.width / 2, c.height * 0.56, c.width * 0.46);
+      rg.addColorStop(0.0, col + (isYellowBoss ? '44' : '66'));
       rg.addColorStop(0.55, col + '22');
       rg.addColorStop(1.0, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg;
@@ -6297,30 +6320,39 @@
       ctx.fillRect(40, 22, c.width - 80, 4);
       ctx.fillRect(90, c.height - 26, c.width - 180, 4);
 
-      // Radiant energy kicker text
+      // Radiant energy kicker text with crisp dark backing stroke
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
       ctx.font = '900 32px system-ui, sans-serif';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.92)';
+      ctx.lineWidth = isYellowBoss ? 14 : 11;
+      ctx.shadowBlur = 0;
+      ctx.strokeText('AIMING MULTIPLES OF', c.width / 2, 66);
       ctx.strokeStyle = col;
-      ctx.lineWidth = 8;
+      ctx.lineWidth = 6;
       ctx.shadowColor = col;
-      ctx.shadowBlur = 22;
+      ctx.shadowBlur = 18;
       ctx.strokeText('AIMING MULTIPLES OF', c.width / 2, 66);
       ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = '#ffffff';
-      ctx.shadowBlur = 8;
+      ctx.shadowColor = isYellowBoss ? 'rgba(0,0,0,0.8)' : '#ffffff';
+      ctx.shadowBlur = isYellowBoss ? 4 : 8;
       ctx.fillText('AIMING MULTIPLES OF', c.width / 2, 66);
 
-      // Colossal glowing energy numeral
-      ctx.font = '900 132px system-ui, sans-serif';
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 18;
-      ctx.shadowColor = col;
-      ctx.shadowBlur = 34;
+      // Colossal high-contrast glowing energy numeral (crisp dark outline + neon rim + bright core)
+      ctx.font = '900 138px system-ui, sans-serif';
+      ctx.strokeStyle = 'rgba(8, 5, 18, 0.96)';
+      ctx.lineWidth = isYellowBoss ? 28 : 22;
+      ctx.shadowBlur = 0;
       ctx.strokeText(String(label), c.width / 2, 166);
-      ctx.fillStyle = core;
+      ctx.strokeStyle = isYellowBoss ? '#d97706' : col;
+      ctx.lineWidth = isYellowBoss ? 16 : 14;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = isYellowBoss ? 22 : 30;
+      ctx.strokeText(String(label), c.width / 2, 166);
+      ctx.fillStyle = isYellowBoss ? '#fef08a' : core;
       ctx.shadowColor = '#ffffff';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = isYellowBoss ? 6 : 12;
       ctx.fillText(String(label), c.width / 2, 166);
       ctx.shadowBlur = 0;
       this.mpBoss.screenTex.needsUpdate = true;
@@ -6462,18 +6494,23 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Pure glowing energy digit
+      // High-contrast glowing energy digit (crisp dark outline keeps yellow C2 sharp on all screens!)
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '900 112px system-ui, sans-serif';
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 14;
-      ctx.shadowColor = col;
-      ctx.shadowBlur = 28;
+      ctx.lineJoin = 'round';
+      ctx.font = '900 116px system-ui, sans-serif';
+      ctx.strokeStyle = 'rgba(6, 8, 22, 0.94)';
+      ctx.lineWidth = 24;
+      ctx.shadowBlur = 0;
       ctx.strokeText(String(num), 128, 132);
-      ctx.fillStyle = core;
-      ctx.shadowColor = '#ffffff';
-      ctx.shadowBlur = 12;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 12;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 20;
+      ctx.strokeText(String(num), 128, 132);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 8;
       ctx.fillText(String(num), 128, 132);
       ctx.shadowBlur = 0;
 
@@ -6482,12 +6519,11 @@
 
       const padGrp = new THREE.Group();
       const disc = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.25, 3.25),
+        new THREE.PlaneGeometry(3.35, 3.35),
         new THREE.MeshBasicMaterial({
           map: tex,
           transparent: true,
-          opacity: 0.96,
-          blending: THREE.AdditiveBlending,
+          opacity: 0.98,
           depthWrite: false,
           side: THREE.DoubleSide,
         })
@@ -7241,14 +7277,19 @@
       this.bossGroup.add(beamGroup);
       this.bossGroup.visible = true;
 
-      const waveNum = Math.max(1, Number(syncedBossObj && syncedBossObj.waveNum) || 1);
-      const fixedDanger =
-        syncedBossObj && Array.isArray(syncedBossObj.dangerLanes) && syncedBossObj.dangerLanes.length
-          ? syncedBossObj.dangerLanes
+      const validSynced =
+        syncedBossObj && (!syncedBossObj.stage || Number(syncedBossObj.stage) === st)
+          ? syncedBossObj
           : null;
-      const firstWave = mpApi.generateBossWave(st, this.laneCount, 1.0, fixedDanger, this.mpRoomPin, waveNum);
+      const roomPin = String(this.mpRoomPin || (mpApi.client && mpApi.client.pin) || '').trim();
+      const waveNum = Math.max(1, Number(validSynced && validSynced.waveNum) || 1);
+      const fixedDanger =
+        validSynced && Array.isArray(validSynced.dangerLanes) && validSynced.dangerLanes.length
+          ? validSynced.dangerLanes
+          : null;
+      const firstWave = mpApi.generateBossWave(st, targetLanes, 1.0, fixedDanger, roomPin, waveNum);
 
-      const startHp = syncedBossObj && syncedBossObj.hp !== undefined ? Number(syncedBossObj.hp) : maxHp;
+      const startHp = validSynced && validSynced.hp !== undefined ? Number(validSynced.hp) : maxHp;
       this.mpBoss = {
         active: true,
         defeating: false,
@@ -7257,7 +7298,7 @@
         maxHp,
         hp: startHp,
         phase: 'preview', // 'preview' | 'dodge' | 'beam' | 'cooldown' | 'barrage'
-        phaseTimer: firstWave.previewSec || 2.0,
+        phaseTimer: firstWave.previewSec || 1.5,
         waveNum,
         wave: firstWave,
         beamHitChecked: false,
@@ -7299,9 +7340,10 @@
         this.cb.onFeedback({ type: 'sector', scoreText: `BOSS: ${def.name}`, subText: dmgSub });
       }
       if (this.mpRole === 'teacher' && this.cb.onMpHostBossStart) {
-        // v28.0: Sync ONLY waveNum + dangerLanes (NEVER factor/laneNumbers!) so devices share dodge lanes without sharing answers!
+        // v29.0: Sync stage + laneCount + waveNum + dangerLanes (NEVER factor/laneNumbers!)
         this.cb.onMpHostBossStart(st, {
           stage: st,
+          laneCount: targetLanes,
           name: def.name,
           maxHp,
           hp: maxHp,
@@ -7329,7 +7371,7 @@
         b.stage === 1
           ? { title: 'METEOR BARRAGE!', sub: 'BOSS SHIELDED · BLAST METEORS (12s)!' }
           : b.stage === 2
-            ? { title: 'ICE BARRAGE!', sub: 'BOSS SHIELDED · 2-HIT METEORS (12s)!' }
+            ? { title: 'ICE & METEOR BARRAGE!', sub: 'BOSS SHIELDED · MIXED WALL (12s)!' }
             : { title: 'FIREBALL BARRAGE!', sub: 'BOSS SHIELDED · DODGE (12s)!' };
       if (this.cb.onFeedback) {
         this.cb.onFeedback({ type: 'sector', scoreText: label.title, subText: label.sub });
@@ -7371,9 +7413,8 @@
       if (!xs.length) return;
 
       const isFireball = b.stage >= 3;
-      const isIce = b.stage === 2;
-      const hp = isFireball ? 999 : isIce ? 2 : 1;
-      const speedMult = isFireball ? 0.82 : isIce ? 0.68 : 0.75;
+      const isMixedC2 = b.stage === 2;
+      const speedMult = isFireball ? 0.82 : isMixedC2 ? 0.7 : 0.75;
       const mz = b.enterZ + 3.2;
 
       let targetLanes = [];
@@ -7398,7 +7439,9 @@
         targetLanes = xs.map((_, idx) => idx);
       }
 
-      targetLanes.forEach((laneIdx) => {
+      targetLanes.forEach((laneIdx, idx) => {
+        const isIceLane = isMixedC2 ? (idx % 2 === 0 ? Math.random() < 0.75 : Math.random() < 0.25) : false;
+        const hp = isFireball ? 999 : isIceLane ? 2 : 1;
         const m = this._createMeteorMesh(hp, isFireball);
         m.group.position.set(xs[laneIdx], 0.45, mz);
         this.meteorGroup.add(m.group);
@@ -7415,7 +7458,7 @@
         if (b.chargeCannons && b.chargeCannons[laneIdx]) {
           b.chargeCannons[laneIdx].flashTimer = 0.28;
         }
-        this._spawnBurst(xs[laneIdx], 1.1, mz, isFireball ? 0xf97316 : isIce ? 0x67e8f9 : 0xfbbf24, 7, true);
+        this._spawnBurst(xs[laneIdx], 1.1, mz, isFireball ? 0xf97316 : isIceLane ? 0x67e8f9 : 0xfbbf24, 7, true);
       });
 
       // Play launch SFX once per volley so audio stays crisp & never clips!
@@ -7495,27 +7538,73 @@
       if (!b || !b.active || b.defeating || !bossObj) return;
       const mpApi = window.STARWARP_MP;
       if (!mpApi || !mpApi.generateBossWave) return;
+      // v29.0: Never let a stale C1/C2 Boss payload contaminate C3 (or vice versa)!
+      if (bossObj.stage && Number(bossObj.stage) !== b.stage) return;
+      const lanes = b.stage >= 3 ? 7 : 6;
       const remoteWaveNum = Number(bossObj.waveNum) || 0;
-      const remoteDanger = Array.isArray(bossObj.dangerLanes) && bossObj.dangerLanes.length
-        ? bossObj.dangerLanes.map((x) => Number(x)).filter((x) => Number.isInteger(x) && x >= 0 && x < this.laneCount).sort((a, c) => a - c)
-        : null;
-      if (!remoteDanger || remoteWaveNum <= 0) return;
+      const remoteDanger =
+        Array.isArray(bossObj.dangerLanes) && bossObj.dangerLanes.length
+          ? Array.from(
+              new Set(
+                bossObj.dangerLanes
+                  .map((x) => Number(x))
+                  .filter((x) => Number.isInteger(x) && x >= 0 && x < lanes)
+              )
+            ).sort((a, c) => a - c)
+          : null;
+      if (!remoteDanger || !remoteDanger.length || remoteWaveNum <= 0) return;
 
       const curDangerSig = b.wave && Array.isArray(b.wave.dangerLanes) ? b.wave.dangerLanes.join(',') : '';
       const remoteDangerSig = remoteDanger.join(',');
-      if (remoteWaveNum === b.waveNum && curDangerSig === remoteDangerSig) return;
-      if (remoteWaveNum < b.waveNum) return;
+      const roomPin = String(this.mpRoomPin || (mpApi.client && mpApi.client.pin) || '').trim();
+      const waveChanged = remoteWaveNum !== b.waveNum || curDangerSig !== remoteDangerSig;
 
-      // Reconcile to the Host's exact dodge lanes while rolling a FRESH local random factor & laneNumbers (anti-cheat!).
-      const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
-      b.waveNum = remoteWaveNum;
-      b.wave = mpApi.generateBossWave(b.stage, this.laneCount, ratio, remoteDanger, this.mpRoomPin, remoteWaveNum);
-      this._updateBossScreen(b.wave.factor, b.def.accentHex);
-      if (b.phase === 'dodge') {
-        this._updateBossLaneNumbers(b.wave.laneNumbers);
-      } else if (b.phase === 'beam') {
-        this._setBossBeams(b.wave.dangerLanes, true);
+      // Always accept the Host's authoritative dangerLanes if waveNum >= ours OR if host is currently firing beams
+      // on the same/newer wave, preventing timer drift from desyncing C3 beams!
+      if (waveChanged && (remoteWaveNum >= b.waveNum || bossObj.phase === 'beam')) {
+        const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
+        b.waveNum = remoteWaveNum;
+        b.wave = mpApi.generateBossWave(b.stage, lanes, ratio, remoteDanger, roomPin, remoteWaveNum);
+        this._updateBossScreen(b.wave.factor, b.def.accentHex);
+        if (b.phase === 'dodge') {
+          this._updateBossLaneNumbers(b.wave.laneNumbers);
+        } else if (b.phase === 'beam') {
+          this._setBossBeams(b.wave.dangerLanes, true);
+        }
       }
+
+      // If Host just triggered 'beam' for this wave and we haven't fired yet, align right into the beam phase!
+      if (bossObj.phase === 'beam' && b.phase !== 'beam' && b.phase !== 'barrage' && remoteWaveNum === b.waveNum) {
+        b.phase = 'beam';
+        b.phaseTimer = b.wave.beamSec;
+        b.beamHitChecked = false;
+        this._setBossCannonCharge(0, false);
+        this._setBossBeams(b.wave.dangerLanes, true);
+        if (audio.playBossLaser) audio.playBossLaser(b.stage);
+        if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(b.stage, b.wave.beamSec);
+        if (this.boomLight) {
+          this.boomLight.position.set(0, 4.0, -8.0);
+          this.boomLight.color.setHex(b.def.beamHex || 0x38bdf8);
+          this.boomLight.intensity = 18.0;
+          this.boomLightLife = b.wave.beamSec || 1.25;
+        }
+        this.shakeTime = Math.max(this.shakeTime, b.stage >= 3 ? 0.72 : 0.48);
+        this.shakeMag = Math.max(this.shakeMag, b.stage >= 3 ? 0.85 : 0.58);
+      }
+      this._emitBossUi();
+    }
+
+    fireBossBeamNow() {
+      const b = this.mpBoss;
+      if (!b || !b.active || b.defeating) return;
+      b.phase = 'beam';
+      b.phaseTimer = b.wave.beamSec || 1.4;
+      b.beamHitChecked = true; // Visual demo helper — don't knock out pilot instantly
+      this._setBossCannonCharge(0, false);
+      this._updateBossLaneNumbers(b.wave.laneNumbers);
+      this._setBossBeams(b.wave.dangerLanes, true);
+      this.bossBeamDim = 0.78;
+      if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(b.stage, b.phaseTimer);
       this._emitBossUi();
     }
 
@@ -7828,6 +7917,16 @@
         if (audio.playBossLaser) audio.playBossLaser(b.stage);
         else audio.playMeteorBoom(true);
         if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(b.stage, b.wave.beamSec);
+        if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
+          this.cb.onMpHostBossSync({
+            stage: b.stage,
+            laneCount: b.stage >= 3 ? 7 : 6,
+            waveNum: b.waveNum,
+            dangerLanes: b.wave.dangerLanes,
+            phase: 'beam',
+            hp: Math.ceil(b.hp),
+          });
+        }
         if (this.boomLight) {
           this.boomLight.position.set(0, 4.0, -8.0);
           this.boomLight.color.setHex(b.def.beamHex || 0x38bdf8);
@@ -7859,16 +7958,20 @@
       } else if (b.phase === 'cooldown' && b.phaseTimer <= 0) {
         const mpApi = window.STARWARP_MP;
         const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
+        const lanes = b.stage >= 3 ? 7 : 6;
+        const roomPin = String(this.mpRoomPin || (mpApi && mpApi.client && mpApi.client.pin) || '').trim();
         b.waveNum = (Number(b.waveNum) || 1) + 1;
         b.wave = mpApi
-          ? mpApi.generateBossWave(b.stage, this.laneCount, ratio, null, this.mpRoomPin, b.waveNum)
+          ? mpApi.generateBossWave(b.stage, lanes, ratio, null, roomPin, b.waveNum)
           : b.wave;
         b.phase = 'preview';
         b.phaseTimer = b.wave.previewSec;
         this._updateBossScreen(b.wave.factor, b.def.accentHex);
         if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
-          // v28.0: Broadcast ONLY waveNum + dangerLanes (NO factor/laneNumbers) to keep anti-cheat intact!
+          // v29.0: Broadcast stage + laneCount + waveNum + dangerLanes (NO factor/laneNumbers!)
           this.cb.onMpHostBossSync({
+            stage: b.stage,
+            laneCount: lanes,
             waveNum: b.waveNum,
             dangerLanes: b.wave.dangerLanes,
             phase: 'preview',
@@ -7876,6 +7979,11 @@
           });
         }
       }
+      // v29.0: Smooth Street Fighter Super-style screen dim while Boss laser beams are active!
+      const dimTarget = b.phase === 'beam' && !b.defeating ? 0.78 : 0.0;
+      const dimRate = dimTarget > this.bossBeamDim ? 14.0 : 5.5;
+      this.bossBeamDim += (dimTarget - this.bossBeamDim) * Math.min(1, dt * dimRate);
+      if (this.bossBeamDim < 0.004 && dimTarget === 0) this.bossBeamDim = 0;
       this._emitBossUi();
     }
 
@@ -7895,6 +8003,14 @@
         this._updateWave(dt);
         this._updateCamera(dt);
 
+        // v29.0: When Boss fires laser beams, hide beams during the main pass so they render ultra-bright
+        // ABOVE the Street Fighter Super-style dimmed backdrop!
+        const beamGrp =
+          this.mpBoss && this.mpBoss.beamGroup && this.bossBeamDim > 0.01 && this.mode === 'playing'
+            ? this.mpBoss.beamGroup
+            : null;
+        if (beamGrp) beamGrp.visible = false;
+
         // Main scene pass
         this.renderer.setRenderTarget(null);
         this.renderer.clear();
@@ -7912,6 +8028,23 @@
           this.renderer.setClearAlpha(1);
           this.renderer.clearDepth();
           this.renderer.render(this.ghostOrthoScene, this.ghostOrthoCam);
+        }
+
+        // Street Fighter Super-style dim scrim + blazing isolated laser beam pass!
+        if (this.bossBeamDim > 0.01 && this.beamDimScene && this.beamDimMat && this.mode === 'playing') {
+          this.beamDimMat.opacity = this.bossBeamDim;
+          this.renderer.clearDepth();
+          this.renderer.render(this.beamDimScene, this.ghostOrthoCam);
+          if (beamGrp) {
+            const origParent = beamGrp.parent;
+            beamGrp.visible = true;
+            this.beamSoloScene.add(beamGrp);
+            this.renderer.clearDepth();
+            this.renderer.render(this.beamSoloScene, this.camera);
+            if (origParent) origParent.add(beamGrp);
+          }
+        } else if (beamGrp) {
+          beamGrp.visible = true;
         }
       };
       this.rafId = requestAnimationFrame(tick);

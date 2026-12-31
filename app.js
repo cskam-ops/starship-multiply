@@ -271,21 +271,12 @@
       }
     },
     onMpBossDefeated: async (stage) => {
-      if (Number(stage) >= 3) {
-        handleMpMatchComplete();
-        if (
-          !verifiedIsTeacher &&
-          customApi &&
-          customApi.inventory &&
-          customApi.inventory.grantBossVictoryDrop
-        ) {
-          const drop = await customApi.inventory.grantBossVictoryDrop(false);
-          if (drop && window.__openDailyDropModal) {
-            setTimeout(() => window.__openDailyDropModal(drop), 650);
-          }
-        }
+      const st = Number(stage) || 0;
+      if (st > mpHighestBossCleared) mpHighestBossCleared = st;
+      if (st >= 3) {
+        handleMpMatchComplete('victory');
       } else {
-        handleMpStageComplete(stage);
+        handleMpStageComplete(st);
       }
     },
     onMpEliminated: (waveNum) => {
@@ -546,6 +537,7 @@
     sumSurvivorsWrap: document.getElementById('mpSumSurvivorsWrap'),
     sumSurvivors: document.getElementById('mpSumSurvivors'),
     sumHouses: document.getElementById('mpSumHouses'),
+    sumPodiumLbl: document.getElementById('mpSumPodiumLbl'),
     sumPodium: document.getElementById('mpSumPodium'),
     sumBackBtn: document.getElementById('mpSumBackBtn'),
     fbInput: document.getElementById('firebaseUrlInput'),
@@ -561,6 +553,39 @@
   };
   let mpLastCmdTs = 0;
   let mpSelectedMode = 'coop'; // 'coop' | 'survive'
+  let mpHighestBossCleared = 0;
+  let mpRaidDropQueued = false;
+  let mpMatchFinished = false;
+  const pendingHangarDrops = [];
+
+  function queueHangarDrop(drop) {
+    if (!drop) return;
+    pendingHangarDrops.push(drop);
+  }
+
+  function flushPendingHangarDrops() {
+    if (!pendingHangarDrops.length) return;
+    if (!el.hangarScreen || !el.hangarScreen.classList.contains('active')) return;
+    if (ucEl.overlay && ucEl.overlay.classList.contains('active')) return;
+    if (el.gameOverModal && el.gameOverModal.classList.contains('active')) return;
+    if (mpEl.sumModal && mpEl.sumModal.classList.contains('active')) return;
+    const dropModalEl = document.getElementById('dailyDropModal');
+    if (dropModalEl && dropModalEl.classList.contains('active')) return;
+    const next = pendingHangarDrops.shift();
+    if (next && window.__openDailyDropModal) {
+      setTimeout(() => window.__openDailyDropModal(next), 380);
+    }
+  }
+
+  async function maybeQueueRaidProgressDrop(stageCleared) {
+    if (mpRaidDropQueued || verifiedIsTeacher) return;
+    const st = Math.max(0, Number(stageCleared) || 0);
+    if (st < 1) return;
+    if (!customApi || !customApi.inventory || !customApi.inventory.grantBossVictoryDrop) return;
+    mpRaidDropQueued = true;
+    const drop = await customApi.inventory.grantBossVictoryDrop(false, st);
+    if (drop) queueHangarDrop(drop);
+  }
 
   function renderMpBossUi(ui) {
     if (!mpEl.bossPanel) return;
@@ -599,7 +624,7 @@
           st >= 3
             ? `🛡 BOSS IMMUNE · 🔥 4-LANE FIREBALL VOLLEY! DODGE! · ${t}s`
             : st === 2
-              ? `🛡 BOSS IMMUNE · ❄ ALL-LANE ICE WALL! 2-HIT! · ${t}s`
+              ? `🛡 BOSS IMMUNE · ❄ ALL-LANE ICE & METEOR WALL! · ${t}s`
               : `🛡 BOSS IMMUNE · ☄ ALL-LANE METEOR WALL! BLAST! · ${t}s`;
       } else if (ui.phase === 'preview') {
         mpEl.bossAlert.textContent = `⚠ TARGET FACTOR: ${f} (${t}s)${dmgShort}`;
@@ -806,16 +831,38 @@
     if (mpEl.intModal) mpEl.intModal.classList.add('active');
   }
 
-  function showMpFinalSummary() {
+  function showMpFinalSummary(reasonOverride) {
     if (!mp) return;
     const stats = mp.client.getSummaryStats();
     const isSurvive = stats.mpMode === 'survive';
+    const isAllDrones = !isSurvive && (stats.allDrones || stats.finishReason === 'all_drones' || reasonOverride === 'all_drones');
+    const clearedStage = Math.max(mpHighestBossCleared, Number(stats.highestBossCleared) || 0);
+    mpMatchFinished = true;
+    engine.mpPaused = true;
     closeAllMpModals();
-    if (mpEl.sumEyebrow) {
-      mpEl.sumEyebrow.textContent = isSurvive ? '★ SURVIVAL DEBRIEFING ★' : '★ RAID SQUAD DEBRIEFING ★';
+    if (!isSurvive && clearedStage >= 1) {
+      maybeQueueRaidProgressDrop(clearedStage);
     }
-    if (mpEl.sumTitle) mpEl.sumTitle.textContent = 'MISSION REPORT';
-    if (mpEl.sumBadge) mpEl.sumBadge.textContent = isSurvive ? 'SURVIVE · M1–M3' : 'RAIDS · M1–M3';
+    if (mpEl.sumEyebrow) {
+      mpEl.sumEyebrow.textContent = isSurvive
+        ? '★ SURVIVAL DEBRIEFING ★'
+        : isAllDrones
+          ? '⚠ ALL PILOTS IN DRONES · GAME OVER ⚠'
+          : '★ RAID SQUAD VICTORY ★';
+    }
+    if (mpEl.sumTitle) {
+      mpEl.sumTitle.textContent = isAllDrones ? 'GAME OVER' : 'MISSION REPORT';
+    }
+    if (mpEl.sumBadge) {
+      mpEl.sumBadge.textContent = isSurvive
+        ? 'SURVIVE · M1–M3'
+        : clearedStage >= 1
+          ? `RAIDS · C${clearedStage} CLEARED`
+          : 'RAIDS · M1–M3';
+    }
+    if (mpEl.sumPodiumLbl) {
+      mpEl.sumPodiumLbl.textContent = isSurvive ? 'FLIGHT ROSTER' : 'BOSS CONTRIBUTION RANKING';
+    }
 
     if (mpEl.sumMvpCard) {
       const mvp = stats.ranked && stats.ranked[0];
@@ -823,7 +870,10 @@
         const hs = houseStyleFor(mvp.house);
         const sNum = !isSurvive && mvp.drone ? 0 : Number(mvp.shipNum) || 2;
         const thumb = getShipThumbHtml(sNum, mvp.house, 'mr-mvp-ship', mvp.customParts);
-        const mvpTag = isSurvive ? '🏆 LAST STANDING CHAMPION' : '🏆 RAID MVP';
+        const mvpTag = isSurvive ? '🏆 LAST STANDING CHAMPION' : '🏆 TOP BOSS DAMAGE MVP';
+        const mvpVal = isSurvive
+          ? (Number(mvp.score) || 0).toLocaleString()
+          : `${Math.round(Number(mvp.bossDamage) || 0).toLocaleString()} DMG`;
         mpEl.sumMvpCard.style.display = 'flex';
         mpEl.sumMvpCard.style.background = hs.bg;
         mpEl.sumMvpCard.style.color = hs.text;
@@ -832,7 +882,7 @@
             <span class="mr-mvp-tag">${mvpTag}</span>
             <div class="mr-mvp-name">${escapeHtml(mvp.name || mvp.id)}</div>
           </div>
-          <div class="mr-mvp-score">${(Number(mvp.score) || 0).toLocaleString()}</div>`;
+          <div class="mr-mvp-score">${mvpVal}</div>`;
       } else {
         mpEl.sumMvpCard.style.display = 'none';
       }
@@ -841,8 +891,12 @@
     if (mpEl.sumAlive) mpEl.sumAlive.textContent = `${stats.alive}/${stats.total}`;
     if (mpEl.sumDrones) mpEl.sumDrones.textContent = String(isSurvive ? stats.eliminated : stats.drones);
     if (mpEl.sumDronesLbl) mpEl.sumDronesLbl.textContent = isSurvive ? 'ELIMINATED' : 'ASSISTING DRONES';
-    if (mpEl.sumHits) mpEl.sumHits.textContent = isSurvive ? `${stats.survivors.length}` : stats.totalHits.toLocaleString();
-    if (mpEl.sumHitsLbl) mpEl.sumHitsLbl.textContent = isSurvive ? 'LAST STANDING' : 'RAID HITS';
+    if (mpEl.sumHits) {
+      mpEl.sumHits.textContent = isSurvive
+        ? `${stats.survivors.length}`
+        : stats.totalBossDamage.toLocaleString();
+    }
+    if (mpEl.sumHitsLbl) mpEl.sumHitsLbl.textContent = isSurvive ? 'LAST STANDING' : 'BOSS DAMAGE';
     renderMpSurvivors(mpEl.sumSurvivorsWrap, mpEl.sumSurvivors, isSurvive ? stats.survivors : []);
     renderMpHouseBars(mpEl.sumHouses, stats.byHouse);
 
@@ -862,9 +916,12 @@
             : p.drone
               ? '<span class="wave-badge">DRONE</span>'
               : '';
+          const rightText = isSurvive
+            ? (Number(p.score) || 0).toLocaleString()
+            : `${Math.round(Number(p.bossDamage) || 0).toLocaleString()} DMG`;
           return `<li class="mp-podium-row" style="background:${hs.bg};color:${hs.text};">
             <span class="left"><span class="mr-medal">${medal}</span>${thumb}<span>${escapeHtml(p.name || p.id)}</span>${badge}</span>
-            <span>${(Number(p.score) || 0).toLocaleString()}</span>
+            <span>${rightText}</span>
           </li>`;
         })
         .join('');
@@ -881,18 +938,24 @@
     showMpIntermission(stageNum);
   }
 
-  function handleMpMatchComplete() {
+  function handleMpMatchComplete(reason) {
     if (!mp || !mp.client.room) return;
+    if (mpMatchFinished) return;
+    mpMatchFinished = true;
+    const finalReason = reason === 'all_drones' ? 'all_drones' : 'victory';
     if (mp.client.role === 'teacher') {
-      mp.client.hostFinishMatch();
+      mp.client.hostFinishMatch(finalReason);
     }
-    showMpFinalSummary();
+    showMpFinalSummary(finalReason);
   }
 
   function launchMpGameplay(room) {
     if (!room || !mp) return;
     const mode = room.mpMode === 'survive' ? 'survive' : 'coop';
     const isSurvive = mode === 'survive';
+    mpHighestBossCleared = Number(room.highestBossCleared) || 0;
+    mpRaidDropQueued = false;
+    mpMatchFinished = false;
     closeAllMpModals();
     showScreen('playing');
     const isTeacher = mp.client.role === 'teacher';
@@ -933,6 +996,9 @@
     mp.client.onUpdate((room) => {
       if (!room) return;
       const players = mp.client.getPlayersArray();
+      if (room.highestBossCleared && Number(room.highestBossCleared) > mpHighestBossCleared) {
+        mpHighestBossCleared = Number(room.highestBossCleared);
+      }
       if (room.mpMode) applyMpModeUi(room.mpMode);
       if (mpEl.waitCount) mpEl.waitCount.textContent = String(players.length);
       if (mp.client.role === 'teacher' && mpEl.hostLobby && mpEl.hostLobby.classList.contains('active')) {
@@ -947,8 +1013,8 @@
         if (room.boss && engine.mpBoss && engine.mpBoss.active && mp.client.role === 'student') {
           engine.syncRemoteBossWave(room.boss);
         }
+        const st = mp.client.getSummaryStats();
         if (mpEl.alivePill) {
-          const st = mp.client.getSummaryStats();
           mpEl.alivePill.style.display = 'inline-flex';
           if (engine.mpEliminated) {
             mpEl.alivePill.classList.remove('is-drone');
@@ -966,10 +1032,19 @@
             mpEl.alivePill.textContent = `${st.alive}/${st.total} ALIVE`;
           }
         }
+        // v29.0: In Raid Mode, when ALL players turn into drones -> Game Over (still awards progress-based drop!)
+        if (!mpMatchFinished && st.allDrones && room.status !== 'waiting' && room.status !== 'finished') {
+          if (mp.client.role === 'teacher' || mp.client.mode === 'demo') {
+            handleMpMatchComplete('all_drones');
+          }
+        }
       }
       const cmd = room.hostCmd;
       if (cmd && cmd.ts && cmd.ts > mpLastCmdTs) {
         mpLastCmdTs = cmd.ts;
+        if (cmd.highestBossCleared && Number(cmd.highestBossCleared) > mpHighestBossCleared) {
+          mpHighestBossCleared = Number(cmd.highestBossCleared);
+        }
         if (cmd.type === 'start' && !engine.mpActive && mp.client.role === 'student') {
           launchMpGameplay(room);
         } else if (cmd.type === 'boss' && engine.mpActive && mp.client.role === 'student') {
@@ -987,7 +1062,7 @@
           engine.mpPaused = true;
           showMpIntermission(Number(cmd.stage) || 1);
         } else if (cmd.type === 'finish' && engine.mpActive) {
-          showMpFinalSummary();
+          showMpFinalSummary(cmd.reason);
         }
       }
     });
@@ -1936,6 +2011,7 @@
       if (ucEl.overlay) ucEl.overlay.style.display = 'none';
       if (el.hangarScreen) el.hangarScreen.classList.remove('unlock-celebrating');
       updateChallengeButton();
+      flushPendingHangarDrops();
       return;
     }
     const shipNum = ucQueue[ucIndex];
@@ -1970,18 +2046,18 @@
   }
 
   function checkAndPlayUnlockCelebrations() {
-    if (!ucEl.overlay) return;
-    if (verifiedIsTeacher) return;
+    if (!ucEl.overlay || verifiedIsTeacher) return false;
     const demoUnlock = new URLSearchParams(window.location.search).get('demo_unlock') === '1';
     const seen = _readSeenUnlocks();
     const candidates = [3, 4, 9, 6, 7, 8, 10];
     const pending = demoUnlock
       ? candidates.filter((n) => isShipUnlocked(n))
       : candidates.filter((n) => isShipUnlocked(n) && !seen.has(n));
-    if (!pending.length) return;
+    if (!pending.length) return false;
     ucQueue = pending;
     ucIndex = 0;
     setTimeout(_showUnlockStep, 450);
+    return true;
   }
 
   function enterHangar(animateGate) {
@@ -1998,7 +2074,8 @@
       el.hangarGate.classList.add('open');
     }
     audio.startHangarBgm();
-    checkAndPlayUnlockCelebrations();
+    const playingUnlocks = checkAndPlayUnlockCelebrations();
+    if (!playingUnlocks) flushPendingHangarDrops();
   }
 
   function handleSwitchPilot() {
@@ -2346,8 +2423,11 @@
           isNewClassicPb
         );
       }
-      if (drop && window.__openDailyDropModal) {
-        setTimeout(() => window.__openDailyDropModal(drop), 650);
+      if (drop) {
+        queueHangarDrop(drop);
+        if (el.syncStatusPill && el.syncStatusPill.textContent) {
+          el.syncStatusPill.textContent += ' · 🎁 Crate ready in Hangar!';
+        }
       }
       if (window.__syncCustomBayLocks) window.__syncCustomBayLocks();
       updateShipCardRecords();
@@ -2971,19 +3051,28 @@
       if (!drop || !cEl.dropModal) return;
       pendingDrop = drop;
       if (cEl.dropEyebrow) {
-        cEl.dropEyebrow.textContent = drop.isBossReward
-          ? '★ PRIME OVERLORD VICTORY DROP ★'
-          : drop.isFirstClear
+        if (drop.isBossReward) {
+          const st = Number(drop.bossStageCleared) || 3;
+          cEl.dropEyebrow.textContent =
+            st >= 3
+              ? '★ PRIME OVERLORD VICTORY DROP ★'
+              : st === 2
+                ? '★ C2 DIVISOR MK.II RAID DROP ★'
+                : '★ C1 FACTOR-1 RAID DROP ★';
+        } else {
+          cEl.dropEyebrow.textContent = drop.isFirstClear
             ? drop.clearedShipNum === 10
               ? '★ UNIT X FIRST CLEAR CRATE ★'
               : `★ SHIP #${drop.clearedShipNum} FIRST CLEAR CRATE ★`
             : drop.upgradedByPb
               ? '★ NEW RECORD BONUS CRATE ★'
               : '★ DAILY SUPPLY CRATE ★';
+        }
       }
       if (cEl.dropTitle) {
+        const st = Number(drop.bossStageCleared) || 3;
         cEl.dropTitle.textContent = drop.isBossReward
-          ? 'BOSS DEFEATED · RAINBOW WORMHOLE'
+          ? `RAID C${st} · RAINBOW WORMHOLE`
           : `SECTOR S${drop.sectorReached || 1} DROP`;
       }
       if (cEl.dropOpenBtn) cEl.dropOpenBtn.style.display = 'flex';
@@ -3047,6 +3136,7 @@
     if (cEl.dropCloseBtn) cEl.dropCloseBtn.addEventListener('click', () => {
       audio.playTap();
       if (cEl.dropModal) cEl.dropModal.classList.remove('active');
+      flushPendingHangarDrops();
     });
     if (cEl.dropEquipBtn) {
       cEl.dropEquipBtn.addEventListener('click', async () => {
@@ -3142,6 +3232,8 @@
         }
         if (params.get('demo_boss_barrage') === '1' && engine.startBossBarrageNow) {
           engine.startBossBarrageNow();
+        } else if (params.get('demo_boss_beam') === '1' && engine.fireBossBeamNow) {
+          engine.fireBossBeamNow();
         }
         if (engine._emitHud) engine._emitHud();
       } catch (err) {

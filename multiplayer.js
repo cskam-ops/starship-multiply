@@ -69,13 +69,13 @@
     return lo + Math.floor(Math.random() * (hi - lo + 1));
   }
 
-  // v28.0: Raid Alien Boss definitions (HP scaled 2.5x; C3 deals 2 shield damage!)
+  // v29.0: Raid Alien Boss definitions (HP scaled +25% from v28.0; C3 deals 2 shield damage!)
   const BOSS_DEFS = {
     1: {
       stage: 1,
       name: 'FACTOR-1',
       title: 'Orbital Disc Mothership',
-      hpPerPlayer: 188, // 75 * 2.5
+      hpPerPlayer: 235, // 188 * 1.25
       minFactor: 2,
       maxFactor: 6,
       maxNum: 60,
@@ -90,7 +90,7 @@
       stage: 2,
       name: 'DIVISOR MK.II',
       title: 'Twin-Blade Siege Warship',
-      hpPerPlayer: 238, // 95 * 2.5
+      hpPerPlayer: 298, // 238 * 1.25
       minFactor: 4,
       maxFactor: 9,
       maxNum: 90,
@@ -105,7 +105,7 @@
       stage: 3,
       name: 'PRIME OVERLORD',
       title: 'Singularity Dreadnought',
-      hpPerPlayer: 300, // 120 * 2.5
+      hpPerPlayer: 375, // 300 * 1.25
       minFactor: 6,
       maxFactor: 12,
       maxNum: 120,
@@ -121,8 +121,8 @@
   function computeBossHp(stage, initialPlayerCount) {
     const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
     const n = Math.max(1, Number(initialPlayerCount) || 1);
-    // Strictly based on INITIAL total players in the room (not surviving count!), scaled 2.5x!
-    return Math.max(375, Math.round(n * def.hpPerPlayer));
+    // Strictly based on INITIAL total players in the room (not surviving count!)
+    return Math.max(469, Math.round(n * def.hpPerPlayer));
   }
 
   // Deterministic PRNG (Mulberry32) so EVERY device in a Raid room gets the EXACT SAME dangerLanes
@@ -149,7 +149,8 @@
 
   function computeSharedDangerLanes(roomPin, stage, waveNum, laneCount, hpRatio) {
     const st = Number(stage) || 1;
-    const lanes = Math.max(4, Number(laneCount) || 6);
+    // Always enforce canonical Boss lane count (C1/C2 = 6, C3 = 7) so C3 never clips to 6!
+    const lanes = Math.max(4, st >= 3 ? 7 : Number(laneCount) || 6);
     const ratio = Math.max(0, Math.min(1, Number(hpRatio !== undefined ? hpRatio : 1)));
     let dangerTarget = st >= 3 ? 4 : st === 2 ? 3 : 2;
     if (ratio <= 0.33) {
@@ -159,7 +160,7 @@
     }
     dangerTarget = Math.min(dangerTarget, Math.max(2, lanes - 2));
 
-    const rng = _mulberry32(_hashSeed(`${roomPin || '0000'}:S${st}:W${waveNum || 1}:L${lanes}`));
+    const rng = _mulberry32(_hashSeed(`${String(roomPin || '0000').trim()}:S${st}:W${Number(waveNum) || 1}:L${lanes}`));
     const idxs = [];
     for (let i = 0; i < lanes; i++) idxs.push(i);
     for (let i = idxs.length - 1; i > 0; i--) {
@@ -174,26 +175,25 @@
   function generateBossWave(stage, laneCount, hpRatio, fixedDangerLanes, roomPin, waveNum) {
     const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
     const st = Number(stage) || 1;
-    const lanes = Math.max(4, Number(laneCount) || 6);
+    const lanes = Math.max(4, st >= 3 ? 7 : Number(laneCount) || 6);
     const factor = randInt(def.minFactor, def.maxFactor);
     const ratio = Math.max(0, Math.min(1, Number(hpRatio !== undefined ? hpRatio : 1)));
 
-    // Escalate attack tempo by stage AND as HP drops (ALWAYS >= 2 safe lanes!)
-    let previewSec = st >= 3 ? 1.65 : st === 2 ? 1.85 : 2.0;
+    // v29.0: Preview strictly 1.5s; cooldown (回氣期) reduced by 35% (×0.65) for faster tempo!
+    const previewSec = 1.5;
     let dodgeSec = st >= 3 ? 3.5 : st === 2 ? 3.8 : 4.0;
     let beamSec = st >= 3 ? 1.45 : 1.25;
     let cooldownSec = st >= 3 ? 1.7 : st === 2 ? 2.2 : 2.6;
     if (ratio <= 0.33) {
-      previewSec = st >= 3 ? 1.2 : 1.45;
       dodgeSec = st >= 3 ? 2.75 : 3.0;
       beamSec = st >= 3 ? 1.35 : 1.15;
       cooldownSec = st >= 3 ? 0.35 : 0.55;
     } else if (ratio <= 0.66) {
-      previewSec = st >= 3 ? 1.4 : 1.7;
       dodgeSec = st >= 3 ? 3.1 : 3.45;
       beamSec = st >= 3 ? 1.4 : 1.2;
       cooldownSec = st >= 3 ? 0.9 : 1.3;
     }
+    cooldownSec = Number((cooldownSec * 0.65).toFixed(2));
 
     // Use EXACT synced dangerLanes (from Host OR deterministic room seed) so EVERY device fires beams on the SAME lanes!
     let dangerLanes;
@@ -248,9 +248,9 @@
 
   function scaleMeteorHp(isIce, playerCount) {
     const n = Math.max(1, Number(playerCount) || 1);
-    // v21.0: Slightly softer pre-boss boulders so teams arrive at Boss fights alive & ready!
-    if (isIce) return Math.max(6, Math.round(6 + n * 1.4));
-    return Math.max(4, Math.round(4 + n * 0.95));
+    // v29.0: Reduced Raid boulder HP by 15% from v28.0
+    if (isIce) return Math.max(5, Math.round((6 + n * 1.4) * 0.85));
+    return Math.max(3, Math.round((4 + n * 0.95) * 0.85));
   }
 
   function buildChoices(base, target, count) {
@@ -362,9 +362,15 @@
             chosenPairs.push(cand);
           }
         }
-        const iceChance = st.id === 1 ? 0.35 : st.id === 2 ? 0.65 : 0.78;
+        // v29.0: C1 = 100% normal meteors; C2 = mix of normal & ice crystal; C3 = mostly ice crystal
+        const iceChance = st.id === 1 ? 0 : st.id === 2 ? 0.5 : 0.75;
         chosenPairs.forEach((ln, i) => {
-          const isIce = Math.random() < iceChance || (st.allowIce && i === 0);
+          const isIce =
+            st.id === 1
+              ? false
+              : st.id === 2
+                ? (i === 0 ? true : i === 1 ? false : Math.random() < iceChance)
+                : Math.random() < iceChance || (st.allowIce && i === 0);
           meteors.push({
             idx: meteors.length,
             lane: ln,
@@ -877,10 +883,17 @@
       this._emit();
     }
 
-    async hostFinishMatch() {
+    async hostFinishMatch(reason) {
       if (!this.room) return;
+      const finishReason = reason === 'all_drones' ? 'all_drones' : 'victory';
       this.room.status = 'finished';
-      this.room.hostCmd = { type: 'finish', ts: Date.now() };
+      this.room.finishReason = finishReason;
+      this.room.hostCmd = {
+        type: 'finish',
+        reason: finishReason,
+        highestBossCleared: Number(this.room.highestBossCleared) || 0,
+        ts: Date.now(),
+      };
       if (this.botTimer) {
         clearInterval(this.botTimer);
         this.botTimer = null;
@@ -888,6 +901,8 @@
       if (this.mode === 'live' && this.role === 'teacher') {
         await this._fbPatch(`/rooms/${this.pin}`, {
           status: 'finished',
+          finishReason,
+          highestBossCleared: Number(this.room.highestBossCleared) || 0,
           hostCmd: this.room.hostCmd,
         });
       } else if (this.role === 'teacher') {
@@ -995,6 +1010,11 @@
       if (!this.room || this.room.mpMode === 'survive') return;
       const d = Math.max(0.25, Number(dmg) || 1);
       this.room.bossHits = Number(((Number(this.room.bossHits) || 0) + d).toFixed(2));
+      // v29.0: Track individual player Boss damage contribution for Raid Summary ranking!
+      if (this.playerId && this.room.players && this.room.players[this.playerId]) {
+        const me = this.room.players[this.playerId];
+        me.bossDamage = Number(((Number(me.bossDamage) || 0) + d).toFixed(2));
+      }
       if (this.mode === 'live') {
         // Batch Boss damage every 320ms so 50 iPads never spam Firebase!
         this.pendingBossDmg = Number((this.pendingBossDmg + d).toFixed(2));
@@ -1007,23 +1027,30 @@
             try {
               const cur = Number(await this._fbGet(`/rooms/${this.pin}/bossHits`)) || 0;
               await this._fbPut(`/rooms/${this.pin}/bossHits`, Number((cur + delta).toFixed(2)));
+              if (this.playerId && this.room && this.room.players && this.room.players[this.playerId]) {
+                const totalMine = Number(this.room.players[this.playerId].bossDamage) || delta;
+                await this._fbPut(`/rooms/${this.pin}/players/${this.playerId}/bossDamage`, Number(totalMine.toFixed(2)));
+              }
             } catch (e) {}
           }, 320);
         }
       } else if (this.bc && this.role === 'student') {
         try {
-          this.bc.postMessage({ type: 'boss_hit', pin: this.pin, dmg: d });
+          this.bc.postMessage({ type: 'boss_hit', pin: this.pin, playerId: this.playerId, dmg: d });
         } catch (e) {}
       }
     }
 
     async hostEndBoss(stage) {
       if (!this.room) return;
+      const cleared = Math.max(Number(this.room.highestBossCleared) || 0, Number(stage) || 0);
+      this.room.highestBossCleared = cleared;
       this.room.boss = null;
       this.room.bossHits = 0;
-      this.room.hostCmd = { type: 'boss_defeat', stage, ts: Date.now() };
+      this.room.hostCmd = { type: 'boss_defeat', stage, highestBossCleared: cleared, ts: Date.now() };
       if (this.mode === 'live' && this.role === 'teacher') {
         await this._fbPatch(`/rooms/${this.pin}`, {
+          highestBossCleared: cleared,
           boss: null,
           bossHits: 0,
           hostCmd: this.room.hostCmd,
@@ -1118,12 +1145,14 @@
       const eliminated = list.filter((p) => p.eliminated).length;
       const byHouse = { Red: { alive: 0, total: 0, score: 0 }, Blue: { alive: 0, total: 0, score: 0 }, Green: { alive: 0, total: 0, score: 0 }, Yellow: { alive: 0, total: 0, score: 0 } };
       let totalHits = 0;
+      let totalBossDamage = 0;
       list.forEach((p) => {
         const hk = byHouse[p.house] ? p.house : 'Blue';
         byHouse[hk].total++;
         if (!p.drone && !p.eliminated && (p.lives === undefined || p.lives > 0)) byHouse[hk].alive++;
         byHouse[hk].score += Number(p.score) || 0;
         totalHits += Number(p.hits) || 0;
+        totalBossDamage += Number(p.bossDamage) || 0;
       });
       const ranked = list.slice().sort((a, b) => {
         if (mpMode === 'survive') {
@@ -1133,6 +1162,11 @@
           const aW = Number(a.survivedWave) || 0;
           const bW = Number(b.survivedWave) || 0;
           if (bW !== aW) return bW - aW;
+        } else {
+          // v29.0: Raid Mode ranks by TOTAL BOSS DAMAGE contribution first, then score!
+          const aDmg = Number(a.bossDamage) || 0;
+          const bDmg = Number(b.bossDamage) || 0;
+          if (bDmg !== aDmg) return bDmg - aDmg;
         }
         return (Number(b.score) || 0) - (Number(a.score) || 0);
       });
@@ -1142,9 +1176,13 @@
         alive,
         drones,
         eliminated,
+        allDrones: mpMode === 'coop' && total > 0 && alive === 0,
+        highestBossCleared: (this.room && Number(this.room.highestBossCleared)) || 0,
+        finishReason: (this.room && this.room.finishReason) || 'victory',
         survivors: aliveList,
         byHouse,
         totalHits: Math.round(totalHits),
+        totalBossDamage: Math.round(totalBossDamage),
         ranked,
       };
     }

@@ -2407,11 +2407,17 @@
       };
     }
 
-    /** v21.0: Defeating C3 PRIME OVERLORD in Co-op grants every participant a Rainbow Wormhole Victory Drop (S4 odds)! */
-    async grantBossVictoryDrop(forceDemo) {
-      const roll = computeDropRarity(4, false);
+    /** v29.0: Raid progress-based drop odds:
+     *  - Pass C3: 70% Epic / 30% Legendary
+     *  - Pass C2: 70% Rare / 30% Epic
+     *  - Pass C1: 70% Common / 30% Rare
+     */
+    async grantBossVictoryDrop(forceDemo, highestBossCleared) {
+      const stage = Number(highestBossCleared !== undefined ? highestBossCleared : 3);
+      if (stage < 1) return null;
+      const roll = computeRaidDropRarity(stage);
       const ownedSet = new Set(this.data.owned);
-      const part = rollPartByRarity(roll.rarity, ownedSet);
+      const part = rollPartByRarity(roll, ownedSet);
       const isDuplicate = ownedSet.has(part.id);
       let dustGained = 0;
       if (isDuplicate) {
@@ -2429,7 +2435,8 @@
         upgradedByPb: false,
         isDaily: false,
         isBossReward: true,
-        sectorReached: 4,
+        bossStageCleared: stage,
+        sectorReached: stage >= 3 ? 4 : stage === 2 ? 3 : 2,
       };
     }
 
@@ -2442,6 +2449,13 @@
     }
   }
 
+  function computeRaidDropRarity(stageCleared) {
+    const st = Math.max(1, Math.min(3, Number(stageCleared) || 1));
+    if (st >= 3) return Math.random() < 0.3 ? 'legendary' : 'epic';
+    if (st === 2) return Math.random() < 0.3 ? 'epic' : 'rare';
+    return Math.random() < 0.3 ? 'rare' : 'common';
+  }
+
   window.STARWARP_CUSTOM = {
     SLOTS,
     RARITY_META,
@@ -2452,6 +2466,7 @@
     DEFAULT_EQUIPPED,
     hashEquipped,
     computeDropRarity,
+    computeRaidDropRarity,
     buildCustomShipMesh,
     buildIsolatedPartMesh,
     inventory: new CustomInventoryManager(),
