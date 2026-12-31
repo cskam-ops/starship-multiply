@@ -4824,6 +4824,13 @@ body {
   border-color: rgba(52, 211, 153, 0.72);
 }
 
+.boss-alert-strip.phase-barrage {
+  color: #fff7ed;
+  background: linear-gradient(90deg, rgba(194, 65, 12, 0.92), rgba(147, 51, 234, 0.9), rgba(194, 65, 12, 0.92));
+  border-color: #fde047;
+  animation: bossWarnPulse 0.45s ease-in-out infinite alternate;
+}
+
 @keyframes bossWarnPulse {
   from { transform: scale(1); box-shadow: 0 0 10px rgba(251, 191, 36, 0.4); }
   to { transform: scale(1.025); box-shadow: 0 0 24px rgba(239, 68, 68, 0.85); }

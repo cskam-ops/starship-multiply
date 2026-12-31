@@ -272,37 +272,92 @@
     }
 
     playBossCharge(stage) {
-      // Rising ominous alien capacitor whine + deep dreadnought sub rumble
+      // Big Zam / Mega Particle Cannon heavy capacitor buildup across all barrels
       const st = Math.max(1, Math.min(3, Number(stage) || 1));
-      const base = st >= 3 ? 110 : st === 2 ? 145 : 185;
-      this._osc(base, base * 4.4, 0.95, 'sawtooth', 0.13, 0, this.sfxGain, true);
-      this._osc(base * 1.04, base * 4.65, 0.95, 'triangle', 0.1, 0.04, this.sfxGain, true);
-      this._osc(52, 92, 0.9, 'sine', 0.22, 0, this.sfxGain, false);
-      this._noise(260, 2800, 0.85, 2.2, 0.18, 0.06);
+      const base = st >= 3 ? 95 : st === 2 ? 122 : 148;
+      // Rising turbine harmonic whine
+      this._osc(base, base * 5.2, 1.35, 'sawtooth', 0.13, 0, this.sfxGain, true);
+      this._osc(base * 1.5, base * 6.4, 1.35, 'triangle', 0.09, 0.04, this.sfxGain, true);
+      // Resonant low magnetic coil hum
+      this._osc(48, 108, 1.25, 'sine', 0.25, 0, this.sfxGain, false);
+      // Pulsing capacitor tick-up shimmer
+      [0, 0.28, 0.56, 0.82, 1.04].forEach((d, idx) => {
+        this._osc(260 + idx * 140, 420 + idx * 180, 0.14, 'triangle', 0.065 + idx * 0.015, d, this.sfxGain, true);
+      });
+      this._noise(220, 3400, 1.25, 2.4, 0.18, 0.06);
       if (st >= 3) {
         // C3 warning horn sting (2x shield danger!)
-        this._osc(155.56, 146.83, 0.55, 'sawtooth', 0.12, 0.12, this.sfxGain, true);
-        this._osc(233.08, 220.0, 0.55, 'square', 0.05, 0.12, this.sfxGain, true);
+        this._osc(155.56, 146.83, 0.65, 'sawtooth', 0.13, 0.18, this.sfxGain, true);
+        this._osc(233.08, 220.0, 0.65, 'square', 0.055, 0.18, this.sfxGain, true);
       }
     }
 
     playBossLaser(stage) {
-      // Thunderous sci-fi orbital plasma beam blast!
+      // Sustained roaring Dragon-Breath / Mega Particle Cannon beam (inspired by user ref!)
+      if (!this.ctx || this.ctx.state !== 'running') return;
       const st = Math.max(1, Math.min(3, Number(stage) || 1));
-      const power = st >= 3 ? 1.32 : st === 2 ? 1.12 : 1.0;
-      // 1) Massive sub-bass cannon punch
-      this._osc(165, 28, 0.68 * power, 'sine', 0.44, 0, this.sfxGain, false);
-      this._osc(118, 30, 0.58 * power, 'sawtooth', 0.18, 0, this.sfxGain, false);
-      // 2) Screaming detuned plasma beam harmonic
-      this._osc(920 * (st >= 3 ? 0.82 : 1), 165, 0.72 * power, 'sawtooth', 0.15, 0.01, this.sfxGain, true);
-      this._osc(975 * (st >= 3 ? 0.82 : 1), 178, 0.68 * power, 'square', 0.075, 0.02, this.sfxGain, true);
-      // 3) Sizzling electric arc roar
-      this._noise(4200, 380, 0.75 * power, 0.9, 0.42, 0);
-      this._noise(1600, 220, 0.92 * power, 0.7, 0.3, 0.08);
+      const power = st >= 3 ? 1.28 : st === 2 ? 1.12 : 1.0;
+      const dur = 1.28 * (st >= 3 ? 1.15 : 1.0);
+      const now = this.ctx.currentTime;
+
+      // 1) Heavy resonant ignition bass slam
+      this._osc(145, 34, 0.55, 'sine', 0.44, 0, this.sfxGain, false);
+      this._osc(98, 28, 0.95, 'sawtooth', 0.16, 0, this.sfxGain, false);
+
+      // 2) Sustained roaring plasma core with slow LFO pitch growl (Dragon-breath / Mega Particle texture!)
+      const growl = this.ctx.createOscillator();
+      const growlMod = this.ctx.createOscillator();
+      const modGain = this.ctx.createGain();
+      const gOut = this.ctx.createGain();
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1600 * power, now);
+      lp.frequency.exponentialRampToValueAtTime(340, now + dur);
+
+      growl.type = 'sawtooth';
+      const fCore = st >= 3 ? 112 : st === 2 ? 132 : 156;
+      growl.frequency.setValueAtTime(fCore * 1.45, now);
+      growl.frequency.exponentialRampToValueAtTime(fCore * 0.72, now + dur);
+
+      growlMod.type = 'sine';
+      growlMod.frequency.setValueAtTime(22, now);
+      modGain.gain.setValueAtTime(36, now);
+      growlMod.connect(modGain);
+      modGain.connect(growl.frequency);
+
+      gOut.gain.setValueAtTime(0.0001, now);
+      gOut.gain.linearRampToValueAtTime(0.24 * Math.min(1.15, power), now + 0.045);
+      gOut.gain.setValueAtTime(0.22 * Math.min(1.15, power), now + dur * 0.62);
+      gOut.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      growl.connect(lp);
+      lp.connect(gOut);
+      gOut.connect(this.sfxGain);
+      if (this.reverb) gOut.connect(this.reverb);
+      growl.start(now);
+      growlMod.start(now);
+      growl.stop(now + dur + 0.04);
+      growlMod.stop(now + dur + 0.04);
+
+      // 3) High-pressure screaming beam shimmer + layered roaring breath noise tail
+      this._osc(740 * (st >= 3 ? 0.8 : 1), 220, dur * 0.92, 'sawtooth', 0.11, 0.02, this.sfxGain, true);
+      this._osc(1110 * (st >= 3 ? 0.8 : 1), 310, dur * 0.86, 'triangle', 0.085, 0.03, this.sfxGain, true);
+      this._noise(4400, 620, dur * 0.96, 0.72, 0.44, 0);
+      this._noise(1400, 260, dur * 1.12, 0.55, 0.34, 0.08);
       if (st >= 3) {
-        // Extra apocalyptic shockwave rumble for PRIME OVERLORD 2x DMG beam
-        this._osc(78, 24, 0.95, 'sawtooth', 0.22, 0.05, this.sfxGain, true);
-        this._noise(6200, 750, 0.55, 1.4, 0.24, 0.14);
+        this._osc(66, 22, dur * 1.05, 'sawtooth', 0.22, 0.04, this.sfxGain, true);
+        this._noise(6200, 900, dur * 0.72, 1.3, 0.24, 0.12);
+      }
+    }
+
+    playBossMeteorLaunch(isFireball) {
+      // Heavy mortar/plasma launch thump from a Boss cannon barrel
+      if (isFireball) {
+        this._osc(220, 58, 0.24, 'sawtooth', 0.18, 0, this.sfxGain, true);
+        this._noise(1800, 320, 0.22, 1.1, 0.26, 0);
+      } else {
+        this._osc(175, 52, 0.2, 'triangle', 0.22, 0, this.sfxGain, false);
+        this._noise(1100, 260, 0.18, 1.0, 0.22, 0);
       }
     }
 

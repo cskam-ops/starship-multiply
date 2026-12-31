@@ -585,7 +585,15 @@
       const f = ui.factor || 2;
       const t = (Number(ui.timer) || 0).toFixed(1);
       mpEl.bossAlert.className = `boss-alert-strip phase-${ui.phase || 'preview'}`;
-      if (ui.phase === 'preview') {
+      if (ui.phase === 'barrage') {
+        const st = Number(ui.stage) || 1;
+        mpEl.bossAlert.textContent =
+          st >= 3
+            ? `🔥 FIREBALL BARRAGE! DODGE! · ${t}s`
+            : st === 2
+              ? `❄ ICE METEOR BARRAGE! 2-HIT! · ${t}s`
+              : `☄ METEOR BARRAGE! BLAST THEM! · ${t}s`;
+      } else if (ui.phase === 'preview') {
         mpEl.bossAlert.textContent = `⚠ TARGET FACTOR: ${f} (${t}s)${dmgShort}`;
       } else if (ui.phase === 'dodge') {
         mpEl.bossAlert.textContent = `⚠ DODGE MULTIPLES OF ${f}! · ${t}s${dmgShort}`;
@@ -3101,6 +3109,9 @@
           engine.startMpBoss(bossStage, { maxHp, hp: Math.max(10, Math.round(maxHp * hpFrac)) });
         } else {
           engine.startMpBoss(bossStage);
+        }
+        if (params.get('demo_boss_barrage') === '1' && engine.startBossBarrageNow) {
+          engine.startBossBarrageNow();
         }
         if (engine._emitHud) engine._emitHud();
       } catch (err) {

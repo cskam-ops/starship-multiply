@@ -6655,7 +6655,7 @@
       });
     }
 
-    _buildBossMesh(def, laneSpanWidth) {
+    _buildBossMesh(def, laneSpanWidth, laneXs) {
       const grp = new THREE.Group();
       const { map, bumpMap } = this._makeBossArmorMaps(def);
       const hullMat = new THREE.MeshPhongMaterial({
@@ -7025,6 +7025,71 @@
         }
       }
 
+      // v25.0: Big Zam–style Mega Particle Cannon Array aligned 1-to-1 with EVERY lane!
+      const laneList = Array.isArray(laneXs) && laneXs.length ? laneXs : [-6.6, -3.3, 0, 3.3, 6.6];
+      const chargeCannons = [];
+      const cannonY = def.stage === 1 ? 0.95 : def.stage === 2 ? 1.05 : 1.05;
+      const cannonZ = def.stage === 1 ? totalW * 0.48 * 0.9 + 0.6 : def.stage === 2 ? 3.55 : 4.1;
+      laneList.forEach((lx) => {
+        const cGrp = new THREE.Group();
+        cGrp.position.set(lx, cannonY, cannonZ);
+
+        // Heavy armored Big Zam barrel housing + beveled collar
+        const mount = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.92, 1.35), darkMat);
+        mount.position.set(0, 0.15, -0.55);
+        cGrp.add(mount);
+
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.55, 10), hullMat);
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(0, 0, 0.35);
+        cGrp.add(barrel);
+
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.1, 8, 16), trimMat);
+        collar.position.set(0, 0, 1.08);
+        cGrp.add(collar);
+
+        // Glowing recessed plasma bore lens
+        const bore = new THREE.Mesh(
+          new THREE.CircleGeometry(0.36, 14),
+          new THREE.MeshBasicMaterial({ color: def.accentHex, transparent: true, opacity: 0.72 })
+        );
+        bore.position.set(0, 0, 1.12);
+        cGrp.add(bore);
+
+        // Full-lane charge effect (hidden until dodge phase — ALL lanes charge equally!)
+        const chargeOrb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.55, 12, 12),
+          new THREE.MeshBasicMaterial({
+            color: def.coreHex || 0xffffff,
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        chargeOrb.position.set(0, 0, 1.35);
+        chargeOrb.visible = false;
+        cGrp.add(chargeOrb);
+
+        const chargeGlow = new THREE.Mesh(
+          new THREE.RingGeometry(0.65, 1.02, 20),
+          new THREE.MeshBasicMaterial({
+            color: def.accentHex,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        chargeGlow.position.set(0, 0, 1.42);
+        chargeGlow.visible = false;
+        cGrp.add(chargeGlow);
+
+        grp.add(cGrp);
+        chargeCannons.push({ grp: cGrp, chargeOrb, chargeGlow, bore, flashTimer: 0 });
+      });
+
       // Floating glowing ENERGY HOLOGRAM banner ABOVE the Boss (NO dark rectangle box! Keeps Boss face 100% visible!)
       const holoY = def.stage === 1 ? 8.35 : def.stage === 2 ? 9.15 : 10.6;
       const screenMesh = new THREE.Mesh(
@@ -7042,7 +7107,7 @@
       screenMesh.renderOrder = 32;
       grp.add(screenMesh);
 
-      return { grp, hullMat, darkMat, trimMat, spinParts, screenCanvas, screenCtx, screenTex };
+      return { grp, hullMat, darkMat, trimMat, spinParts, chargeCannons, screenCanvas, screenCtx, screenTex };
     }
 
     startMpBoss(stage, syncedBossObj) {
@@ -7074,7 +7139,7 @@
       const xs = this._getLaneXs();
       const spanW = xs.length > 1 ? Math.abs(xs[xs.length - 1] - xs[0]) : 16;
 
-      const built = this._buildBossMesh(def, spanW);
+      const built = this._buildBossMesh(def, spanW, xs);
       built.grp.position.set(0, 0.2, -40);
       this.bossGroup.add(built.grp);
 
@@ -7108,7 +7173,7 @@
         def,
         maxHp,
         hp: startHp,
-        phase: 'preview', // 'preview' | 'dodge' | 'beam' | 'cooldown'
+        phase: 'preview', // 'preview' | 'dodge' | 'beam' | 'cooldown' | 'barrage'
         phaseTimer: firstWave.previewSec || 2.0,
         wave: firstWave,
         beamHitChecked: false,
@@ -7117,6 +7182,9 @@
         recoilRoll: 0,
         damageTier: startHp / maxHp <= 0.33 ? 2 : startHp / maxHp <= 0.66 ? 1 : 0,
         dmgFxTimer: 0,
+        barrageTriggered: startHp / maxHp <= 0.5,
+        barrageTick: 0,
+        lastBarrageLane: -1,
         enterZ: -40,
         targetZ: -27.5,
         mesh: built.grp,
@@ -7124,6 +7192,7 @@
         darkMat: built.darkMat,
         trimMat: built.trimMat,
         spinParts: built.spinParts || [],
+        chargeCannons: built.chargeCannons || [],
         screenCanvas: built.screenCanvas,
         screenCtx: built.screenCtx,
         screenTex: built.screenTex,
@@ -7149,10 +7218,105 @@
       this._emitBossUi();
     }
 
+    startBossBarrageNow() {
+      const b = this.mpBoss;
+      if (!b || !b.active || b.defeating) return;
+      this._setBossBeams([], false);
+      this._updateBossLaneNumbers([]);
+      this._setBossCannonCharge(0, false);
+      b.barrageTriggered = true;
+      b.phase = 'barrage';
+      b.phaseTimer = 10.0;
+      b.barrageTick = 0.25;
+      b.lastBarrageLane = -1;
+      if (audio.playBossPhaseBreak) audio.playBossPhaseBreak(b.stage);
+      const label =
+        b.stage === 1
+          ? { title: 'METEOR BARRAGE!', sub: 'BLAST THEM FOR 10s!' }
+          : b.stage === 2
+            ? { title: 'ICE BARRAGE!', sub: '2-HIT CRYSTAL METEORS!' }
+            : { title: 'FIREBALL BARRAGE!', sub: 'DODGE FOR 10s!' };
+      if (this.cb.onFeedback) {
+        this.cb.onFeedback({ type: 'sector', scoreText: label.title, subText: label.sub });
+      }
+      this._emitBossUi();
+    }
+
+    _setBossCannonCharge(progress, active) {
+      const b = this.mpBoss;
+      if (!b || !b.chargeCannons) return;
+      const p = Math.max(0, Math.min(1, Number(progress) || 0));
+      b.chargeCannons.forEach((cn, idx) => {
+        const show = Boolean(active) || cn.flashTimer > 0;
+        cn.chargeOrb.visible = show;
+        cn.chargeGlow.visible = show;
+        if (cn.flashTimer > 0) {
+          cn.chargeOrb.scale.setScalar(1.35);
+          cn.chargeGlow.scale.setScalar(1.55);
+          cn.bore.material.opacity = 1.0;
+        } else if (active) {
+          const wobble = 0.92 + Math.sin(this.elapsed * 24 + idx * 0.9) * 0.14;
+          const orbS = (0.35 + p * 1.1) * wobble;
+          cn.chargeOrb.scale.setScalar(orbS);
+          // Converging ring shrinks inward tightly as the cannon reaches full charge!
+          const ringS = Math.max(0.45, (2.2 - p * 1.45)) * wobble;
+          cn.chargeGlow.scale.setScalar(ringS);
+          cn.chargeGlow.rotation.z += 0.08;
+          cn.bore.material.opacity = 0.65 + p * 0.35;
+        } else {
+          cn.bore.material.opacity = 0.6;
+        }
+      });
+    }
+
+    _spawnBossBarrageMeteor() {
+      const b = this.mpBoss;
+      if (!b || !b.active || b.defeating) return;
+      const xs = this._getLaneXs();
+      if (!xs.length) return;
+      // Pick random lane (never same lane twice back-to-back!)
+      let laneIdx = Math.floor(Math.random() * xs.length);
+      if (xs.length > 1 && laneIdx === b.lastBarrageLane) {
+        laneIdx = (laneIdx + 1 + Math.floor(Math.random() * (xs.length - 1))) % xs.length;
+      }
+      b.lastBarrageLane = laneIdx;
+
+      const isFireball = b.stage >= 3;
+      const isIce = b.stage === 2;
+      const hp = isFireball ? 999 : isIce ? 2 : 1;
+      const speedMult = isFireball ? 0.8 : isIce ? 0.65 : 0.72;
+      const m = this._createMeteorMesh(hp, isFireball);
+      const mz = b.enterZ + 3.2;
+      m.group.position.set(xs[laneIdx], 0.45, mz);
+      this.meteorGroup.add(m.group);
+      this.meteors.push({
+        ...m,
+        lane: laneIdx,
+        hp,
+        maxHp: hp,
+        speedMult,
+        hitFlash: 0,
+        rx: isFireball ? 3.2 : 1.5 + Math.random() * 1.2,
+        ry: isFireball ? 2.4 : 1.2 + Math.random() * 1.1,
+      });
+
+      // Muzzle flash on the EXACT matching Big Zam cannon!
+      if (b.chargeCannons && b.chargeCannons[laneIdx]) {
+        b.chargeCannons[laneIdx].flashTimer = 0.24;
+      }
+      this._spawnBurst(xs[laneIdx], 1.1, mz, isFireball ? 0xf97316 : isIce ? 0x67e8f9 : 0xfbbf24, 10, true);
+      if (audio.playBossMeteorLaunch) audio.playBossMeteorLaunch(isFireball);
+    }
+
     _checkBossDamageTier() {
       const b = this.mpBoss;
       if (!b || b.defeating) return;
       const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
+      // v25.0: Below 50% HP triggers a dramatic 10-second Meteor Barrage ONCE per Boss!
+      if (!b.barrageTriggered && ratio <= 0.5 && ratio > 0) {
+        this.startBossBarrageNow();
+        return;
+      }
       if (b.damageTier < 1 && ratio <= 0.66 && ratio > 0) {
         b.damageTier = 1;
         this._spawnMeteorExplosion(-5.5, 2.8, b.enterZ + 2.8, true);
@@ -7451,8 +7615,34 @@
 
       if (this.intro && this.intro.active) return;
 
+      // Decay Big Zam cannon muzzle flashes every frame
+      if (b.chargeCannons && b.chargeCannons.length) {
+        b.chargeCannons.forEach((cn) => {
+          if (cn.flashTimer > 0) cn.flashTimer = Math.max(0, cn.flashTimer - dt);
+        });
+      }
+
+      // Full-lane charging effect across ALL Big Zam cannons during 'dodge' (zero spoiler!)
+      if (b.phase === 'dodge') {
+        const dur = Math.max(0.5, (b.wave && b.wave.dodgeSec) || 3.5);
+        const prog = Math.max(0, Math.min(1, 1 - b.phaseTimer / dur));
+        this._setBossCannonCharge(prog, true);
+      } else {
+        this._setBossCannonCharge(0, false);
+      }
+
       b.phaseTimer -= dt;
-      if (b.phase === 'preview' && b.phaseTimer <= 0) {
+      if (b.phase === 'barrage') {
+        b.barrageTick -= dt;
+        if (b.barrageTick <= 0 && b.phaseTimer > 0.3) {
+          b.barrageTick += 1.0; // 1 meteor every second for 10 seconds!
+          this._spawnBossBarrageMeteor();
+        }
+        if (b.phaseTimer <= 0) {
+          b.phase = 'cooldown';
+          b.phaseTimer = 1.6;
+        }
+      } else if (b.phase === 'preview' && b.phaseTimer <= 0) {
         b.phase = 'dodge';
         b.phaseTimer = b.wave.dodgeSec;
         this._updateBossLaneNumbers(b.wave.laneNumbers);
@@ -7462,6 +7652,7 @@
         b.phase = 'beam';
         b.phaseTimer = b.wave.beamSec;
         b.beamHitChecked = false;
+        this._setBossCannonCharge(0, false);
         this._setBossBeams(b.wave.dangerLanes, true);
         if (audio.playBossLaser) audio.playBossLaser(b.stage);
         else audio.playMeteorBoom(true);
