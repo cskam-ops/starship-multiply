@@ -21,7 +21,7 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=25.0" />
+  <link rel="stylesheet" href="./styles.css?v=26.0" />
 </head>
 <body>
   <!-- PHONE PORTRAIT ROTATE PROMPT (only visible on narrow portrait mobile phones) -->
@@ -106,7 +106,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v25.0</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v26.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -150,7 +150,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Hall of Armor · v25.0</div>
+        <div class="subtitle">Hall of Armor · v26.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -278,7 +278,7 @@
       </div>
     </div>
 
-    <!-- v25.0: Co-op Alien Boss HUD (replaces question banner; NO floor warning boxes!) -->
+    <!-- v26.0: Co-op Alien Boss HUD (replaces question banner; NO floor warning boxes!) -->
     <div id="bossHudPanel" class="boss-hud-panel stage-1" style="display:none;" role="status" aria-live="polite">
       <div class="boss-hud-head">
         <div>
@@ -293,7 +293,7 @@
       <div id="bossAlertStrip" class="boss-alert-strip">⚠ TARGET FACTOR: 5</div>
     </div>
 
-    <!-- v25.0: Interactive Assisting Drone 7-second Redeploy Banner -->
+    <!-- v26.0: Interactive Assisting Drone 7-second Redeploy Banner -->
     <div id="droneFreezeBanner" class="drone-freeze-banner" style="display:none;" role="status" aria-live="polite">
       <div class="drone-freeze-title">⟳ REDEPLOYING DRONE</div>
       <div id="droneFreezeSub" class="drone-freeze-sub">New drone ready in 7.0s...</div>
@@ -466,13 +466,13 @@
         <div class="mp-lobby-meta">
           <span id="mpHostModeBadge" class="sync-pill">DEMO FLEET</span>
           <div class="mp-count-big"><span id="mpHostCount">0</span><small> / 50 PILOTS</small></div>
-          <div id="mpHostStagePreview" class="mp-stage-preview">Co-op · M1 (6L · 0.68×) → BOSS → M2 (6L · 0.75×) → BOSS → M3 (7L · 0.82×) → BOSS</div>
+          <div id="mpHostStagePreview" class="mp-stage-preview">Raids · M1 (6L · 0.68×) → BOSS → M2 (6L · 0.75×) → BOSS → M3 (7L · 0.82×) → BOSS</div>
         </div>
       </div>
 
       <div class="mp-mode-selector" role="group" aria-label="Multiplayer Mode">
         <button id="mpModeCoopBtn" class="mp-mode-btn active" type="button" data-mp-mode="coop">
-          <strong>CO-OPERATE</strong>
+          <strong>RAIDS</strong>
           <span>Bosses every 10 Qs · 1-shield Assisting Drones</span>
         </button>
         <button id="mpModeSurviveBtn" class="mp-mode-btn" type="button" data-mp-mode="survive">
@@ -480,7 +480,7 @@
           <span>All fireballs · Dodge &amp; Last Standing</span>
         </button>
       </div>
-      <div id="mpModeDesc" class="mp-mode-desc">Blast 2-lane rocks &amp; battle Alien Bosses (FACTOR-1 / DIVISOR MK.II / PRIME OVERLORD)! Defeat a Boss to revive all Drones &amp; restore +1 shield.</div>
+      <div id="mpModeDesc" class="mp-mode-desc">Team up in Raids! Blast 2-lane rocks &amp; battle Alien Bosses (FACTOR-1 / DIVISOR MK.II / PRIME OVERLORD). Defeat a Boss to revive all Drones &amp; restore +1 shield.</div>
 
       <div id="mpHostPlayerGrid" class="mp-player-grid">
         <div class="mp-empty-hint">Waiting for students to join with the 4-digit PIN...</div>
@@ -525,7 +525,7 @@
     <div class="modal-card mp-join-card">
       <div class="mp-pin-label">ROOM PIN</div>
       <div id="mpWaitPin" class="mp-pin-code small">0000</div>
-      <div id="mpWaitModeBadge" class="mp-wait-mode-badge coop">CO-OP MODE · BLAST 2-LANE ROCKS</div>
+      <div id="mpWaitModeBadge" class="mp-wait-mode-badge coop">RAIDS MODE · ROCKS &amp; ALIEN BOSSES!</div>
       <div id="mpWaitPilotChip" class="mp-wait-chip">Pilot Ready</div>
       <p id="mpWaitStatus" class="mp-join-sub">Connected! Waiting for your teacher to start the mission...</p>
       <div class="mp-wait-count"><span id="mpWaitCount">1</span> pilots in hangar</div>
@@ -594,7 +594,7 @@
         </div>
         <div class="mr-kpi amber">
           <div id="mpSumHits" class="val">0</div>
-          <div id="mpSumHitsLbl" class="lbl">CO-OP HITS</div>
+          <div id="mpSumHitsLbl" class="lbl">RAID HITS</div>
         </div>
       </div>
 
@@ -718,14 +718,14 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=25.0"></script>
-  <script src="./config.js?v=25.0"></script>
-  <script src="./audio.js?v=25.0"></script>
-  <script src="./sheet.js?v=25.0"></script>
-  <script src="./ships.js?v=25.0"></script>
-  <script src="./custom-parts.js?v=25.0"></script>
-  <script src="./multiplayer.js?v=25.0"></script>
-  <script src="./game.js?v=25.0"></script>
-  <script src="./app.js?v=25.0"></script>
+  <script src="./lib/three.min.js?v=26.0"></script>
+  <script src="./config.js?v=26.0"></script>
+  <script src="./audio.js?v=26.0"></script>
+  <script src="./sheet.js?v=26.0"></script>
+  <script src="./ships.js?v=26.0"></script>
+  <script src="./custom-parts.js?v=26.0"></script>
+  <script src="./multiplayer.js?v=26.0"></script>
+  <script src="./game.js?v=26.0"></script>
+  <script src="./app.js?v=26.0"></script>
 </body>
 </html>

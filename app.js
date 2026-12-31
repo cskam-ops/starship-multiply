@@ -589,10 +589,10 @@
         const st = Number(ui.stage) || 1;
         mpEl.bossAlert.textContent =
           st >= 3
-            ? `🔥 FIREBALL BARRAGE! DODGE! · ${t}s`
+            ? `🔥 3-LANE FIREBALL VOLLEY! DODGE! · ${t}s`
             : st === 2
-              ? `❄ ICE METEOR BARRAGE! 2-HIT! · ${t}s`
-              : `☄ METEOR BARRAGE! BLAST THEM! · ${t}s`;
+              ? `❄ ALL-LANE ICE WALL! 2-HIT! · ${t}s`
+              : `☄ ALL-LANE METEOR WALL! BLAST! · ${t}s`;
       } else if (ui.phase === 'preview') {
         mpEl.bossAlert.textContent = `⚠ TARGET FACTOR: ${f} (${t}s)${dmgShort}`;
       } else if (ui.phase === 'dodge') {
@@ -623,18 +623,18 @@
     if (mpEl.hostStagePreview) {
       mpEl.hostStagePreview.textContent = isSurvive
         ? 'Survive · M1 (6L · 0.84×) → M2 (6L · 0.92×) → M3 (7L · 1.01×)'
-        : 'Co-op · M1 (6L · 0.68×) → BOSS → M2 (6L · 0.75×) → BOSS → M3 (7L · 0.82×) → BOSS';
+        : 'Raids · M1 (6L · 0.68×) → BOSS → M2 (6L · 0.75×) → BOSS → M3 (7L · 0.82×) → BOSS';
     }
     if (mpEl.modeDesc) {
       mpEl.modeDesc.textContent = isSurvive
         ? 'All rocks are blazing fireballs! Fire freely to spark ricochets, dodge left/right, and be the last standing.'
-        : 'Blast 2-lane rocks & battle Alien Bosses (FACTOR-1 / DIVISOR MK.II / PRIME OVERLORD)! Defeat a Boss to revive all Drones & restore +1 shield.';
+        : 'Team up in Raids! Blast 2-lane rocks & battle Alien Bosses (FACTOR-1 / DIVISOR MK.II / PRIME OVERLORD). Defeat a Boss to revive all Drones & restore +1 shield.';
     }
     if (mpEl.waitModeBadge) {
       mpEl.waitModeBadge.className = isSurvive ? 'mp-wait-mode-badge survive' : 'mp-wait-mode-badge coop';
       mpEl.waitModeBadge.textContent = isSurvive
         ? 'SURVIVE MODE · DODGE FIREBALLS!'
-        : 'CO-OP MODE · ROCKS & ALIEN BOSSES!';
+        : 'RAIDS MODE · ROCKS & ALIEN BOSSES!';
     }
   }
 
@@ -761,7 +761,7 @@
     const isSurvive = stats.mpMode === 'survive';
     const isTeacher = mp.client.role === 'teacher';
     const nextStage = stageNum + 1;
-    if (mpEl.intTitle) mpEl.intTitle.textContent = `M${stageNum} Complete · ${isSurvive ? 'Survive' : 'Co-op'}`;
+    if (mpEl.intTitle) mpEl.intTitle.textContent = `M${stageNum} Complete · ${isSurvive ? 'Survive' : 'Raids'}`;
     if (mpEl.intBadge) mpEl.intBadge.textContent = `NEXT: M${nextStage}`;
     if (mpEl.intAlive) mpEl.intAlive.textContent = `${stats.alive}/${stats.total}`;
     if (mpEl.intDrones) mpEl.intDrones.textContent = String(isSurvive ? stats.eliminated : stats.drones);
@@ -786,10 +786,10 @@
     const isSurvive = stats.mpMode === 'survive';
     closeAllMpModals();
     if (mpEl.sumEyebrow) {
-      mpEl.sumEyebrow.textContent = isSurvive ? '★ SURVIVAL DEBRIEFING ★' : '★ CO-OP SQUAD DEBRIEFING ★';
+      mpEl.sumEyebrow.textContent = isSurvive ? '★ SURVIVAL DEBRIEFING ★' : '★ RAID SQUAD DEBRIEFING ★';
     }
     if (mpEl.sumTitle) mpEl.sumTitle.textContent = 'MISSION REPORT';
-    if (mpEl.sumBadge) mpEl.sumBadge.textContent = isSurvive ? 'SURVIVE · M1–M3' : 'CO-OP · M1–M3';
+    if (mpEl.sumBadge) mpEl.sumBadge.textContent = isSurvive ? 'SURVIVE · M1–M3' : 'RAIDS · M1–M3';
 
     if (mpEl.sumMvpCard) {
       const mvp = stats.ranked && stats.ranked[0];
@@ -797,7 +797,7 @@
         const hs = houseStyleFor(mvp.house);
         const sNum = !isSurvive && mvp.drone ? 0 : Number(mvp.shipNum) || 2;
         const thumb = getShipThumbHtml(sNum, mvp.house, 'mr-mvp-ship', mvp.customParts);
-        const mvpTag = isSurvive ? '🏆 LAST STANDING CHAMPION' : '🏆 FLEET MVP';
+        const mvpTag = isSurvive ? '🏆 LAST STANDING CHAMPION' : '🏆 RAID MVP';
         mpEl.sumMvpCard.style.display = 'flex';
         mpEl.sumMvpCard.style.background = hs.bg;
         mpEl.sumMvpCard.style.color = hs.text;
@@ -816,7 +816,7 @@
     if (mpEl.sumDrones) mpEl.sumDrones.textContent = String(isSurvive ? stats.eliminated : stats.drones);
     if (mpEl.sumDronesLbl) mpEl.sumDronesLbl.textContent = isSurvive ? 'ELIMINATED' : 'ASSISTING DRONES';
     if (mpEl.sumHits) mpEl.sumHits.textContent = isSurvive ? `${stats.survivors.length}` : stats.totalHits.toLocaleString();
-    if (mpEl.sumHitsLbl) mpEl.sumHitsLbl.textContent = isSurvive ? 'LAST STANDING' : 'CO-OP HITS';
+    if (mpEl.sumHitsLbl) mpEl.sumHitsLbl.textContent = isSurvive ? 'LAST STANDING' : 'RAID HITS';
     renderMpSurvivors(mpEl.sumSurvivorsWrap, mpEl.sumSurvivors, isSurvive ? stats.survivors : []);
     renderMpHouseBars(mpEl.sumHouses, stats.byHouse);
 
@@ -882,10 +882,10 @@
       el.controlHint.classList.remove('fade-out', 'drone-hint', 'survive-hint');
       if (isSurvive && !isTeacher) el.controlHint.classList.add('survive-hint');
       el.controlHint.textContent = isTeacher
-        ? `ROOM ${room.pin} · ${isSurvive ? 'SURVIVE' : 'CO-OP'} Macro Fleet View`
+        ? `ROOM ${room.pin} · ${isSurvive ? 'SURVIVE' : 'RAIDS'} Macro Fleet View`
         : isSurvive
           ? 'SURVIVE MODE · Dodge fireballs! (Shots ricochet!)'
-          : 'CO-OP MODE · Tap anywhere to FIRE at 2-lane rocks! · ◀ ▶ to steer';
+          : 'RAIDS MODE · Tap anywhere to FIRE at 2-lane rocks! · ◀ ▶ to steer';
     }
     const mpShipNum = 11; // v20.0: Custom ship is the only choice in ALL multiplayer modes!
     engine.startMultiplayerGame({

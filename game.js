@@ -7274,37 +7274,56 @@
       if (!b || !b.active || b.defeating) return;
       const xs = this._getLaneXs();
       if (!xs.length) return;
-      // Pick random lane (never same lane twice back-to-back!)
-      let laneIdx = Math.floor(Math.random() * xs.length);
-      if (xs.length > 1 && laneIdx === b.lastBarrageLane) {
-        laneIdx = (laneIdx + 1 + Math.floor(Math.random() * (xs.length - 1))) % xs.length;
-      }
-      b.lastBarrageLane = laneIdx;
 
       const isFireball = b.stage >= 3;
       const isIce = b.stage === 2;
       const hp = isFireball ? 999 : isIce ? 2 : 1;
-      const speedMult = isFireball ? 0.8 : isIce ? 0.65 : 0.72;
-      const m = this._createMeteorMesh(hp, isFireball);
+      const speedMult = isFireball ? 0.82 : isIce ? 0.68 : 0.75;
       const mz = b.enterZ + 3.2;
-      m.group.position.set(xs[laneIdx], 0.45, mz);
-      this.meteorGroup.add(m.group);
-      this.meteors.push({
-        ...m,
-        lane: laneIdx,
-        hp,
-        maxHp: hp,
-        speedMult,
-        hitFlash: 0,
-        rx: isFireball ? 3.2 : 1.5 + Math.random() * 1.2,
-        ry: isFireball ? 2.4 : 1.2 + Math.random() * 1.1,
+
+      let targetLanes = [];
+      if (isFireball) {
+        // C3: 3 distinct random lanes out of 7 (always leaves 4 safe lanes!)
+        const pool = xs.map((_, idx) => idx);
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = pool[i];
+          pool[i] = pool[j];
+          pool[j] = tmp;
+        }
+        targetLanes = pool.slice(0, Math.min(3, Math.max(1, xs.length - 2)));
+        // Shuffle slightly again if exact same trio happened twice in a row
+        const sig = targetLanes.slice().sort((a, c) => a - c).join(',');
+        if (sig === b.lastBarrageSig && pool.length >= 4) {
+          targetLanes = pool.slice(1, 4);
+        }
+        b.lastBarrageSig = targetLanes.slice().sort((a, c) => a - c).join(',');
+      } else {
+        // C1 & C2: FULL WALL — ALL lanes simultaneously!
+        targetLanes = xs.map((_, idx) => idx);
+      }
+
+      targetLanes.forEach((laneIdx) => {
+        const m = this._createMeteorMesh(hp, isFireball);
+        m.group.position.set(xs[laneIdx], 0.45, mz);
+        this.meteorGroup.add(m.group);
+        this.meteors.push({
+          ...m,
+          lane: laneIdx,
+          hp,
+          maxHp: hp,
+          speedMult,
+          hitFlash: 0,
+          rx: isFireball ? 3.2 : 1.5 + Math.random() * 1.2,
+          ry: isFireball ? 2.4 : 1.2 + Math.random() * 1.1,
+        });
+        if (b.chargeCannons && b.chargeCannons[laneIdx]) {
+          b.chargeCannons[laneIdx].flashTimer = 0.28;
+        }
+        this._spawnBurst(xs[laneIdx], 1.1, mz, isFireball ? 0xf97316 : isIce ? 0x67e8f9 : 0xfbbf24, 7, true);
       });
 
-      // Muzzle flash on the EXACT matching Big Zam cannon!
-      if (b.chargeCannons && b.chargeCannons[laneIdx]) {
-        b.chargeCannons[laneIdx].flashTimer = 0.24;
-      }
-      this._spawnBurst(xs[laneIdx], 1.1, mz, isFireball ? 0xf97316 : isIce ? 0x67e8f9 : 0xfbbf24, 10, true);
+      // Play launch SFX once per volley so audio stays crisp & never clips!
       if (audio.playBossMeteorLaunch) audio.playBossMeteorLaunch(isFireball);
     }
 
@@ -7635,7 +7654,7 @@
       if (b.phase === 'barrage') {
         b.barrageTick -= dt;
         if (b.barrageTick <= 0 && b.phaseTimer > 0.3) {
-          b.barrageTick += 1.0; // 1 meteor every second for 10 seconds!
+          b.barrageTick += 1.5; // Full-lane (C1/C2) or 3-lane Fireball (C3) volley every 1.5s for 10s!
           this._spawnBossBarrageMeteor();
         }
         if (b.phaseTimer <= 0) {
