@@ -69,13 +69,13 @@
     return lo + Math.floor(Math.random() * (hi - lo + 1));
   }
 
-  // v22.0: Co-op Alien Boss definitions (3 distinct dreadnoughts; C3 deals 2 shield damage!)
+  // v28.0: Raid Alien Boss definitions (HP scaled 2.5x; C3 deals 2 shield damage!)
   const BOSS_DEFS = {
     1: {
       stage: 1,
       name: 'FACTOR-1',
       title: 'Orbital Disc Mothership',
-      hpPerPlayer: 75,
+      hpPerPlayer: 188, // 75 * 2.5
       minFactor: 2,
       maxFactor: 6,
       maxNum: 60,
@@ -90,7 +90,7 @@
       stage: 2,
       name: 'DIVISOR MK.II',
       title: 'Twin-Blade Siege Warship',
-      hpPerPlayer: 95,
+      hpPerPlayer: 238, // 95 * 2.5
       minFactor: 4,
       maxFactor: 9,
       maxNum: 90,
@@ -105,7 +105,7 @@
       stage: 3,
       name: 'PRIME OVERLORD',
       title: 'Singularity Dreadnought',
-      hpPerPlayer: 120,
+      hpPerPlayer: 300, // 120 * 2.5
       minFactor: 6,
       maxFactor: 12,
       maxNum: 120,
@@ -121,47 +121,95 @@
   function computeBossHp(stage, initialPlayerCount) {
     const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
     const n = Math.max(1, Number(initialPlayerCount) || 1);
-    // Strictly based on INITIAL total players in the room (not surviving count!)
-    return Math.max(150, Math.round(n * def.hpPerPlayer));
+    // Strictly based on INITIAL total players in the room (not surviving count!), scaled 2.5x!
+    return Math.max(375, Math.round(n * def.hpPerPlayer));
   }
 
-  function generateBossWave(stage, laneCount, hpRatio) {
+  // Deterministic PRNG (Mulberry32) so EVERY device in a Raid room gets the EXACT SAME dangerLanes
+  // for a given (roomPin, stage, waveNum), while generating DIFFERENT local factors & numbers!
+  function _hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str || '0000');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function _mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function computeSharedDangerLanes(roomPin, stage, waveNum, laneCount, hpRatio) {
+    const st = Number(stage) || 1;
+    const lanes = Math.max(4, Number(laneCount) || 6);
+    const ratio = Math.max(0, Math.min(1, Number(hpRatio !== undefined ? hpRatio : 1)));
+    let dangerTarget = st >= 3 ? 4 : st === 2 ? 3 : 2;
+    if (ratio <= 0.33) {
+      dangerTarget = Math.max(2, lanes - 2);
+    } else if (ratio <= 0.66) {
+      dangerTarget = Math.min(st >= 3 ? lanes - 2 : 3 + (st === 2 ? 1 : 0), Math.max(2, lanes - 2));
+    }
+    dangerTarget = Math.min(dangerTarget, Math.max(2, lanes - 2));
+
+    const rng = _mulberry32(_hashSeed(`${roomPin || '0000'}:S${st}:W${waveNum || 1}:L${lanes}`));
+    const idxs = [];
+    for (let i = 0; i < lanes; i++) idxs.push(i);
+    for (let i = idxs.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = idxs[i];
+      idxs[i] = idxs[j];
+      idxs[j] = tmp;
+    }
+    return idxs.slice(0, dangerTarget).sort((a, b) => a - b);
+  }
+
+  function generateBossWave(stage, laneCount, hpRatio, fixedDangerLanes, roomPin, waveNum) {
     const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
     const st = Number(stage) || 1;
     const lanes = Math.max(4, Number(laneCount) || 6);
     const factor = randInt(def.minFactor, def.maxFactor);
     const ratio = Math.max(0, Math.min(1, Number(hpRatio !== undefined ? hpRatio : 1)));
 
-    // Escalate danger lanes & attack tempo by stage AND as HP drops (ALWAYS >= 2 safe lanes!)
-    let dangerTarget = st >= 3 ? 4 : st === 2 ? 3 : 2;
+    // Escalate attack tempo by stage AND as HP drops (ALWAYS >= 2 safe lanes!)
     let previewSec = st >= 3 ? 1.65 : st === 2 ? 1.85 : 2.0;
     let dodgeSec = st >= 3 ? 3.5 : st === 2 ? 3.8 : 4.0;
     let beamSec = st >= 3 ? 1.45 : 1.25;
     let cooldownSec = st >= 3 ? 1.7 : st === 2 ? 2.2 : 2.6;
     if (ratio <= 0.33) {
-      dangerTarget = Math.max(2, lanes - 2);
       previewSec = st >= 3 ? 1.2 : 1.45;
       dodgeSec = st >= 3 ? 2.75 : 3.0;
       beamSec = st >= 3 ? 1.35 : 1.15;
       cooldownSec = st >= 3 ? 0.35 : 0.55;
     } else if (ratio <= 0.66) {
-      dangerTarget = Math.min(st >= 3 ? lanes - 2 : 3 + (st === 2 ? 1 : 0), Math.max(2, lanes - 2));
       previewSec = st >= 3 ? 1.4 : 1.7;
       dodgeSec = st >= 3 ? 3.1 : 3.45;
       beamSec = st >= 3 ? 1.4 : 1.2;
       cooldownSec = st >= 3 ? 0.9 : 1.3;
     }
-    dangerTarget = Math.min(dangerTarget, Math.max(2, lanes - 2));
 
-    const idxs = [];
-    for (let i = 0; i < lanes; i++) idxs.push(i);
-    idxs.sort(() => Math.random() - 0.5);
-    const dangerLanes = idxs.slice(0, dangerTarget).sort((a, b) => a - b);
+    // Use EXACT synced dangerLanes (from Host OR deterministic room seed) so EVERY device fires beams on the SAME lanes!
+    let dangerLanes;
+    if (Array.isArray(fixedDangerLanes) && fixedDangerLanes.length > 0) {
+      dangerLanes = Array.from(
+        new Set(fixedDangerLanes.map((x) => Number(x)).filter((x) => Number.isInteger(x) && x >= 0 && x < lanes))
+      ).sort((a, b) => a - b);
+      if (dangerLanes.length > lanes - 2) dangerLanes = dangerLanes.slice(0, Math.max(2, lanes - 2));
+    } else {
+      dangerLanes = computeSharedDangerLanes(roomPin, st, waveNum || 1, lanes, ratio);
+    }
     const dangerSet = new Set(dangerLanes);
 
+    // Anti-cheat: EVERY device fills those SAME dangerLanes with multiples of its OWN random factor!
     const used = new Set();
     const laneNumbers = new Array(lanes).fill(0);
-    // Fill danger lanes with distinct multiples of `factor`
     const maxK = Math.max(3, Math.floor(def.maxNum / factor));
     dangerLanes.forEach((ln) => {
       let cand = factor * randInt(2, maxK);
@@ -173,7 +221,6 @@
       used.add(cand);
       laneNumbers[ln] = cand;
     });
-    // Fill safe lanes with distinct NON-multiples of `factor`
     for (let ln = 0; ln < lanes; ln++) {
       if (dangerSet.has(ln)) continue;
       let cand = randInt(Math.max(2, factor + 1), def.maxNum);
@@ -188,6 +235,7 @@
     }
 
     return {
+      waveNum: Number(waveNum) || 1,
       factor,
       laneNumbers,
       dangerLanes,
@@ -297,7 +345,7 @@
         for (let l = 0; l <= st.lanes - 2; l++) {
           if (!fireballLanes.has(l) && !fireballLanes.has(l + 1)) pairStarts.push(l);
         }
-        const boulderCount = st.id === 1 ? randInt(3, 4) : st.id === 2 ? randInt(4, 5) : randInt(5, 6);
+        const boulderCount = st.id === 1 ? randInt(4, 6) : st.id === 2 ? randInt(5, 7) : randInt(5, 7);
         const chosenPairs = [];
         // Always bias the first boulder near the correct lane for exciting teamwork!
         const guardPairs = pairStarts.filter((p) => p === correctLane || p + 1 === correctLane);
@@ -1116,6 +1164,7 @@
     MP_STAGES,
     BOSS_DEFS,
     computeBossHp,
+    computeSharedDangerLanes,
     generateBossWave,
     getStageForQuestion,
     scaleMeteorHp,

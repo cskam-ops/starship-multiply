@@ -579,7 +579,12 @@
     const hp = Math.max(0, Number(ui.hp) || 0);
     const maxHp = Math.max(1, Number(ui.maxHp) || 1);
     const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
-    if (mpEl.bossHpText) mpEl.bossHpText.textContent = `${hp.toLocaleString()} / ${maxHp.toLocaleString()} HP`;
+    if (mpEl.bossHpText) {
+      mpEl.bossHpText.textContent =
+        ui.phase === 'barrage'
+          ? `${hp.toLocaleString()} / ${maxHp.toLocaleString()} HP · 🛡 SHIELDED`
+          : `${hp.toLocaleString()} / ${maxHp.toLocaleString()} HP`;
+    }
     if (mpEl.bossHpFill) {
       mpEl.bossHpFill.style.width = `${pct.toFixed(1)}%`;
       mpEl.bossHpFill.classList.toggle('danger', pct <= 35);
@@ -592,10 +597,10 @@
         const st = Number(ui.stage) || 1;
         mpEl.bossAlert.textContent =
           st >= 3
-            ? `🔥 4-LANE FIREBALL VOLLEY! DODGE! · ${t}s`
+            ? `🛡 BOSS IMMUNE · 🔥 4-LANE FIREBALL VOLLEY! DODGE! · ${t}s`
             : st === 2
-              ? `❄ ALL-LANE ICE WALL! 2-HIT! · ${t}s`
-              : `☄ ALL-LANE METEOR WALL! BLAST! · ${t}s`;
+              ? `🛡 BOSS IMMUNE · ❄ ALL-LANE ICE WALL! 2-HIT! · ${t}s`
+              : `🛡 BOSS IMMUNE · ☄ ALL-LANE METEOR WALL! BLAST! · ${t}s`;
       } else if (ui.phase === 'preview') {
         mpEl.bossAlert.textContent = `⚠ TARGET FACTOR: ${f} (${t}s)${dmgShort}`;
       } else if (ui.phase === 'dodge') {
@@ -913,6 +918,7 @@
       role: mp.client.role,
       mpMode: mode,
       localPlayerId: mp.client.playerId,
+      roomPin: room.pin || '',
       shipNum: mpShipNum,
       customParts: customApi ? customApi.inventory.data.equipped : null,
       questions: room.questions,
@@ -937,6 +943,9 @@
         engine.syncMpMeteorHits(room.meteorHits || {});
         if (room.bossHits !== undefined && engine.mpBoss && engine.mpBoss.active) {
           engine.syncRemoteBossHits(room.bossHits);
+        }
+        if (room.boss && engine.mpBoss && engine.mpBoss.active && mp.client.role === 'student') {
+          engine.syncRemoteBossWave(room.boss);
         }
         if (mpEl.alivePill) {
           const st = mp.client.getSummaryStats();

@@ -4020,6 +4020,7 @@
       this.mpMode = opts.mpMode === 'survive' ? 'survive' : 'coop';
       this.mpRole = opts.role === 'teacher' ? 'teacher' : 'student';
       this.mpLocalId = opts.localPlayerId || '';
+      this.mpRoomPin = String(opts.roomPin || '');
       this.mpQuestions = Array.isArray(opts.questions) ? opts.questions : [];
       this.mpStage = 1;
       this.mpPaused = false;
@@ -4115,6 +4116,7 @@
       this.mpActive = false;
       this.mpMode = 'coop';
       this.mpRole = null;
+      this.mpRoomPin = '';
       this.mpPaused = false;
       this.mpIsDrone = false;
       this.droneLives = 1;
@@ -5691,33 +5693,48 @@
           }
         }
 
-        // v24.0: Player shots continuously hit the Alien Boss spanning ALL lanes w/ recoil, armor sparks & hit SFX!
+        // v24.0 / v28.0: Player shots continuously hit the Alien Boss spanning ALL lanes —
+        // EXCEPT during Meteor Barrage when the Boss deploys an immune energy shield dome!
         if (!hit && this.mpBoss && this.mpBoss.active && l.mesh.position.z <= -22.5) {
           hit = true;
-          const dmg = this.mpActive && this.mpIsDrone ? 0.25 : 1;
-          this.score += this.mpActive && this.mpIsDrone ? 4 : 15;
           const hitX = l.mesh.position.x;
           const hitY = 1.9 + Math.random() * 2.2;
           const hitZ = -23.0;
-          this.mpBoss.hitFlash = 0.16;
-          this.mpBoss.recoilZ = Math.min(1.8, (this.mpBoss.recoilZ || 0) + (this.mpIsDrone ? 0.18 : 0.42));
-          this.mpBoss.recoilRoll = (Math.random() < 0.5 ? -1 : 1) * (this.mpIsDrone ? 0.02 : 0.045);
-          this._spawnBurst(hitX, hitY, hitZ, 0xffffff, 5, true);
-          this._spawnBurst(hitX, hitY, hitZ, this.mpIsDrone ? 0xe0f2fe : 0xfbbf24, 6, true);
-          this._spawnBurst(hitX, hitY, hitZ, this.mpBoss.def.accentHex, 5, true);
-          if (this.boomLight) {
-            this.boomLight.position.set(hitX, hitY, hitZ + 1.2);
-            this.boomLight.color.setHex(this.mpIsDrone ? 0xe0f2fe : this.mpBoss.def.accentHex);
-            this.boomLight.intensity = 6.5;
-            this.boomLightLife = 0.14;
-          }
-          if (audio.playBossArmorHit) audio.playBossArmorHit();
-          if (this.cb.onMpBossHit) {
-            this.cb.onMpBossHit(dmg);
+          if (this.mpBoss.phase === 'barrage') {
+            this.mpBoss.shieldFlash = 0.22;
+            this._spawnBurst(hitX, hitY, hitZ + 1.4, 0x38bdf8, 6, true);
+            this._spawnBurst(hitX, hitY, hitZ + 1.5, 0xfef08a, 4, true);
+            if (this.boomLight) {
+              this.boomLight.position.set(hitX, hitY, hitZ + 2.0);
+              this.boomLight.color.setHex(0x38bdf8);
+              this.boomLight.intensity = 5.0;
+              this.boomLightLife = 0.12;
+            }
+            if (audio.playRicochet) audio.playRicochet();
+            else audio.playTap();
           } else {
-            this.applyLocalBossDamage(dmg);
+            const dmg = this.mpActive && this.mpIsDrone ? 0.25 : 1;
+            this.score += this.mpActive && this.mpIsDrone ? 4 : 15;
+            this.mpBoss.hitFlash = 0.16;
+            this.mpBoss.recoilZ = Math.min(1.8, (this.mpBoss.recoilZ || 0) + (this.mpIsDrone ? 0.18 : 0.42));
+            this.mpBoss.recoilRoll = (Math.random() < 0.5 ? -1 : 1) * (this.mpIsDrone ? 0.02 : 0.045);
+            this._spawnBurst(hitX, hitY, hitZ, 0xffffff, 5, true);
+            this._spawnBurst(hitX, hitY, hitZ, this.mpIsDrone ? 0xe0f2fe : 0xfbbf24, 6, true);
+            this._spawnBurst(hitX, hitY, hitZ, this.mpBoss.def.accentHex, 5, true);
+            if (this.boomLight) {
+              this.boomLight.position.set(hitX, hitY, hitZ + 1.2);
+              this.boomLight.color.setHex(this.mpIsDrone ? 0xe0f2fe : this.mpBoss.def.accentHex);
+              this.boomLight.intensity = 6.5;
+              this.boomLightLife = 0.14;
+            }
+            if (audio.playBossArmorHit) audio.playBossArmorHit();
+            if (this.cb.onMpBossHit) {
+              this.cb.onMpBossHit(dmg);
+            } else {
+              this.applyLocalBossDamage(dmg);
+            }
+            this._emitHud();
           }
-          this._emitHud();
         }
 
         if (hit || l.mesh.position.z < -128) {
@@ -7142,7 +7159,36 @@
       screenMesh.renderOrder = 32;
       grp.add(screenMesh);
 
-      return { grp, hullMat, darkMat, trimMat, spinParts, chargeCannons, screenCanvas, screenCtx, screenTex };
+      // v28.0: Glowing energy Shield Dome deployed ONLY during Meteor Barrage (100% Boss immunity!)
+      const shieldRadius = Math.max(8.5, totalW * 0.62);
+      const shieldMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const shieldWireMat = new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.36,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const shieldDome = new THREE.Group();
+      const domeShell = new THREE.Mesh(new THREE.SphereGeometry(shieldRadius, 22, 16), shieldMat);
+      domeShell.scale.set(1.06, 0.72, 0.68);
+      const domeWire = new THREE.Mesh(new THREE.IcosahedronGeometry(shieldRadius * 1.015, 1), shieldWireMat);
+      domeWire.scale.set(1.06, 0.72, 0.68);
+      shieldDome.add(domeShell, domeWire);
+      shieldDome.position.set(0, 2.8, 0.6);
+      shieldDome.visible = false;
+      shieldDome.userData = { shieldMat, shieldWireMat, domeWire };
+      grp.add(shieldDome);
+
+      return { grp, hullMat, darkMat, trimMat, spinParts, chargeCannons, shieldDome, screenCanvas, screenCtx, screenTex };
     }
 
     startMpBoss(stage, syncedBossObj) {
@@ -7195,10 +7241,12 @@
       this.bossGroup.add(beamGroup);
       this.bossGroup.visible = true;
 
-      const firstWave =
-        syncedBossObj && syncedBossObj.wave
-          ? syncedBossObj.wave
-          : mpApi.generateBossWave(st, this.laneCount, 1.0);
+      const waveNum = Math.max(1, Number(syncedBossObj && syncedBossObj.waveNum) || 1);
+      const fixedDanger =
+        syncedBossObj && Array.isArray(syncedBossObj.dangerLanes) && syncedBossObj.dangerLanes.length
+          ? syncedBossObj.dangerLanes
+          : null;
+      const firstWave = mpApi.generateBossWave(st, this.laneCount, 1.0, fixedDanger, this.mpRoomPin, waveNum);
 
       const startHp = syncedBossObj && syncedBossObj.hp !== undefined ? Number(syncedBossObj.hp) : maxHp;
       this.mpBoss = {
@@ -7210,9 +7258,11 @@
         hp: startHp,
         phase: 'preview', // 'preview' | 'dodge' | 'beam' | 'cooldown' | 'barrage'
         phaseTimer: firstWave.previewSec || 2.0,
+        waveNum,
         wave: firstWave,
         beamHitChecked: false,
         hitFlash: 0,
+        shieldFlash: 0,
         recoilZ: 0,
         recoilRoll: 0,
         damageTier: startHp / maxHp <= 0.33 ? 2 : startHp / maxHp <= 0.66 ? 1 : 0,
@@ -7228,6 +7278,7 @@
         trimMat: built.trimMat,
         spinParts: built.spinParts || [],
         chargeCannons: built.chargeCannons || [],
+        shieldDome: built.shieldDome || null,
         screenCanvas: built.screenCanvas,
         screenCtx: built.screenCtx,
         screenTex: built.screenTex,
@@ -7248,7 +7299,16 @@
         this.cb.onFeedback({ type: 'sector', scoreText: `BOSS: ${def.name}`, subText: dmgSub });
       }
       if (this.mpRole === 'teacher' && this.cb.onMpHostBossStart) {
-        this.cb.onMpHostBossStart(st, { stage: st, name: def.name, maxHp, hp: maxHp, wave: firstWave, phase: 'preview' });
+        // v28.0: Sync ONLY waveNum + dangerLanes (NEVER factor/laneNumbers!) so devices share dodge lanes without sharing answers!
+        this.cb.onMpHostBossStart(st, {
+          stage: st,
+          name: def.name,
+          maxHp,
+          hp: maxHp,
+          waveNum,
+          dangerLanes: firstWave.dangerLanes,
+          phase: 'preview',
+        });
       }
       this._emitBossUi();
     }
@@ -7267,10 +7327,10 @@
       if (audio.playBossPhaseBreak) audio.playBossPhaseBreak(b.stage);
       const label =
         b.stage === 1
-          ? { title: 'METEOR BARRAGE!', sub: 'BLAST THEM FOR 12s!' }
+          ? { title: 'METEOR BARRAGE!', sub: 'BOSS SHIELDED · BLAST METEORS (12s)!' }
           : b.stage === 2
-            ? { title: 'ICE BARRAGE!', sub: '2-HIT CRYSTAL METEORS · 12s!' }
-            : { title: 'FIREBALL BARRAGE!', sub: 'DODGE FOR 12s!' };
+            ? { title: 'ICE BARRAGE!', sub: 'BOSS SHIELDED · 2-HIT METEORS (12s)!' }
+            : { title: 'FIREBALL BARRAGE!', sub: 'BOSS SHIELDED · DODGE (12s)!' };
       if (this.cb.onFeedback) {
         this.cb.onFeedback({ type: 'sector', scoreText: label.title, subText: label.sub });
       }
@@ -7400,6 +7460,8 @@
 
     applyLocalBossDamage(dmg) {
       if (!this.mpBoss || !this.mpBoss.active || this.mpBoss.defeating) return;
+      // v28.0: Boss is strictly immune during Meteor Barrage (allow only host boss_defeat sentinel >= 99999).
+      if (this.mpBoss.phase === 'barrage' && dmg < 99999) return;
       this.mpBoss.hp = Math.max(0, Number((this.mpBoss.hp - dmg).toFixed(2)));
       this.mpBoss.hitFlash = 0.16;
       this.mpBoss.recoilZ = Math.min(1.8, (this.mpBoss.recoilZ || 0) + 0.35);
@@ -7413,6 +7475,7 @@
 
     syncRemoteBossHits(totalRemoteHits) {
       if (!this.mpBoss || !this.mpBoss.active || this.mpBoss.defeating) return;
+      if (this.mpBoss.phase === 'barrage') return;
       const nextHp = Math.max(0, this.mpBoss.maxHp - (Number(totalRemoteHits) || 0));
       if (nextHp < this.mpBoss.hp) {
         this.mpBoss.hp = nextHp;
@@ -7425,6 +7488,35 @@
           this._emitBossUi();
         }
       }
+    }
+
+    syncRemoteBossWave(bossObj) {
+      const b = this.mpBoss;
+      if (!b || !b.active || b.defeating || !bossObj) return;
+      const mpApi = window.STARWARP_MP;
+      if (!mpApi || !mpApi.generateBossWave) return;
+      const remoteWaveNum = Number(bossObj.waveNum) || 0;
+      const remoteDanger = Array.isArray(bossObj.dangerLanes) && bossObj.dangerLanes.length
+        ? bossObj.dangerLanes.map((x) => Number(x)).filter((x) => Number.isInteger(x) && x >= 0 && x < this.laneCount).sort((a, c) => a - c)
+        : null;
+      if (!remoteDanger || remoteWaveNum <= 0) return;
+
+      const curDangerSig = b.wave && Array.isArray(b.wave.dangerLanes) ? b.wave.dangerLanes.join(',') : '';
+      const remoteDangerSig = remoteDanger.join(',');
+      if (remoteWaveNum === b.waveNum && curDangerSig === remoteDangerSig) return;
+      if (remoteWaveNum < b.waveNum) return;
+
+      // Reconcile to the Host's exact dodge lanes while rolling a FRESH local random factor & laneNumbers (anti-cheat!).
+      const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
+      b.waveNum = remoteWaveNum;
+      b.wave = mpApi.generateBossWave(b.stage, this.laneCount, ratio, remoteDanger, this.mpRoomPin, remoteWaveNum);
+      this._updateBossScreen(b.wave.factor, b.def.accentHex);
+      if (b.phase === 'dodge') {
+        this._updateBossLaneNumbers(b.wave.laneNumbers);
+      } else if (b.phase === 'beam') {
+        this._setBossBeams(b.wave.dangerLanes, true);
+      }
+      this._emitBossUi();
     }
 
     _emitBossUi() {
@@ -7676,6 +7768,31 @@
         });
       }
 
+      // v28.0: Energy Shield Dome visible & pulsing ONLY during Meteor Barrage (100% Boss immunity!)
+      if (b.shieldDome) {
+        const shieldOn = b.phase === 'barrage';
+        b.shieldDome.visible = shieldOn;
+        if (b.shieldFlash > 0) b.shieldFlash = Math.max(0, b.shieldFlash - dt);
+        if (shieldOn) {
+          const ud = b.shieldDome.userData || {};
+          const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 9.0);
+          const flashBoost = b.shieldFlash > 0 ? (b.shieldFlash / 0.22) * 0.42 : 0;
+          if (ud.shieldMat) {
+            ud.shieldMat.opacity = Math.min(0.85, 0.2 + pulse * 0.1 + flashBoost);
+            ud.shieldMat.color.setHex(b.shieldFlash > 0.08 ? 0xfef08a : 0x38bdf8);
+          }
+          if (ud.shieldWireMat) {
+            ud.shieldWireMat.opacity = Math.min(0.95, 0.34 + pulse * 0.14 + flashBoost);
+            ud.shieldWireMat.color.setHex(b.shieldFlash > 0.08 ? 0xffffff : 0x7dd3fc);
+          }
+          if (ud.domeWire) {
+            ud.domeWire.rotation.y += dt * 0.55;
+          }
+          const s = 1.0 + Math.sin(this.elapsed * 6.5) * 0.02 + (b.shieldFlash > 0 ? 0.025 : 0);
+          b.shieldDome.scale.setScalar(s);
+        }
+      }
+
       // Full-lane charging effect across ALL Big Zam cannons during 'dodge' (zero spoiler!)
       if (b.phase === 'dodge') {
         const dur = Math.max(0.5, (b.wave && b.wave.dodgeSec) || 3.5);
@@ -7689,7 +7806,7 @@
       if (b.phase === 'barrage') {
         b.barrageTick -= dt;
         if (b.barrageTick <= 0 && b.phaseTimer > 0.3) {
-          b.barrageTick += b.stage >= 3 ? 1.2 : 1.0; // C1/C2: 1.0s all-lane wall; C3: 1.2s 4-lane Fireball volley
+          b.barrageTick += b.stage >= 3 ? 1.2 : 0.85; // C1/C2: 0.85s dense all-lane wall; C3: 1.2s 4-lane Fireball volley
           this._spawnBossBarrageMeteor();
         }
         if (b.phaseTimer <= 0) {
@@ -7742,12 +7859,21 @@
       } else if (b.phase === 'cooldown' && b.phaseTimer <= 0) {
         const mpApi = window.STARWARP_MP;
         const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
-        b.wave = mpApi ? mpApi.generateBossWave(b.stage, this.laneCount, ratio) : b.wave;
+        b.waveNum = (Number(b.waveNum) || 1) + 1;
+        b.wave = mpApi
+          ? mpApi.generateBossWave(b.stage, this.laneCount, ratio, null, this.mpRoomPin, b.waveNum)
+          : b.wave;
         b.phase = 'preview';
         b.phaseTimer = b.wave.previewSec;
         this._updateBossScreen(b.wave.factor, b.def.accentHex);
         if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
-          this.cb.onMpHostBossSync({ wave: b.wave, phase: 'preview', hp: Math.ceil(b.hp) });
+          // v28.0: Broadcast ONLY waveNum + dangerLanes (NO factor/laneNumbers) to keep anti-cheat intact!
+          this.cb.onMpHostBossSync({
+            waveNum: b.waveNum,
+            dangerLanes: b.wave.dangerLanes,
+            phase: 'preview',
+            hp: Math.ceil(b.hp),
+          });
         }
       }
       this._emitBossUi();
