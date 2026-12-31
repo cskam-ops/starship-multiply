@@ -246,6 +246,9 @@
     onMpBossUi: (ui) => {
       renderMpBossUi(ui);
     },
+    onMpBossBeamGlare: (stage, durSec) => {
+      triggerBossBeamGlare(stage, durSec);
+    },
     onMpBossHit: (dmg) => {
       if (window.STARWARP_MP && window.STARWARP_MP.client) {
         window.STARWARP_MP.client.reportBossDamage(dmg);
@@ -606,6 +609,24 @@
     if (el.controlHint && !engine.mpIsDrone && !engine.mpEliminated) {
       el.controlHint.textContent = 'BOSS BATTLE! Tap anywhere to FIRE · Avoid multiples of the Boss factor!';
     }
+  }
+
+  let bossBeamGlareTimer = null;
+  function triggerBossBeamGlare(stage, durSec) {
+    const glare = document.getElementById('bossBeamGlare');
+    if (!glare) return;
+    if (bossBeamGlareTimer) {
+      clearTimeout(bossBeamGlareTimer);
+      bossBeamGlareTimer = null;
+    }
+    glare.classList.remove('glare-burst', 'glare-sustain', 'glare-stage-1', 'glare-stage-2', 'glare-stage-3');
+    if (!stage || durSec <= 0) return;
+    const st = Math.max(1, Math.min(3, Number(stage) || 1));
+    glare.classList.add(`glare-stage-${st}`, 'glare-burst');
+    bossBeamGlareTimer = setTimeout(() => {
+      glare.classList.remove('glare-burst');
+      glare.classList.add('glare-sustain');
+    }, 220);
   }
 
   function getShipThumbHtml(shipNum, houseName, clsName, customParts) {

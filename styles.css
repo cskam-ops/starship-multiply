@@ -254,6 +254,65 @@ body {
   transition: opacity 0.05s ease-in, transform 0.05s ease-in;
 }
 
+/* v27.0: Immersive anime-style blinding energy glare when Boss fires its Mega Particle Cannon! */
+#bossBeamGlare {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.35s ease-out, transform 0.35s ease-out;
+  --g-core: rgba(255, 255, 255, 0.98);
+  --g-inner: rgba(125, 211, 252, 0.88);
+  --g-outer: rgba(14, 116, 244, 0.52);
+  --g-rim: rgba(2, 6, 38, 0.44);
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 44%,
+      var(--g-core) 0%,
+      rgba(255, 255, 255, 0.92) 22%,
+      var(--g-inner) 42%,
+      var(--g-outer) 64%,
+      var(--g-rim) 88%,
+      rgba(2, 4, 24, 0.62) 100%),
+    repeating-conic-gradient(
+      from 0deg at 50% 42%,
+      rgba(255, 255, 255, 0.34) 0deg 1.8deg,
+      rgba(255, 255, 255, 0) 1.8deg 9deg
+    );
+  box-shadow: inset 0 0 110px var(--g-outer), inset 0 0 42px var(--g-inner);
+}
+
+#bossBeamGlare.glare-stage-2 {
+  --g-inner: rgba(253, 224, 71, 0.88);
+  --g-outer: rgba(234, 88, 12, 0.54);
+  --g-rim: rgba(34, 10, 4, 0.42);
+}
+
+#bossBeamGlare.glare-stage-3 {
+  --g-inner: rgba(251, 113, 133, 0.88);
+  --g-outer: rgba(190, 18, 60, 0.58);
+  --g-rim: rgba(24, 2, 22, 0.48);
+}
+
+#bossBeamGlare.glare-burst {
+  opacity: 0.94;
+  transform: scale(1.06);
+  transition: opacity 0.05s ease-in, transform 0.08s ease-out;
+}
+
+#bossBeamGlare.glare-sustain {
+  opacity: 0.62;
+  transform: scale(1.01);
+  transition: opacity 0.22s ease-out, transform 0.22s ease-out;
+  animation: beamGlarePulse 0.14s ease-in-out infinite alternate;
+}
+
+@keyframes beamGlarePulse {
+  from { filter: brightness(0.95); opacity: 0.54; }
+  to { filter: brightness(1.18); opacity: 0.7; }
+}
+
 /* Star Wars Lightspeed radial glow & speed-lines vignette */
 #lightspeedOverlay {
   position: fixed;

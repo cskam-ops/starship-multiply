@@ -271,24 +271,70 @@
       this._noise(3200, 1200, 0.045, 2.5, 0.08, 0);
     }
 
-    playBossCharge(stage) {
-      // Big Zam / Mega Particle Cannon heavy capacitor buildup across all barrels
+    playBossCharge(stage, durationSec) {
+      // Rich multi-layered Big Zam / Anime Super-Weapon charging sequence scaled across the dodge countdown!
+      if (!this.ctx || this.ctx.state !== 'running') return;
       const st = Math.max(1, Math.min(3, Number(stage) || 1));
-      const base = st >= 3 ? 95 : st === 2 ? 122 : 148;
-      // Rising turbine harmonic whine
-      this._osc(base, base * 5.2, 1.35, 'sawtooth', 0.13, 0, this.sfxGain, true);
-      this._osc(base * 1.5, base * 6.4, 1.35, 'triangle', 0.09, 0.04, this.sfxGain, true);
-      // Resonant low magnetic coil hum
-      this._osc(48, 108, 1.25, 'sine', 0.25, 0, this.sfxGain, false);
-      // Pulsing capacitor tick-up shimmer
-      [0, 0.28, 0.56, 0.82, 1.04].forEach((d, idx) => {
-        this._osc(260 + idx * 140, 420 + idx * 180, 0.14, 'triangle', 0.065 + idx * 0.015, d, this.sfxGain, true);
+      const dur = Math.max(1.8, Math.min(5.0, Number(durationSec) || 3.4));
+      const now = this.ctx.currentTime;
+      const base = st >= 3 ? 88 : st === 2 ? 112 : 136;
+
+      // 1) Continuous pulsing magnetic fusion turbine hum (wobble speeds up as charge climbs!)
+      const hum = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      const humFilter = this.ctx.createBiquadFilter();
+      const humOut = this.ctx.createGain();
+      hum.type = 'sawtooth';
+      hum.frequency.setValueAtTime(base * 0.5, now);
+      hum.frequency.exponentialRampToValueAtTime(base * 2.1, now + dur * 0.9);
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(5.5, now);
+      lfo.frequency.exponentialRampToValueAtTime(28, now + dur * 0.92);
+      lfoGain.gain.setValueAtTime(0.08, now);
+      humFilter.type = 'lowpass';
+      humFilter.frequency.setValueAtTime(280, now);
+      humFilter.frequency.exponentialRampToValueAtTime(2200, now + dur * 0.9);
+      humOut.gain.setValueAtTime(0.0001, now);
+      humOut.gain.linearRampToValueAtTime(0.18, now + 0.35);
+      humOut.gain.setValueAtTime(0.22, now + dur * 0.84);
+      humOut.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.96);
+      lfo.connect(lfoGain);
+      lfoGain.connect(humOut.gain);
+      hum.connect(humFilter);
+      humFilter.connect(humOut);
+      humOut.connect(this.sfxGain);
+      hum.start(now);
+      lfo.start(now);
+      hum.stop(now + dur);
+      lfo.stop(now + dur);
+
+      // 2) Dual detuned plasma harmonic risers (climb steadily to screaming peak!)
+      this._osc(base, base * 6.5, dur * 0.9, 'sawtooth', 0.11, 0, this.sfxGain, true);
+      this._osc(base * 1.498, base * 8.2, dur * 0.9, 'triangle', 0.085, 0.06, this.sfxGain, true);
+      this._osc(base * 2.0, base * 11.0, dur * 0.42, 'sine', 0.075, dur * 0.5, this.sfxGain, true);
+
+      // 3) Accelerating crystalline capacitor lock pings (tension escalates toward 0.0s!)
+      const tickFracs = [0.0, 0.18, 0.34, 0.48, 0.6, 0.7, 0.78, 0.84, 0.89, 0.93];
+      tickFracs.forEach((f, idx) => {
+        const pitch = 290 + idx * 115 + (st - 1) * 45;
+        this._osc(pitch, pitch * 1.32, 0.11, 'triangle', 0.05 + idx * 0.012, dur * f, this.sfxGain, true);
+        if (idx >= 5) {
+          this._osc(pitch * 1.5, pitch * 1.9, 0.07, 'sine', 0.055, dur * f + 0.01, this.sfxGain, true);
+        }
       });
-      this._noise(220, 3400, 1.25, 2.4, 0.18, 0.06);
+
+      // 4) Sweeping high-voltage plasma crackle hiss + final pre-fire vacuum drop-in!
+      this._noise(260, 4800, dur * 0.88, 2.2, 0.2, 0.04);
+      this._noise(4800, 320, 0.24, 1.4, 0.16, Math.max(0.1, dur - 0.26));
+      this._osc(base * 4.0, 48, 0.24, 'sine', 0.24, Math.max(0.1, dur - 0.24), this.sfxGain, false);
+
+      // 5) Stage-specific ominous brass warning sting
       if (st >= 3) {
-        // C3 warning horn sting (2x shield danger!)
-        this._osc(155.56, 146.83, 0.65, 'sawtooth', 0.13, 0.18, this.sfxGain, true);
-        this._osc(233.08, 220.0, 0.65, 'square', 0.055, 0.18, this.sfxGain, true);
+        this._osc(155.56, 146.83, 0.75, 'sawtooth', 0.13, 0.18, this.sfxGain, true);
+        this._osc(233.08, 220.0, 0.75, 'square', 0.055, 0.18, this.sfxGain, true);
+      } else if (st === 2) {
+        this._osc(185.0, 174.61, 0.55, 'sawtooth', 0.09, 0.18, this.sfxGain, true);
       }
     }
 

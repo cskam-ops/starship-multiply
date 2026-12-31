@@ -21,7 +21,7 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=26.1" />
+  <link rel="stylesheet" href="./styles.css?v=27.0" />
 </head>
 <body>
   <!-- PHONE PORTRAIT ROTATE PROMPT (only visible on narrow portrait mobile phones) -->
@@ -60,6 +60,7 @@
   <canvas id="gameCanvas" aria-label="Starship Multiply 3D Space Game"></canvas>
   <div id="hitFlash"></div>
   <div id="warpFlash"></div>
+  <div id="bossBeamGlare" aria-hidden="true"></div>
   <div id="lightspeedOverlay" aria-hidden="true"></div>
   <div id="speedUpBanner" role="status" aria-live="polite" aria-hidden="true">
     <div class="su-kicker">HYPERSPACE JUMP</div>
@@ -106,7 +107,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v26.1</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v27.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -150,7 +151,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Hall of Armor · v26.1</div>
+        <div class="subtitle">Hall of Armor · v27.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -278,7 +279,7 @@
       </div>
     </div>
 
-    <!-- v26.1: Co-op Alien Boss HUD (replaces question banner; NO floor warning boxes!) -->
+    <!-- v27.0: Co-op Alien Boss HUD (replaces question banner; NO floor warning boxes!) -->
     <div id="bossHudPanel" class="boss-hud-panel stage-1" style="display:none;" role="status" aria-live="polite">
       <div class="boss-hud-head">
         <div>
@@ -293,7 +294,7 @@
       <div id="bossAlertStrip" class="boss-alert-strip">⚠ TARGET FACTOR: 5</div>
     </div>
 
-    <!-- v26.1: Interactive Assisting Drone 7-second Redeploy Banner -->
+    <!-- v27.0: Interactive Assisting Drone 7-second Redeploy Banner -->
     <div id="droneFreezeBanner" class="drone-freeze-banner" style="display:none;" role="status" aria-live="polite">
       <div class="drone-freeze-title">⟳ REDEPLOYING DRONE</div>
       <div id="droneFreezeSub" class="drone-freeze-sub">New drone ready in 7.0s...</div>
@@ -718,14 +719,14 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=26.1"></script>
-  <script src="./config.js?v=26.1"></script>
-  <script src="./audio.js?v=26.1"></script>
-  <script src="./sheet.js?v=26.1"></script>
-  <script src="./ships.js?v=26.1"></script>
-  <script src="./custom-parts.js?v=26.1"></script>
-  <script src="./multiplayer.js?v=26.1"></script>
-  <script src="./game.js?v=26.1"></script>
-  <script src="./app.js?v=26.1"></script>
+  <script src="./lib/three.min.js?v=27.0"></script>
+  <script src="./config.js?v=27.0"></script>
+  <script src="./audio.js?v=27.0"></script>
+  <script src="./sheet.js?v=27.0"></script>
+  <script src="./ships.js?v=27.0"></script>
+  <script src="./custom-parts.js?v=27.0"></script>
+  <script src="./multiplayer.js?v=27.0"></script>
+  <script src="./game.js?v=27.0"></script>
+  <script src="./app.js?v=27.0"></script>
 </body>
 </html>

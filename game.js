@@ -6244,6 +6244,7 @@
         if (this.mpBoss.screenTex) this.mpBoss.screenTex.dispose();
       }
       if (audio && audio.setBossEnrage) audio.setBossEnrage(false);
+      if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(0, 0);
       if (this.bossGroup) {
         while (this.bossGroup.children.length > 0) this.bossGroup.remove(this.bossGroup.children[0]);
         this.bossGroup.visible = false;
@@ -6978,6 +6979,40 @@
         grp.add(ringC);
         spinParts.push({ mesh: ringC, axis: 'z', speed: 0.85 });
 
+        // v27.0: 3 MORE apocalyptic orbital rings (segmented golden rune halo, diagonal plasma orbit, blazing inner corona!)
+        const ringDGrp = new THREE.Group();
+        ringDGrp.position.set(0, 3.4, -2.0);
+        const segCount = 12;
+        for (let i = 0; i < segCount; i++) {
+          const arc = new THREE.Mesh(
+            new THREE.TorusGeometry(totalW * 0.56, 0.15, 6, 10, (Math.PI * 2) / segCount * 0.62),
+            new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
+          );
+          arc.rotation.z = (i / segCount) * Math.PI * 2;
+          ringDGrp.add(arc);
+        }
+        grp.add(ringDGrp);
+        spinParts.push({ mesh: ringDGrp, axis: 'z', speed: -0.58 });
+
+        const ringE = new THREE.Mesh(
+          new THREE.TorusGeometry(totalW * 0.45, 0.13, 8, 52),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        ringE.rotation.x = 1.08;
+        ringE.rotation.y = 0.52;
+        ringE.position.set(0, 3.4, -1.0);
+        grp.add(ringE);
+        spinParts.push({ mesh: ringE, axis: 'z', speed: 2.15 });
+
+        const ringF = new THREE.Mesh(
+          new THREE.TorusGeometry(totalW * 0.26, 0.22, 10, 44),
+          new THREE.MeshBasicMaterial({ color: 0xffe4e6, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        ringF.rotation.x = 0.28;
+        ringF.position.set(0, 3.3, -0.7);
+        grp.add(ringF);
+        spinParts.push({ mesh: ringF, axis: 'z', speed: -2.65 });
+
         // 6 terrifying articulated armored scythe-wings, glowing plasma edges & obsidian fangs
         [-1, 1].forEach((s) => {
           [0, 1, 2].forEach((tier) => {
@@ -7226,16 +7261,16 @@
       this._setBossCannonCharge(0, false);
       b.barrageTriggered = true;
       b.phase = 'barrage';
-      b.phaseTimer = 10.0;
+      b.phaseTimer = 12.0;
       b.barrageTick = 0.25;
       b.lastBarrageLane = -1;
       if (audio.playBossPhaseBreak) audio.playBossPhaseBreak(b.stage);
       const label =
         b.stage === 1
-          ? { title: 'METEOR BARRAGE!', sub: 'BLAST THEM FOR 10s!' }
+          ? { title: 'METEOR BARRAGE!', sub: 'BLAST THEM FOR 12s!' }
           : b.stage === 2
-            ? { title: 'ICE BARRAGE!', sub: '2-HIT CRYSTAL METEORS!' }
-            : { title: 'FIREBALL BARRAGE!', sub: 'DODGE FOR 10s!' };
+            ? { title: 'ICE BARRAGE!', sub: '2-HIT CRYSTAL METEORS · 12s!' }
+            : { title: 'FIREBALL BARRAGE!', sub: 'DODGE FOR 12s!' };
       if (this.cb.onFeedback) {
         this.cb.onFeedback({ type: 'sector', scoreText: label.title, subText: label.sub });
       }
@@ -7665,7 +7700,7 @@
         b.phase = 'dodge';
         b.phaseTimer = b.wave.dodgeSec;
         this._updateBossLaneNumbers(b.wave.laneNumbers);
-        if (audio.playBossCharge) audio.playBossCharge(b.stage);
+        if (audio.playBossCharge) audio.playBossCharge(b.stage, b.wave.dodgeSec);
         else audio.playTap();
       } else if (b.phase === 'dodge' && b.phaseTimer <= 0) {
         b.phase = 'beam';
@@ -7675,8 +7710,15 @@
         this._setBossBeams(b.wave.dangerLanes, true);
         if (audio.playBossLaser) audio.playBossLaser(b.stage);
         else audio.playMeteorBoom(true);
-        this.shakeTime = Math.max(this.shakeTime, b.stage >= 3 ? 0.62 : 0.42);
-        this.shakeMag = Math.max(this.shakeMag, b.stage >= 3 ? 0.72 : 0.5);
+        if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(b.stage, b.wave.beamSec);
+        if (this.boomLight) {
+          this.boomLight.position.set(0, 4.0, -8.0);
+          this.boomLight.color.setHex(b.def.beamHex || 0x38bdf8);
+          this.boomLight.intensity = 18.0;
+          this.boomLightLife = b.wave.beamSec || 1.25;
+        }
+        this.shakeTime = Math.max(this.shakeTime, b.stage >= 3 ? 0.72 : 0.48);
+        this.shakeMag = Math.max(this.shakeMag, b.stage >= 3 ? 0.85 : 0.58);
       } else if (b.phase === 'beam') {
         if (
           !b.beamHitChecked &&
@@ -7693,6 +7735,7 @@
         if (b.phaseTimer <= 0) {
           this._setBossBeams([], false);
           this._updateBossLaneNumbers([]);
+          if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(0, 0);
           b.phase = 'cooldown';
           b.phaseTimer = b.wave.cooldownSec;
         }
