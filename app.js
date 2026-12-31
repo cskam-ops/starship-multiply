@@ -221,7 +221,7 @@
       if (el.controlHint) {
         el.controlHint.classList.remove('fade-out', 'survive-hint');
         el.controlHint.classList.add('drone-hint');
-        el.controlHint.textContent = 'WHITE DRONE ACTIVE (¼ DMG) · 1 Shield! Hit = 7s Freeze!';
+        el.controlHint.textContent = 'WHITE DRONE ACTIVE (¼ DMG) · 1 Shield! Hit = 7s Redeploy!';
       }
     },
     onMpDroneFreeze: (sec) => {
@@ -230,7 +230,7 @@
       if (!b) return;
       if (sec > 0) {
         b.style.display = 'block';
-        if (sub) sub.textContent = `Rebooting in ${sec.toFixed(1)}s...`;
+        if (sub) sub.textContent = `New drone ready in ${sec.toFixed(1)}s...`;
       } else {
         b.style.display = 'none';
       }
@@ -240,7 +240,7 @@
       const sub = document.getElementById('droneFreezeSub');
       if (b && sec > 0) {
         b.style.display = 'block';
-        if (sub) sub.textContent = `Rebooting in ${Math.max(0, sec).toFixed(1)}s...`;
+        if (sub) sub.textContent = `New drone ready in ${Math.max(0, sec).toFixed(1)}s...`;
       }
     },
     onMpBossUi: (ui) => {
@@ -920,7 +920,7 @@
             mpEl.alivePill.classList.add('is-drone');
             mpEl.alivePill.textContent =
               engine.droneFreezeTimer > 0
-                ? `DRONE FROZEN · ${engine.droneFreezeTimer.toFixed(1)}s`
+                ? `REDEPLOYING · ${engine.droneFreezeTimer.toFixed(1)}s`
                 : 'ASSISTING DRONE · 1 SHIELD';
           } else {
             mpEl.alivePill.classList.remove('is-drone', 'is-eliminated');
@@ -3094,9 +3094,8 @@
         launchMpGameplay(mp.client.room);
         engine.intro = null;
         engine.step = bossStage * 10;
-        engine.laneCount = bossStage >= 3 ? 7 : 6;
-        engine.lane = Math.floor(engine.laneCount / 2);
         engine.startMpBoss(bossStage);
+        if (engine._emitHud) engine._emitHud();
       } catch (err) {
         console.error('demo_boss error:', err);
       }
