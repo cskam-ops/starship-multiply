@@ -21,7 +21,7 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=19.0" />
+  <link rel="stylesheet" href="./styles.css?v=20.0" />
 </head>
 <body>
   <!-- PHONE PORTRAIT ROTATE PROMPT (only visible on narrow portrait mobile phones) -->
@@ -106,7 +106,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v19.0</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v20.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -150,7 +150,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Hall of Armor · v19.0</div>
+        <div class="subtitle">Hall of Armor · v20.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -624,7 +624,7 @@
     </div>
   </div>
 
-  <!-- v19.0: MISSION SHIP PICKER MODAL (Default vs Custom Ship w/ Live 3D Photos!) -->
+  <!-- v20.0: MISSION SHIP PICKER MODAL (Default vs Custom Ship w/ Live 3D Photos!) -->
   <div id="shipChoiceModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Choose Your Starship">
     <div class="modal-card ship-choice-card">
       <div class="mr-eyebrow">★ LAUNCH PREPARATION ★</div>
@@ -655,15 +655,20 @@
     </div>
   </div>
 
-  <!-- DAILY SUPPLY CRATE DROP MODAL -->
-  <div id="dailyDropModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Daily Supply Crate">
+  <!-- DAILY / FIRST-CLEAR RAINBOW WORMHOLE DROP MODAL -->
+  <div id="dailyDropModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Rainbow Wormhole Supply Drop">
     <div class="modal-card daily-drop-card">
-      <div id="dropEyebrow" class="mr-eyebrow">★ DAILY SUPPLY CRATE ★</div>
+      <div id="dropEyebrow" class="mr-eyebrow">★ RAINBOW WORMHOLE DROP ★</div>
       <h2 id="dropTitle">COMPONENT UNLOCKED!</h2>
       <div id="dropCrateStage" class="drop-crate-stage">
-        <button id="dropOpenBtn" class="drop-crate-box" type="button">
-          <div class="crate-icon">📦</div>
-          <span>TAP TO OPEN CRATE</span>
+        <button id="dropOpenBtn" class="drop-crate-box wormhole-box" type="button">
+          <div class="rainbow-wormhole" aria-hidden="true">
+            <div class="rw-outer"></div>
+            <div class="rw-swirl"></div>
+            <div class="rw-ring"></div>
+            <div class="rw-core"></div>
+          </div>
+          <span>TAP TO OPEN</span>
         </button>
         <div id="dropRevealWrap" class="drop-reveal-wrap" style="display:none;">
           <div id="dropRarityBadge" class="drop-rarity-badge">COMMON</div>
@@ -673,22 +678,33 @@
           <div id="dropDustNote" class="drop-dust-note" style="display:none;"></div>
         </div>
       </div>
-      <div id="dropOddsHint" class="drop-odds-hint">S4: 80% Epic / 20% Legendary · S3: 80% Rare / 20% Epic · New Record upgrades drop!</div>
       <div class="modal-actions mr-actions" id="dropActions" style="display:none;">
         <button id="dropCloseBtn" class="btn" type="button">Later</button>
-        <button id="dropEquipBtn" class="btn btn-primary" type="button">EQUIP &amp; VIEW LAB ▶</button>
+        <button id="dropEquipBtn" class="btn btn-primary" type="button">YES, EQUIP IN HANGAR ▶</button>
       </div>
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=19.0"></script>
-  <script src="./config.js?v=19.0"></script>
-  <script src="./audio.js?v=19.0"></script>
-  <script src="./sheet.js?v=19.0"></script>
-  <script src="./ships.js?v=19.0"></script>
-  <script src="./custom-parts.js?v=19.0"></script>
-  <script src="./multiplayer.js?v=19.0"></script>
-  <script src="./game.js?v=19.0"></script>
-  <script src="./app.js?v=19.0"></script>
+  <!-- v20.0: NON-BLOCKING UNLOCK CELEBRATION OVERLAY (shows laser jail opening & color revival right above!) -->
+  <div id="unlockCelebrateBar" class="unlock-celebrate-overlay" role="dialog" aria-modal="false" aria-label="New Ship Unlocked" style="display:none;">
+    <div class="unlock-celebrate-card">
+      <div class="uc-eyebrow" id="ucEyebrow">★ NEW UNLOCK ★</div>
+      <h2 class="uc-title" id="ucTitle">SHIP #3 · TRI-WING IS UNLOCKED!</h2>
+      <div class="uc-actions">
+        <span class="uc-counter" id="ucCounter">1 / 1</span>
+        <button id="ucNextBtn" class="btn btn-primary uc-next-btn" type="button">NEXT ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./lib/three.min.js?v=20.0"></script>
+  <script src="./config.js?v=20.0"></script>
+  <script src="./audio.js?v=20.0"></script>
+  <script src="./sheet.js?v=20.0"></script>
+  <script src="./ships.js?v=20.0"></script>
+  <script src="./custom-parts.js?v=20.0"></script>
+  <script src="./multiplayer.js?v=20.0"></script>
+  <script src="./game.js?v=20.0"></script>
+  <script src="./app.js?v=20.0"></script>
 </body>
 </html>

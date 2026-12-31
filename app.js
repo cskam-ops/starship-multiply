@@ -370,11 +370,14 @@
 
   function updateLaunchControls() {
     const unlocked = isShipUnlocked(currentShipNum);
+    const onCustomBay = currentShipNum === 11;
+    if (el.hangarScreen) {
+      el.hangarScreen.classList.toggle('custom-bay-selected', onCustomBay);
+    }
     const customBtn = document.getElementById('openCustomLabBtn');
     if (customBtn) {
-      const cOpen = isCustomBayUnlocked();
-      customBtn.classList.toggle('locked', !cOpen);
-      customBtn.textContent = cOpen ? 'CUSTOM BAY' : '🔒 CUSTOM BAY';
+      customBtn.classList.remove('locked');
+      customBtn.textContent = 'CUSTOM BAY';
     }
     if (el.hostMultiplayerBtn) {
       el.hostMultiplayerBtn.style.display = verifiedIsTeacher ? 'inline-flex' : 'none';
@@ -383,14 +386,16 @@
       el.joinMultiplayerBtn.style.display = verifiedIsTeacher ? 'none' : 'inline-flex';
     }
     if (el.launchBtn) {
-      if (unlocked) {
+      el.launchBtn.classList.toggle('btn-custom-mode', onCustomBay);
+      if (onCustomBay) {
+        el.launchBtn.classList.remove('launch-locked');
+        el.launchBtn.textContent = 'CUSTOM SPACECRAFT';
+      } else if (unlocked) {
         el.launchBtn.classList.remove('launch-locked');
         el.launchBtn.textContent =
           currentShipNum === 10
             ? 'LAUNCH UNIT X ▶'
-            : currentShipNum === 11
-              ? 'LAUNCH CUSTOM ▶'
-              : 'LAUNCH MISSION ▶';
+            : 'LAUNCH MISSION ▶';
       } else {
         el.launchBtn.classList.add('launch-locked');
         el.launchBtn.textContent = '🔒 LOCKED';
@@ -399,7 +404,8 @@
   }
 
   function updateChallengeButton() {
-    engine.setShipUnlocks(unlockState.unlockedMap, unlockState.reasonMap, passedState.passed || {});
+    const safeMap = Object.assign({}, unlockState.unlockedMap, { 11: true });
+    engine.setShipUnlocks(safeMap, unlockState.reasonMap, passedState.passed || {});
     updateLaunchControls();
   }
 
@@ -762,13 +768,13 @@
           ? 'SURVIVE MODE · Dodge fireballs! (Shots ricochet!)'
           : 'CO-OP MODE · Tap anywhere to FIRE at 2-lane rocks! · ◀ ▶ to steer';
     }
-    const mpShipNum = isTeacher ? currentShipNum : getMpChosenShip();
+    const mpShipNum = 11; // v20.0: Custom ship is the only choice in ALL multiplayer modes!
     engine.startMultiplayerGame({
       role: mp.client.role,
       mpMode: mode,
       localPlayerId: mp.client.playerId,
       shipNum: mpShipNum,
-      customParts: mpShipNum === 11 && customApi ? customApi.inventory.data.equipped : null,
+      customParts: customApi ? customApi.inventory.data.equipped : null,
       questions: room.questions,
       players: mp.client.getPlayersArray(),
     });
@@ -873,21 +879,16 @@
   }
 
   function getMpChosenShip() {
-    if (isShipUnlocked(currentShipNum)) return currentShipNum;
-    if (classicShipNum && isShipUnlocked(classicShipNum)) return classicShipNum;
-    return 2;
+    // v20.0: Custom Bay starship is the ONLY choice in ALL multiplayer modes!
+    return 11;
   }
 
   function showJoinMultiplayerModal() {
     if (!mp) return;
     audio.unlock();
     audio.playTap();
-    const chosen = getMpChosenShip();
-    const sDef = window.STARWARP_SHIPS.getEffectiveDef
-      ? window.STARWARP_SHIPS.getEffectiveDef(chosen, verifiedHouseTheme)
-      : ships.find((s) => s.num === chosen) || ships[0];
     if (mpEl.joinShipChip) {
-      mpEl.joinShipChip.textContent = chosen === 10 ? 'UNIT X · Omega-X' : chosen === 11 ? 'CUSTOM · Forge' : `#${sDef.num} ${sDef.name}`;
+      mpEl.joinShipChip.textContent = 'CUSTOM · Custom Forge';
     }
     if (mpEl.joinError) mpEl.joinError.textContent = '';
     if (mpEl.joinPinInput) {
@@ -939,8 +940,8 @@
         id: verifiedStudentId || 's26003',
         name: verifiedStudentName || verifiedStudentId || 'Pilot',
         house: verifiedHouse || 'Blue',
-        shipNum: chosen,
-        customParts: chosen === 11 && customApi ? customApi.inventory.data.equipped : null,
+        shipNum: 11,
+        customParts: customApi ? customApi.inventory.data.equipped : null,
       });
       if (!res || !res.ok) {
         if (mpEl.joinError) mpEl.joinError.textContent = (res && res.error) || 'Could not join room.';
@@ -951,7 +952,7 @@
       if (mpEl.waitPin) mpEl.waitPin.textContent = res.pin;
       const hs = houseStyleFor(verifiedHouse || 'Blue');
       if (mpEl.waitPilotChip) {
-        mpEl.waitPilotChip.textContent = `${verifiedStudentName || verifiedStudentId} · ${chosen === 10 ? 'UNIT X' : chosen === 11 ? 'CUSTOM' : '#' + chosen}`;
+        mpEl.waitPilotChip.textContent = `${verifiedStudentName || verifiedStudentId} · CUSTOM`;
         mpEl.waitPilotChip.style.background = hs.bg;
         mpEl.waitPilotChip.style.color = hs.text;
       }
@@ -1102,6 +1103,7 @@
         btn.classList.toggle('locked-x', !unlocked);
         btn.classList.toggle('passed', unlocked && (hasChallengeBest || verifiedIsTeacher));
         btn.classList.toggle('not-passed', unlocked && !hasChallengeBest && !verifiedIsTeacher);
+        btn.classList.toggle('newly-unlocked', Boolean(unlocked && !hasChallengeBest && !verifiedIsTeacher));
         const pbEl = btn.querySelector('.ship-pb');
         if (pbEl) {
           if (!unlocked) {
@@ -1120,8 +1122,13 @@
 
       const rec = pilotRecords.byShip[sNum];
       const isPassed = Boolean(verifiedIsTeacher || (passedState.passed && passedState.passed[sNum]));
+      const isStarter = sNum === 2 || sNum === 5;
       btn.classList.toggle('passed', unlocked && isPassed);
       btn.classList.toggle('not-passed', unlocked && !isPassed);
+      btn.classList.toggle(
+        'newly-unlocked',
+        Boolean(unlocked && !isStarter && !rec && !isPassed && !verifiedIsTeacher)
+      );
       const pbEl = btn.querySelector('.ship-pb');
       const gateEl = btn.querySelector('.ship-gate-tag');
       if (!unlocked) {
@@ -1518,6 +1525,7 @@
       btn.dataset.ship = String(s.num);
       btn.style.setProperty('--ship-color', s.glow);
       btn.innerHTML = `
+        <span class="ship-new-tag" aria-label="Newly Unlocked">NEW</span>
         <span class="ship-pass-badge" title="${isUlt ? 'Unlocked' : isCustom ? 'Open' : 'G1 Passed'}">${isCustom ? '⚙' : '✓'}</span>
         <span class="num" style="color:${s.glow};">${isUlt ? 'X' : isCustom ? 'C' : s.num}</span>
         <span class="ship-stars" aria-label="${isUlt ? 'Apex Flagship' : isCustom ? 'Custom Forge' : `Difficulty ${stars} of 3`}">${isUlt ? '✦✦✦' : isCustom ? 'CUSTOM' : '★'.repeat(stars)}</span>
@@ -1718,6 +1726,96 @@
     if (el.gateStatusLabel) el.gateStatusLabel.textContent = 'LAUNCH BAY 01 · SEALED';
   }
 
+  const ucEl = {
+    overlay: document.getElementById('unlockCelebrateBar'),
+    eyebrow: document.getElementById('ucEyebrow'),
+    title: document.getElementById('ucTitle'),
+    counter: document.getElementById('ucCounter'),
+    nextBtn: document.getElementById('ucNextBtn'),
+  };
+  let ucQueue = [];
+  let ucIndex = 0;
+
+  function _seenUnlocksKey() {
+    const id = (verifiedStudentId || 'guest').replace(/[^a-zA-Z0-9_-]/g, '_');
+    return `starship_seen_unlocks_v1_${id}`;
+  }
+
+  function _readSeenUnlocks() {
+    try {
+      const raw = localStorage.getItem(_seenUnlocksKey());
+      const arr = raw ? JSON.parse(raw) : null;
+      return Array.isArray(arr) ? new Set(arr.map(Number)) : new Set([2, 5, 11]);
+    } catch (e) {
+      return new Set([2, 5, 11]);
+    }
+  }
+
+  function _saveSeenUnlocks(set) {
+    try {
+      localStorage.setItem(_seenUnlocksKey(), JSON.stringify(Array.from(set)));
+    } catch (e) {}
+  }
+
+  function _shipUnlockLabel(shipNum) {
+    if (shipNum === 10) return 'UNIT X · OMEGA-X';
+    const d = ships.find((s) => s.num === shipNum);
+    return d ? `SHIP #${d.num} · ${d.name.toUpperCase()}` : `SHIP #${shipNum}`;
+  }
+
+  function _showUnlockStep() {
+    if (!ucEl.overlay || ucIndex >= ucQueue.length) {
+      if (ucEl.overlay) ucEl.overlay.style.display = 'none';
+      if (el.hangarScreen) el.hangarScreen.classList.remove('unlock-celebrating');
+      updateChallengeButton();
+      return;
+    }
+    const shipNum = ucQueue[ucIndex];
+    if (el.hangarScreen) el.hangarScreen.classList.add('unlock-celebrating');
+    ucEl.overlay.style.display = 'flex';
+    if (ucEl.eyebrow) {
+      ucEl.eyebrow.textContent = shipNum === 10 ? '★ CHALLENGE MODE UNLOCKED ★' : '★ NEW STARSHIP UNLOCKED ★';
+    }
+    if (ucEl.title) ucEl.title.textContent = `${_shipUnlockLabel(shipNum)} IS UNLOCKED!`;
+    if (ucEl.counter) ucEl.counter.textContent = `${ucIndex + 1} / ${ucQueue.length}`;
+    if (ucEl.nextBtn) ucEl.nextBtn.textContent = ucIndex + 1 < ucQueue.length ? 'NEXT ▶' : 'AWESOME!';
+
+    // Rotate to bay with laser jail briefly shut, then retract laser jail & revive full vibrant color!
+    if (engine.previewUnlockReveal) engine.previewUnlockReveal(shipNum);
+    setTimeout(() => {
+      audio.playTierUp();
+      if (engine.releaseUnlockReveal) engine.releaseUnlockReveal(shipNum);
+    }, 420);
+  }
+
+  if (ucEl.nextBtn) {
+    ucEl.nextBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      const finished = ucQueue[ucIndex];
+      const seen = _readSeenUnlocks();
+      if (finished) seen.add(finished);
+      _saveSeenUnlocks(seen);
+      ucIndex += 1;
+      _showUnlockStep();
+    });
+  }
+
+  function checkAndPlayUnlockCelebrations() {
+    if (!ucEl.overlay) return;
+    if (verifiedIsTeacher) return;
+    const demoUnlock = new URLSearchParams(window.location.search).get('demo_unlock') === '1';
+    const seen = _readSeenUnlocks();
+    const candidates = [3, 4, 9, 6, 7, 8, 10];
+    const pending = demoUnlock
+      ? candidates.filter((n) => isShipUnlocked(n))
+      : candidates.filter((n) => isShipUnlocked(n) && !seen.has(n));
+    if (!pending.length) return;
+    ucQueue = pending;
+    ucIndex = 0;
+    setTimeout(_showUnlockStep, 450);
+  }
+
   function enterHangar(animateGate) {
     hideVerifyOverlay();
     el.gameOverModal.classList.remove('active');
@@ -1732,6 +1830,7 @@
       el.hangarGate.classList.add('open');
     }
     audio.startHangarBgm();
+    checkAndPlayUnlockCelebrations();
   }
 
   function handleSwitchPilot() {
@@ -2297,12 +2396,8 @@
         return;
       }
       if (currentShipNum === 11) {
-        if (!isShipUnlocked(classicShipNum || 2)) {
-          showShipLockedModal(classicShipNum || 2);
-          return;
-        }
-        currentShipNum = classicShipNum || 2;
-        beginGameplay('classic', false, true);
+        audio.playTap();
+        if (window.__openCustomLab) window.__openCustomLab();
         return;
       }
       if (!isShipUnlocked(currentShipNum)) {
@@ -2786,6 +2881,13 @@
           if (engine.setCustomEquipped) engine.setCustomEquipped(inv.data.equipped);
         }
         if (cEl.dropModal) cEl.dropModal.classList.remove('active');
+        if (el.gameOverModal) el.gameOverModal.classList.remove('active');
+        if (el.boardModal) el.boardModal.classList.remove('active');
+        if (el.hangarGate) el.hangarGate.classList.add('open');
+        engine.setMode('hangar');
+        showScreen('hangar');
+        audio.startHangarBgm();
+        renderPilotProfile();
         openCustomLab();
       });
     }

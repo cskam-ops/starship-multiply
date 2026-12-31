@@ -535,7 +535,7 @@
         id: this.playerId,
         name: (playerInfo && playerInfo.name) || this.playerId,
         house: (playerInfo && playerInfo.house) || 'Blue',
-        shipNum: Number((playerInfo && playerInfo.shipNum) || 2),
+        shipNum: 11,
         customParts: (playerInfo && playerInfo.customParts) || null,
         lane: 2,
         lives: 3,

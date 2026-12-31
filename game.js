@@ -3360,6 +3360,7 @@
 
     _applyBaySilhouette(b) {
       if (!b || !b.shipData || !b.shipData.root || !this.silhouetteMat) return;
+      if (b.shipNum === 11) b.locked = false; // Bay C is ALWAYS unlocked!
       const locked = Boolean(b.locked);
       b.shipData.root.traverse((obj) => {
         if (!obj.isMesh) return;
@@ -3400,12 +3401,15 @@
     setHouseColor(houseTheme) {
       this.houseTheme = houseTheme || null;
       this.applyArmoryTheme(this.houseTheme);
-      // Live-recolor ALL 9 ships docked in the Iron Man armory (INCLUDING Omega-X!)
+      // Live-recolor ALL 10 ships docked in the Iron Man armory (INCLUDING Omega-X & Custom Bay C!)
       if (this.armoryBays) {
         const t = this.armoryThemeObj;
         this.armoryBays.forEach((b) => {
           if (b.shipData && b.shipData.root) b.shipHolder.remove(b.shipData.root);
-          b.shipData = shipsApi.buildShipMesh(b.shipNum, this.houseTheme);
+          b.shipData =
+            b.shipNum === 11 && window.STARWARP_CUSTOM
+              ? window.STARWARP_CUSTOM.buildCustomShipMesh(this.customEquipped, this.houseTheme)
+              : shipsApi.buildShipMesh(b.shipNum, this.houseTheme);
           b.shipHolder.add(b.shipData.root);
           const g = b.shipData.def.glow;
           b.pRingMat.color.set(g);
@@ -3423,7 +3427,12 @@
       this.challengeLocked = !u[10];
       if (this.armoryBays) {
         this.armoryBays.forEach((b) => {
-          const isUnlocked = u[b.shipNum] !== undefined ? Boolean(u[b.shipNum]) : b.shipNum === 2 || b.shipNum === 5;
+          const isUnlocked =
+            b.shipNum === 11
+              ? true
+              : u[b.shipNum] !== undefined
+                ? Boolean(u[b.shipNum])
+                : b.shipNum === 2 || b.shipNum === 5;
           b.locked = !isUnlocked;
           b.lockReason = r[b.shipNum] || '';
           if (b.ironGate) {
@@ -3432,6 +3441,34 @@
           }
           this._applyBaySilhouette(b);
         });
+      }
+    }
+
+    /** Temporarily close laser jail & silhouette a bay right before playing its unlock reveal animation. */
+    previewUnlockReveal(shipNum) {
+      const b = this.armoryBayMap && this.armoryBayMap[shipNum];
+      if (!b || b.shipNum === 11) return;
+      b.unlockAnim = null;
+      b.locked = true;
+      if (b.ironGate) {
+        b.ironGate.position.y = b.closedGateY;
+        b.ironGate.visible = true;
+      }
+      this._applyBaySilhouette(b);
+      this.hangarTargetYaw = b.yaw;
+      this.hangarOverview = false;
+    }
+
+    /** Shut down the laser jail (sliding upward) and revive full vibrant colors on the newly unlocked ship! */
+    releaseUnlockReveal(shipNum) {
+      const b = this.armoryBayMap && this.armoryBayMap[shipNum];
+      if (!b) return;
+      b.locked = false;
+      b.unlockAnim = { elapsed: 0, duration: 0.72 };
+      this._applyBaySilhouette(b);
+      if (b.ironGate) b.ironGate.visible = true;
+      if (this.hangarRing && this.hangarRing.children[1]) {
+        this.hangarRing.children[1].material.color.setHex(0xfde047);
       }
     }
 
@@ -5324,10 +5361,21 @@
         if (this.armoryBays) {
           this.armoryBays.forEach((b) => {
             const isActive = b.shipNum === this.selectedShipNum;
-            // Fixed vertical laser barrier active on locked bays; off on unlocked bays
+            // Animate laser barrier retraction on unlock celebration; keep Bay C permanently open!
             if (b.ironGate) {
-              b.ironGate.position.y = b.closedGateY;
-              b.ironGate.visible = Boolean(b.locked);
+              if (b.shipNum === 11) {
+                b.ironGate.visible = false;
+              } else if (b.unlockAnim) {
+                b.unlockAnim.elapsed += dt;
+                const p = Math.min(1, b.unlockAnim.elapsed / b.unlockAnim.duration);
+                const ease = p * p * (3 - 2 * p);
+                b.ironGate.position.y = b.closedGateY + ease * 8.5;
+                b.ironGate.visible = p < 1;
+                if (p >= 1) b.unlockAnim = null;
+              } else {
+                b.ironGate.position.y = b.closedGateY;
+                b.ironGate.visible = Boolean(b.locked);
+              }
             }
             // Show locked ship as a dark 3D silhouette tucked safely behind the laser beams!
             b.shipHolder.visible = true;
