@@ -260,7 +260,74 @@
       });
     }
 
-    /* ---------------- BACKGROUND MUSIC (Ambient Hangar + Energetic Classic + Epic Challenge) ---------------- */
+    /* ---------------- v24.0: ALIEN BOSS SFX ---------------- */
+    playBossArmorHit() {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const now = performance.now();
+      if (this._lastBossHitAt && now - this._lastBossHitAt < 135) return;
+      this._lastBossHitAt = now;
+      // Crisp metallic energy-armor impact ping
+      this._osc(780 + Math.random() * 180, 290, 0.08, 'triangle', 0.09, 0, this.sfxGain, false);
+      this._noise(3200, 1200, 0.045, 2.5, 0.08, 0);
+    }
+
+    playBossCharge(stage) {
+      // Rising ominous alien capacitor whine + deep dreadnought sub rumble
+      const st = Math.max(1, Math.min(3, Number(stage) || 1));
+      const base = st >= 3 ? 110 : st === 2 ? 145 : 185;
+      this._osc(base, base * 4.4, 0.95, 'sawtooth', 0.13, 0, this.sfxGain, true);
+      this._osc(base * 1.04, base * 4.65, 0.95, 'triangle', 0.1, 0.04, this.sfxGain, true);
+      this._osc(52, 92, 0.9, 'sine', 0.22, 0, this.sfxGain, false);
+      this._noise(260, 2800, 0.85, 2.2, 0.18, 0.06);
+      if (st >= 3) {
+        // C3 warning horn sting (2x shield danger!)
+        this._osc(155.56, 146.83, 0.55, 'sawtooth', 0.12, 0.12, this.sfxGain, true);
+        this._osc(233.08, 220.0, 0.55, 'square', 0.05, 0.12, this.sfxGain, true);
+      }
+    }
+
+    playBossLaser(stage) {
+      // Thunderous sci-fi orbital plasma beam blast!
+      const st = Math.max(1, Math.min(3, Number(stage) || 1));
+      const power = st >= 3 ? 1.32 : st === 2 ? 1.12 : 1.0;
+      // 1) Massive sub-bass cannon punch
+      this._osc(165, 28, 0.68 * power, 'sine', 0.44, 0, this.sfxGain, false);
+      this._osc(118, 30, 0.58 * power, 'sawtooth', 0.18, 0, this.sfxGain, false);
+      // 2) Screaming detuned plasma beam harmonic
+      this._osc(920 * (st >= 3 ? 0.82 : 1), 165, 0.72 * power, 'sawtooth', 0.15, 0.01, this.sfxGain, true);
+      this._osc(975 * (st >= 3 ? 0.82 : 1), 178, 0.68 * power, 'square', 0.075, 0.02, this.sfxGain, true);
+      // 3) Sizzling electric arc roar
+      this._noise(4200, 380, 0.75 * power, 0.9, 0.42, 0);
+      this._noise(1600, 220, 0.92 * power, 0.7, 0.3, 0.08);
+      if (st >= 3) {
+        // Extra apocalyptic shockwave rumble for PRIME OVERLORD 2x DMG beam
+        this._osc(78, 24, 0.95, 'sawtooth', 0.22, 0.05, this.sfxGain, true);
+        this._noise(6200, 750, 0.55, 1.4, 0.24, 0.14);
+      }
+    }
+
+    playBossPhaseBreak(stage) {
+      // Dramatic armor-shatter boom + descending reactor alarm when crossing 66% / 33% HP
+      this._osc(140, 32, 0.55, 'sine', 0.42, 0, this.sfxGain, false);
+      this._noise(1800, 140, 0.52, 0.8, 0.44, 0);
+      this._osc(880, 440, 0.22, 'square', 0.09, 0.08, this.sfxGain, true);
+      this._osc(660, 310, 0.28, 'sawtooth', 0.11, 0.2, this.sfxGain, true);
+    }
+
+    playBossDefeat() {
+      // Staggered multi-wave chain explosion crescendo + heroic victory chord
+      [0, 0.22, 0.44, 0.68, 0.94].forEach((delay, idx) => {
+        const big = idx >= 3;
+        this._osc(125 - idx * 8, 26, big ? 0.62 : 0.38, 'sine', big ? 0.42 : 0.32, delay, this.sfxGain, false);
+        this._noise(big ? 2400 : 1200, 120, big ? 0.6 : 0.35, 0.8, big ? 0.44 : 0.34, delay);
+      });
+      const chord = [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+      chord.forEach((n, idx) => {
+        this._osc(n, n * 1.008, 0.88, 'triangle', 0.13, 0.96 + idx * 0.04, this.sfxGain, true);
+      });
+    }
+
+    /* ---------------- BACKGROUND MUSIC (Ambient Hangar + Energetic Classic + Epic Challenge + Tense Boss) ---------------- */
     startHangarBgm() {
       this._startBgmLoop('hangar');
     }
@@ -273,18 +340,37 @@
       this._startBgmLoop('challenge');
     }
 
+    startBossBgm(stage) {
+      this.bgmBossStage = Math.max(1, Math.min(3, Number(stage) || 1));
+      this.bgmBossEnraged = false;
+      this._startBgmLoop('boss');
+    }
+
+    setBossEnrage(flag) {
+      this.bgmBossEnraged = Boolean(flag);
+    }
+
     _startBgmLoop(mode) {
       this.unlock();
-      this.bgmMode = mode === 'hangar' ? 'hangar' : mode === 'challenge' ? 'challenge' : 'game';
+      this.bgmMode =
+        mode === 'hangar'
+          ? 'hangar'
+          : mode === 'challenge'
+            ? 'challenge'
+            : mode === 'boss'
+              ? 'boss'
+              : 'game';
       if (this.bgmGain && this.ctx) {
         const target = this.bgmMuted
           ? 0
           : this.bgmMode === 'hangar'
             ? 0.16
-            : this.bgmMode === 'challenge'
-              ? 0.24
-              : 0.22;
-        this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
+            : this.bgmMode === 'boss'
+              ? 0.27
+              : this.bgmMode === 'challenge'
+                ? 0.24
+                : 0.22;
+        this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.22);
       }
       if (this.bgmPlaying) return;
       this.bgmPlaying = true;
@@ -421,8 +507,91 @@
         },
       };
 
+      // High-adrenaline Alien Boss Battle score (Phrygian-minor tension, double-kick heartbeat, alarm stabs!)
+      const bossProgs = {
+        1: {
+          bpm: 152,
+          bass: [73.42, 73.42, 77.78, 73.42, 65.41, 65.41, 77.78, 82.41], // D Phrygian menace (D - Eb - C - Eb - E)
+          stabs: [
+            [146.83, 220.0, 293.66],
+            [155.56, 233.08, 311.13],
+            [130.81, 196.0, 261.63],
+            [155.56, 220.0, 311.13],
+          ],
+          lead: [587.33, 622.25, 587.33, 440.0, 622.25, 698.46, 622.25, 587.33],
+        },
+        2: {
+          bpm: 160,
+          bass: [82.41, 82.41, 87.31, 82.41, 73.42, 73.42, 87.31, 98.0], // E Phrygian dread
+          stabs: [
+            [164.81, 246.94, 329.63],
+            [174.61, 261.63, 349.23],
+            [146.83, 220.0, 293.66],
+            [174.61, 246.94, 349.23],
+          ],
+          lead: [659.25, 698.46, 659.25, 493.88, 698.46, 783.99, 698.46, 659.25],
+        },
+        3: {
+          bpm: 168,
+          bass: [65.41, 65.41, 69.3, 65.41, 77.78, 69.3, 65.41, 98.0], // C Phrygian apocalypse (PRIME OVERLORD!)
+          stabs: [
+            [130.81, 196.0, 277.18],
+            [138.59, 207.65, 293.66],
+            [155.56, 233.08, 311.13],
+            [196.0, 277.18, 369.99],
+          ],
+          lead: [783.99, 830.61, 783.99, 622.25, 830.61, 1046.5, 932.33, 830.61],
+        },
+      };
+
       const scheduleNext = () => {
         if (!this.bgmPlaying) return;
+
+        if (this.bgmMode === 'boss') {
+          const bp = bossProgs[this.bgmBossStage || 1] || bossProgs[1];
+          const bpm = bp.bpm + (this.bgmBossEnraged ? 12 : 0);
+          const stepMs = (60 / bpm / 4) * 1000;
+          const beat = this.bgmStep % 16;
+          const barIdx = Math.floor(this.bgmStep / 16) % 4;
+          const bassNote = bp.bass[Math.floor(this.bgmStep / 4) % bp.bass.length];
+          const stabChord = bp.stabs[barIdx];
+
+          if (this.ctx && this.ctx.state === 'running' && !this.bgmMuted && !this.muted) {
+            // Relentless double-kick boss war-drum heartbeat!
+            if (beat === 0 || beat === 2 || beat === 6 || beat === 8 || beat === 10 || beat === 14) {
+              const heavy = beat === 0 || beat === 8 ? 0.68 : 0.44;
+              this._osc(152, 34, 0.16, 'sine', heavy, 0, this.bgmGain, false);
+              this._noise(1200, 180, 0.055, 1.2, heavy * 0.28, 0, this.bgmGain);
+            }
+            // Sharp industrial snare on 4 & 12 (extra ghost hit when enraged!)
+            if (beat === 4 || beat === 12 || (this.bgmBossEnraged && beat === 15)) {
+              this._noise(3100, 520, 0.12, 0.85, 0.28, 0, this.bgmGain);
+              this._osc(240, 105, 0.08, 'triangle', 0.18, 0, this.bgmGain, false);
+            }
+            // Aggressive 16th-note chugging sub-bass
+            const bVol = beat % 4 === 0 ? 0.28 : 0.17;
+            this._osc(bassNote, bassNote * 0.992, 0.095, 'sawtooth', bVol, 0, this.bgmGain, false);
+            // Urgent dissonant brass/synth alarm stabs on off-beats
+            if (beat === 0 || beat === 6 || beat === 12) {
+              const vol = beat === 0 ? 0.12 : 0.085;
+              stabChord.forEach((n, idx) => {
+                this._osc(n, n * 1.005, beat === 0 ? 0.36 : 0.18, 'sawtooth', idx === 0 ? vol : vol * 0.72, 0, this.bgmGain, true);
+              });
+            }
+            // Tense racing lead riff (plays every 8th note; octave screams when enraged!)
+            if (beat % 2 === 0) {
+              const lNote = bp.lead[(beat / 2) % bp.lead.length] * (this.bgmBossEnraged && beat % 4 === 0 ? 2 : 1);
+              this._osc(lNote, lNote * 1.004, 0.14, 'square', this.bgmBossEnraged ? 0.065 : 0.048, 0, this.bgmGain, true);
+              this._osc(lNote, lNote * 1.002, 0.15, 'triangle', 0.085, 0, this.bgmGain, true);
+            }
+            // Sizzling 16th-note hi-hat urgency
+            this._noise(7800, 4200, 0.028, 3.6, beat % 2 === 1 ? 0.11 : 0.055, 0, this.bgmGain);
+          }
+
+          this.bgmStep++;
+          this.bgmTimer = setTimeout(scheduleNext, stepMs);
+          return;
+        }
 
         if (this.bgmMode === 'hangar') {
           const stepMs = (60 / hangarProg.bpm / 2) * 1000; // calm 8th-note drift

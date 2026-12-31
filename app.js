@@ -570,6 +570,7 @@
     mpEl.bossPanel.style.display = 'flex';
     mpEl.bossPanel.className = `boss-hud-panel stage-${ui.stage || 1}`;
     const dmgTag = (ui.beamDamage || 1) >= 2 ? ' · ⚡ 2× SHIELD DMG' : '';
+    const dmgShort = (ui.beamDamage || 1) >= 2 ? ' · ⚡ 2× DMG' : '';
     if (mpEl.bossEyebrow) mpEl.bossEyebrow.textContent = `★ ALIEN BOSS · C${ui.stage || 1}${dmgTag} ★`;
     if (mpEl.bossName) mpEl.bossName.textContent = ui.name || 'BOSS';
     const hp = Math.max(0, Number(ui.hp) || 0);
@@ -585,11 +586,11 @@
       const t = (Number(ui.timer) || 0).toFixed(1);
       mpEl.bossAlert.className = `boss-alert-strip phase-${ui.phase || 'preview'}`;
       if (ui.phase === 'preview') {
-        mpEl.bossAlert.textContent = `⚠ INCOMING! TARGET FACTOR: ${f} (${t}s)${dmgTag}`;
+        mpEl.bossAlert.textContent = `⚠ TARGET FACTOR: ${f} (${t}s)${dmgShort}`;
       } else if (ui.phase === 'dodge') {
-        mpEl.bossAlert.textContent = `⚠ DODGE MULTIPLES OF ${f}! · ${t}s${dmgTag}`;
+        mpEl.bossAlert.textContent = `⚠ DODGE MULTIPLES OF ${f}! · ${t}s${dmgShort}`;
       } else if (ui.phase === 'beam') {
-        mpEl.bossAlert.textContent = `⚡ ENERGY BEAM! MULTIPLES OF ${f}!${dmgTag}`;
+        mpEl.bossAlert.textContent = `⚡ ENERGY BEAM! MULTIPLES OF ${f}!${dmgShort}`;
       } else {
         mpEl.bossAlert.textContent = `🔥 FIRE AT ${ui.name || 'THE BOSS'}! · ${t}s`;
       }
@@ -3094,7 +3095,13 @@
         launchMpGameplay(mp.client.room);
         engine.intro = null;
         engine.step = bossStage * 10;
-        engine.startMpBoss(bossStage);
+        const hpFrac = Number(params.get('demo_boss_hp'));
+        if (hpFrac > 0 && hpFrac < 1 && mp.computeBossHp) {
+          const maxHp = mp.computeBossHp(bossStage, mp.client.room.initialPlayerCount || 9);
+          engine.startMpBoss(bossStage, { maxHp, hp: Math.max(10, Math.round(maxHp * hpFrac)) });
+        } else {
+          engine.startMpBoss(bossStage);
+        }
         if (engine._emitHud) engine._emitHud();
       } catch (err) {
         console.error('demo_boss error:', err);

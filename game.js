@@ -5691,13 +5691,27 @@
           }
         }
 
-        // v21.0: Player shots continuously hit the Alien Boss spanning ALL lanes!
+        // v24.0: Player shots continuously hit the Alien Boss spanning ALL lanes w/ recoil, armor sparks & hit SFX!
         if (!hit && this.mpBoss && this.mpBoss.active && l.mesh.position.z <= -22.5) {
           hit = true;
           const dmg = this.mpActive && this.mpIsDrone ? 0.25 : 1;
           this.score += this.mpActive && this.mpIsDrone ? 4 : 15;
-          this.mpBoss.hitFlash = 0.14;
-          this._spawnBurst(l.mesh.position.x, 1.8 + Math.random() * 1.4, -22.8, this.mpIsDrone ? 0xe0f2fe : this.mpBoss.def.accentHex, 6);
+          const hitX = l.mesh.position.x;
+          const hitY = 1.9 + Math.random() * 2.2;
+          const hitZ = -23.0;
+          this.mpBoss.hitFlash = 0.16;
+          this.mpBoss.recoilZ = Math.min(1.8, (this.mpBoss.recoilZ || 0) + (this.mpIsDrone ? 0.18 : 0.42));
+          this.mpBoss.recoilRoll = (Math.random() < 0.5 ? -1 : 1) * (this.mpIsDrone ? 0.02 : 0.045);
+          this._spawnBurst(hitX, hitY, hitZ, 0xffffff, 5, true);
+          this._spawnBurst(hitX, hitY, hitZ, this.mpIsDrone ? 0xe0f2fe : 0xfbbf24, 6, true);
+          this._spawnBurst(hitX, hitY, hitZ, this.mpBoss.def.accentHex, 5, true);
+          if (this.boomLight) {
+            this.boomLight.position.set(hitX, hitY, hitZ + 1.2);
+            this.boomLight.color.setHex(this.mpIsDrone ? 0xe0f2fe : this.mpBoss.def.accentHex);
+            this.boomLight.intensity = 6.5;
+            this.boomLightLife = 0.14;
+          }
+          if (audio.playBossArmorHit) audio.playBossArmorHit();
           if (this.cb.onMpBossHit) {
             this.cb.onMpBossHit(dmg);
           } else {
@@ -6229,6 +6243,7 @@
         if (this.mpBoss.beamSheathMat) this.mpBoss.beamSheathMat.dispose();
         if (this.mpBoss.screenTex) this.mpBoss.screenTex.dispose();
       }
+      if (audio && audio.setBossEnrage) audio.setBossEnrage(false);
       if (this.bossGroup) {
         while (this.bossGroup.children.length > 0) this.bossGroup.remove(this.bossGroup.children[0]);
         this.bossGroup.visible = false;
@@ -7027,7 +7042,7 @@
       screenMesh.renderOrder = 32;
       grp.add(screenMesh);
 
-      return { grp, hullMat, spinParts, screenCanvas, screenCtx, screenTex };
+      return { grp, hullMat, darkMat, trimMat, spinParts, screenCanvas, screenCtx, screenTex };
     }
 
     startMpBoss(stage, syncedBossObj) {
@@ -7085,22 +7100,29 @@
           ? syncedBossObj.wave
           : mpApi.generateBossWave(st, this.laneCount, 1.0);
 
+      const startHp = syncedBossObj && syncedBossObj.hp !== undefined ? Number(syncedBossObj.hp) : maxHp;
       this.mpBoss = {
         active: true,
         defeating: false,
         stage: st,
         def,
         maxHp,
-        hp: syncedBossObj && syncedBossObj.hp !== undefined ? Number(syncedBossObj.hp) : maxHp,
+        hp: startHp,
         phase: 'preview', // 'preview' | 'dodge' | 'beam' | 'cooldown'
         phaseTimer: firstWave.previewSec || 2.0,
         wave: firstWave,
         beamHitChecked: false,
         hitFlash: 0,
+        recoilZ: 0,
+        recoilRoll: 0,
+        damageTier: startHp / maxHp <= 0.33 ? 2 : startHp / maxHp <= 0.66 ? 1 : 0,
+        dmgFxTimer: 0,
         enterZ: -40,
         targetZ: -27.5,
         mesh: built.grp,
         hullMat: built.hullMat,
+        darkMat: built.darkMat,
+        trimMat: built.trimMat,
         spinParts: built.spinParts || [],
         screenCanvas: built.screenCanvas,
         screenCtx: built.screenCtx,
@@ -7112,7 +7134,9 @@
       };
 
       this._updateBossScreen(firstWave.factor, def.accentHex);
-      audio.playTierUp();
+      if (audio.startBossBgm) audio.startBossBgm(st);
+      if (audio.setBossEnrage) audio.setBossEnrage(this.mpBoss.damageTier >= 2);
+      audio.playBossPhaseBreak ? audio.playBossPhaseBreak(st) : audio.playTierUp();
       if (this.cb.onFeedback) {
         const dmgSub = (def.beamDamage || 1) >= 2
           ? `MULTIPLES OF ${firstWave.factor}! · 2× SHIELD DMG!`
@@ -7125,13 +7149,46 @@
       this._emitBossUi();
     }
 
+    _checkBossDamageTier() {
+      const b = this.mpBoss;
+      if (!b || b.defeating) return;
+      const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
+      if (b.damageTier < 1 && ratio <= 0.66 && ratio > 0) {
+        b.damageTier = 1;
+        this._spawnMeteorExplosion(-5.5, 2.8, b.enterZ + 2.8, true);
+        this._spawnMeteorExplosion(5.5, 3.2, b.enterZ + 2.8, true);
+        this._spawnBurst(0, 3.4, b.enterZ + 3.2, 0xfbbf24, 24, true);
+        if (audio.playBossPhaseBreak) audio.playBossPhaseBreak(b.stage);
+        this.shakeTime = Math.max(this.shakeTime, 0.42);
+        this.shakeMag = Math.max(this.shakeMag, 0.52);
+        if (this.cb.onFeedback) {
+          this.cb.onFeedback({ type: 'sector', scoreText: 'ARMOR BREACHED!', subText: `${b.def.name} · ATTACKS SPEEDING UP!` });
+        }
+      } else if (b.damageTier < 2 && ratio <= 0.33 && ratio > 0) {
+        b.damageTier = 2;
+        this._spawnMeteorExplosion(-7, 2.6, b.enterZ + 3.0, true);
+        this._spawnMeteorExplosion(0, 3.8, b.enterZ + 3.5, true);
+        this._spawnMeteorExplosion(7, 2.6, b.enterZ + 3.0, true);
+        this._spawnBurst(0, 3.4, b.enterZ + 3.5, 0xf43f5e, 34, true);
+        if (audio.playBossPhaseBreak) audio.playBossPhaseBreak(b.stage);
+        if (audio.setBossEnrage) audio.setBossEnrage(true);
+        this.shakeTime = Math.max(this.shakeTime, 0.58);
+        this.shakeMag = Math.max(this.shakeMag, 0.68);
+        if (this.cb.onFeedback) {
+          this.cb.onFeedback({ type: 'sector', scoreText: 'CRITICAL! ENRAGED!', subText: `FINISH ${b.def.name}!` });
+        }
+      }
+    }
+
     applyLocalBossDamage(dmg) {
       if (!this.mpBoss || !this.mpBoss.active || this.mpBoss.defeating) return;
       this.mpBoss.hp = Math.max(0, Number((this.mpBoss.hp - dmg).toFixed(2)));
-      this.mpBoss.hitFlash = 0.14;
+      this.mpBoss.hitFlash = 0.16;
+      this.mpBoss.recoilZ = Math.min(1.8, (this.mpBoss.recoilZ || 0) + 0.35);
       if (this.mpBoss.hp <= 0) {
         this._triggerBossDefeat();
       } else {
+        this._checkBossDamageTier();
         this._emitBossUi();
       }
     }
@@ -7141,10 +7198,12 @@
       const nextHp = Math.max(0, this.mpBoss.maxHp - (Number(totalRemoteHits) || 0));
       if (nextHp < this.mpBoss.hp) {
         this.mpBoss.hp = nextHp;
-        this.mpBoss.hitFlash = 0.12;
+        this.mpBoss.hitFlash = 0.14;
+        this.mpBoss.recoilZ = Math.min(1.6, (this.mpBoss.recoilZ || 0) + 0.28);
         if (this.mpBoss.hp <= 0) {
           this._triggerBossDefeat();
         } else {
+          this._checkBossDamageTier();
           this._emitBossUi();
         }
       }
@@ -7176,14 +7235,43 @@
       b.defeating = true;
       b.active = false;
       const stage = b.stage;
+      const z0 = b.enterZ || -27.5;
 
       this._setBossBeams([], false);
       this._updateBossLaneNumbers([]);
-      this._spawnMeteorExplosion(0, 2.5, -24, true);
-      this._spawnMeteorExplosion(-6, 2.2, -23, true);
-      this._spawnMeteorExplosion(6, 2.2, -23, true);
-      audio.playMeteorBoom(true);
-      audio.playTierUp();
+      if (audio.setBossEnrage) audio.setBossEnrage(false);
+      if (audio.playBossDefeat) audio.playBossDefeat();
+      else {
+        audio.playMeteorBoom(true);
+        audio.playTierUp();
+      }
+      // 5-wave staggered chain supernova explosions across the collapsing dreadnought!
+      const blasts = [
+        [0, -6.5, 2.5, z0 + 2.5],
+        [220, 6.2, 2.9, z0 + 2.8],
+        [440, -2.5, 4.2, z0 + 3.2],
+        [680, 3.0, 2.1, z0 + 3.4],
+        [940, 0.0, 3.4, z0 + 4.0],
+      ];
+      blasts.forEach(([delay, bx, by, bz], idx) => {
+        setTimeout(() => {
+          if (!this.bossGroup || !this.bossGroup.visible) return;
+          this._spawnMeteorExplosion(bx, by, bz, true);
+          this._spawnBurst(bx, by, bz + 0.8, idx >= 3 ? 0xffffff : 0xfbbf24, idx >= 3 ? 34 : 20, true);
+          if (idx === 4) {
+            this._spawnBurst(0, 3.2, z0 + 4.2, 0xfef08a, 42, true);
+            if (b.mesh) b.mesh.visible = false;
+          }
+          this.shakeTime = Math.max(this.shakeTime, 0.42);
+          this.shakeMag = Math.max(this.shakeMag, idx >= 3 ? 0.9 : 0.55);
+          if (this.boomLight) {
+            this.boomLight.position.set(bx, by, bz + 2.0);
+            this.boomLight.color.setHex(idx >= 3 ? 0xffffff : 0xfb923c);
+            this.boomLight.intensity = idx >= 3 ? 16.0 : 10.5;
+            this.boomLightLife = 0.36;
+          }
+        }, delay);
+      });
 
       // v21.0: Defeating ANY Boss restores +1 Shield to ALL & REVIVES Assisting Drones back to Custom Starship!
       if (this.mpRole !== 'teacher' && !this.mpEliminated) {
@@ -7223,24 +7311,60 @@
 
       setTimeout(() => {
         this._clearMpBoss();
+        if (stage < 3 && audio.startChallengeBgm) audio.startChallengeBgm();
         if (this.mpRole === 'teacher' && this.cb.onMpHostBossEnd) {
           this.cb.onMpHostBossEnd(stage);
         }
         if (this.cb.onMpBossDefeated) this.cb.onMpBossDefeated(stage);
-      }, 1500);
+      }, 1750);
     }
 
     _updateMpBoss(dt) {
-      if (!this.mpBoss || !this.mpBoss.active || this.mpBoss.defeating) return;
+      if (!this.mpBoss) return;
       const b = this.mpBoss;
-      // Smooth dramatic entry glide + hovering menace
+      if (b.defeating) {
+        // Dramatic collapsing shudder while chain explosions erupt
+        if (b.mesh && b.mesh.visible) {
+          b.mesh.position.y -= dt * 1.45;
+          b.mesh.position.x = (Math.random() - 0.5) * 0.65;
+          b.mesh.rotation.z += dt * 0.22;
+        }
+        return;
+      }
+      if (!b.active) return;
+
+      // Smooth dramatic entry glide + hovering menace + laser-hit recoil & micro-tilt!
       b.enterZ += (b.targetZ - b.enterZ) * Math.min(1, dt * 3.0);
-      b.mesh.position.z = b.enterZ;
-      b.mesh.position.y = 0.25 + Math.sin(this.elapsed * 2.0) * 0.45;
+      b.recoilZ = Math.max(0, (b.recoilZ || 0) - dt * 5.8);
+      b.recoilRoll = (b.recoilRoll || 0) * Math.max(0, 1 - dt * 8.5);
+      b.mesh.position.z = b.enterZ - b.recoilZ;
+      b.mesh.position.x = b.damageTier >= 2 ? Math.sin(this.elapsed * 28) * 0.14 : 0;
+      b.mesh.position.y = 0.25 + Math.sin(this.elapsed * (b.damageTier >= 2 ? 3.4 : 2.0)) * 0.45;
+      b.mesh.rotation.z = b.recoilRoll;
+
+      const spinBoost = b.damageTier >= 2 ? 1.55 : b.damageTier >= 1 ? 1.25 : 1.0;
       if (b.spinParts && b.spinParts.length) {
         b.spinParts.forEach((sp) => {
-          sp.mesh.rotation[sp.axis] += dt * sp.speed;
+          sp.mesh.rotation[sp.axis] += dt * sp.speed * spinBoost;
         });
+      }
+
+      // Progressive battle damage VFX (sparks, fireballs & billowing smoke plumes!)
+      if (b.damageTier >= 1) {
+        b.dmgFxTimer = (b.dmgFxTimer || 0) - dt;
+        if (b.dmgFxTimer <= 0) {
+          const critical = b.damageTier >= 2;
+          b.dmgFxTimer = critical ? 0.16 : 0.34;
+          const sx = (Math.random() - 0.5) * 14.0;
+          const sy = 1.6 + Math.random() * 3.6;
+          const sz = b.enterZ + 2.4 + Math.random() * 1.4;
+          // Dark smoke / soot burst + orange embers + electric cyan/crimson spark arc
+          this._spawnBurst(sx, sy, sz, 0x1e293b, critical ? 6 : 4, false);
+          this._spawnBurst(sx, sy, sz + 0.3, critical ? 0xf43f5e : 0xfb923c, critical ? 8 : 5, true);
+          if (critical || Math.random() < 0.45) {
+            this._spawnBurst(sx + (Math.random() - 0.5) * 1.2, sy, sz + 0.4, 0xfef08a, 5, true);
+          }
+        }
       }
 
       // Pulse lane energy runes smoothly
@@ -7281,13 +7405,48 @@
         });
       }
 
+      // Full-body armor hit flash + pulsing crimson overheat glow when damaged/critical!
       if (b.hitFlash > 0) {
         b.hitFlash = Math.max(0, b.hitFlash - dt);
         b.hullMat.emissive.setHex(0xffffff);
-        b.hullMat.emissiveIntensity = 0.42;
+        b.hullMat.emissiveIntensity = 0.48;
+        if (b.darkMat) {
+          b.darkMat.emissive.setHex(0xfbbf24);
+          b.darkMat.emissiveIntensity = 0.22;
+        }
+        if (b.trimMat) {
+          b.trimMat.emissive.setHex(0xffffff);
+          b.trimMat.emissiveIntensity = 0.65;
+        }
+      } else if (b.damageTier >= 2) {
+        const pulse = 0.22 + (0.5 + 0.5 * Math.sin(this.elapsed * 14)) * 0.34;
+        b.hullMat.emissive.setHex(0xef4444);
+        b.hullMat.emissiveIntensity = pulse;
+        if (b.darkMat) {
+          b.darkMat.emissive.setHex(0x991b1b);
+          b.darkMat.emissiveIntensity = pulse * 0.6;
+        }
+        if (b.trimMat) {
+          b.trimMat.emissive.setHex(0xf97316);
+          b.trimMat.emissiveIntensity = 0.42 + pulse * 0.6;
+        }
+      } else if (b.damageTier === 1) {
+        const pulse = 0.12 + (0.5 + 0.5 * Math.sin(this.elapsed * 7)) * 0.16;
+        b.hullMat.emissive.setHex(0xf97316);
+        b.hullMat.emissiveIntensity = pulse;
+        if (b.darkMat) b.darkMat.emissiveIntensity = 0;
+        if (b.trimMat) {
+          b.trimMat.emissive.setHex(b.def.secondaryHex || b.def.accentHex);
+          b.trimMat.emissiveIntensity = 0.34;
+        }
       } else {
         b.hullMat.emissive.setHex(b.def.accentHex);
         b.hullMat.emissiveIntensity = 0.08;
+        if (b.darkMat) b.darkMat.emissiveIntensity = 0;
+        if (b.trimMat) {
+          b.trimMat.emissive.setHex(b.def.secondaryHex || b.def.accentHex);
+          b.trimMat.emissiveIntensity = 0.32;
+        }
       }
 
       if (this.intro && this.intro.active) return;
@@ -7297,15 +7456,17 @@
         b.phase = 'dodge';
         b.phaseTimer = b.wave.dodgeSec;
         this._updateBossLaneNumbers(b.wave.laneNumbers);
-        audio.playTap();
+        if (audio.playBossCharge) audio.playBossCharge(b.stage);
+        else audio.playTap();
       } else if (b.phase === 'dodge' && b.phaseTimer <= 0) {
         b.phase = 'beam';
         b.phaseTimer = b.wave.beamSec;
         b.beamHitChecked = false;
         this._setBossBeams(b.wave.dangerLanes, true);
-        audio.playMeteorBoom(true);
-        this.shakeTime = Math.max(this.shakeTime, b.stage >= 3 ? 0.52 : 0.35);
-        this.shakeMag = Math.max(this.shakeMag, b.stage >= 3 ? 0.65 : 0.45);
+        if (audio.playBossLaser) audio.playBossLaser(b.stage);
+        else audio.playMeteorBoom(true);
+        this.shakeTime = Math.max(this.shakeTime, b.stage >= 3 ? 0.62 : 0.42);
+        this.shakeMag = Math.max(this.shakeMag, b.stage >= 3 ? 0.72 : 0.5);
       } else if (b.phase === 'beam') {
         if (
           !b.beamHitChecked &&
