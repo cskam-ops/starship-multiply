@@ -1912,6 +1912,13 @@
       this.mpStage = 1;
       this.mpPaused = false;
       this.mpIsDrone = false;
+      this.droneLives = 1;
+      this.droneFreezeTimer = 0;
+      this.mpInitialPlayers = 1;
+      this.mpBoss = null;
+      this.bossGroup = new THREE.Group();
+      this.bossGroup.visible = false;
+      this.scene.add(this.bossGroup);
       this.mpEliminated = false;
       this.mpQuestions = null;
       this.mpMeteorHits = {};
@@ -3096,8 +3103,13 @@
         const mpApi = window.STARWARP_MP;
         const mpQ = this.mpQuestions && this.mpQuestions[this.step - 1];
         const st = mpApi ? mpApi.getStageForQuestion(this.step) : { speedMult: 1.0 };
-        const fallbackMult = (st.speedMult || 1.0) * (this.mpMode === 'survive' ? 0.84 : 0.78);
-        const modeMult = mpQ && typeof mpQ.speedMult === 'number' ? mpQ.speedMult : fallbackMult;
+        const fallbackMult = (st.speedMult || 1.0) * (this.mpMode === 'survive' ? 0.84 : 0.68);
+        const modeMult =
+          this.mpMode === 'coop'
+            ? (st.speedMult || 1.0) * 0.68
+            : mpQ && typeof mpQ.speedMult === 'number'
+              ? mpQ.speedMult
+              : fallbackMult;
         this.speed = Math.min(maxBase, base + Math.max(0, this.step - 1) * 0.44) * modeMult;
         return;
       }
@@ -4012,6 +4024,13 @@
       this.mpStage = 1;
       this.mpPaused = false;
       this.mpIsDrone = false;
+      this.droneLives = 1;
+      this.droneFreezeTimer = 0;
+      this.mpInitialPlayers = Math.max(
+        1,
+        Number(opts.initialPlayerCount) || (Array.isArray(opts.players) && opts.players.length) || 1
+      );
+      this._clearMpBoss();
       this.mpEliminated = false;
       this.mpMeteorHits = {};
       this.gameMode = 'challenge'; // Purple Void aesthetic!
@@ -4098,6 +4117,9 @@
       this.mpRole = null;
       this.mpPaused = false;
       this.mpIsDrone = false;
+      this.droneLives = 1;
+      this.droneFreezeTimer = 0;
+      this._clearMpBoss();
       this.mpEliminated = false;
       this.mpQuestions = null;
       this.mpMeteorHits = {};
@@ -4188,6 +4210,7 @@
     moveLane(dir) {
       if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
       if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated)) return;
+      if (this.mpActive && this.mpIsDrone && this.droneFreezeTimer > 0) return;
       const maxIdx = this.laneCount - 1;
       const next = Math.max(0, Math.min(maxIdx, this.lane + dir));
       if (next !== this.lane) {
@@ -4203,6 +4226,7 @@
     fireLaser() {
       if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
       if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated)) return;
+      if (this.mpActive && this.mpIsDrone && this.droneFreezeTimer > 0) return;
       const now = performance.now();
       if (now - this.lastFireTime < 155) return;
       this.lastFireTime = now;
@@ -4831,11 +4855,33 @@
     }
 
     _handleShieldLoss(reasonText) {
-      if (this.mpActive && (this.mpRole === 'teacher' || this.mpIsDrone || this.mpEliminated)) {
+      if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated)) {
         return false;
       }
       if (this.invulnTimer > 0) {
         // Player is temporarily immune after recent damage (3.0s shield guard across all modes!)
+        return false;
+      }
+      // v21.0: Interactive Assisting Drone — 1 shield; losing it freezes the Drone for 7 seconds!
+      if (this.mpActive && this.mpIsDrone) {
+        if (this.droneFreezeTimer > 0) return false;
+        this.droneLives = 0;
+        this.droneFreezeTimer = 7.0;
+        this.shakeTime = 0.45;
+        this.shakeMag = 0.55;
+        this.shieldFlash = 0.95;
+        this.shieldFlashColor = 0x38bdf8;
+        this._spawnBurst(this.shipX, 0.3, 0, 0x38bdf8, 28, false);
+        this._spawnBurst(this.shipX, 0.3, 0, 0xe0f2fe, 14, false);
+        audio.playWrong();
+        if (this.cb.onFeedback) {
+          this.cb.onFeedback({ type: 'wrong', text: `DRONE FROZEN · 7s! (${reasonText})` });
+        }
+        if (this.cb.onMpDroneFreeze) this.cb.onMpDroneFreeze(7.0);
+        if (this.cb.onMpPlayerSync) {
+          this.cb.onMpPlayerSync({ droneFrozen: true, force: true });
+        }
+        this._emitHud();
         return false;
       }
       this.lives = Math.max(0, this.lives - 1);
@@ -4890,8 +4936,11 @@
             this._emitHud();
             return false;
           }
-          // Co-op Mode: transform into the pure white 3D Assisting Drone (immune, 1/4 damage)!
+          // Co-op Mode v21.0: transform into white 3D Assisting Drone (1 shield, hit = 7s freeze, 1/4 damage!)
           this.mpIsDrone = true;
+          this.droneLives = 1;
+          this.droneFreezeTimer = 0;
+          this.invulnTimer = 2.0;
           if (shipsApi.buildSupportDroneMesh) {
             if (this.shipData && this.shipData.root) this.shipContainer.remove(this.shipData.root);
             this.shipData = shipsApi.buildSupportDroneMesh();
@@ -4899,10 +4948,10 @@
           }
           this.shipContainer.scale.set(0.84, 0.84, 0.84);
           if (this.cb.onFeedback) {
-            this.cb.onFeedback({ type: 'sector', scoreText: 'ASSISTING DRONE', subText: 'WHITE DRONE · INVINCIBLE · ¼ DMG SHOTS!' });
+            this.cb.onFeedback({ type: 'sector', scoreText: 'ASSISTING DRONE', subText: '1 SHIELD · HIT = 7s FREEZE · ¼ DMG!' });
           }
           if (this.cb.onMpPlayerSync) {
-            this.cb.onMpPlayerSync({ lives: 0, drone: true, eliminated: false, alive: false, score: this.score, correct: this.correctCount, force: true });
+            this.cb.onMpPlayerSync({ lives: 0, drone: true, droneFrozen: false, eliminated: false, alive: false, score: this.score, correct: this.correctCount, force: true });
           }
           if (this.cb.onMpDroneEnter) this.cb.onMpDroneEnter();
           this._emitHud();
@@ -5004,8 +5053,13 @@
           this._clearWave();
           this._clearMeteors();
           this._clearLasers();
-          this.mpPaused = true;
           const finishedStage = completedStep >= 30 ? 3 : completedStep >= 20 ? 2 : 1;
+          if (this.mpMode === 'coop') {
+            this.startMpBoss(finishedStage);
+            this._emitHud();
+            return;
+          }
+          this.mpPaused = true;
           if (completedStep >= 30) {
             if (this.cb.onMpMatchComplete) this.cb.onMpMatchComplete();
           } else {
@@ -5073,11 +5127,17 @@
             this._clearWave();
             this._clearMeteors();
             this._clearLasers();
+            const finishedStage = completedStep >= 30 ? 3 : completedStep >= 20 ? 2 : 1;
+            if (this.mpMode === 'coop') {
+              this.startMpBoss(finishedStage);
+              this._emitHud();
+              return;
+            }
             this.mpPaused = true;
             if (completedStep >= 30) {
               if (this.cb.onMpMatchComplete) this.cb.onMpMatchComplete();
             } else {
-              if (this.cb.onMpStageComplete) this.cb.onMpStageComplete(completedStep >= 20 ? 2 : 1);
+              if (this.cb.onMpStageComplete) this.cb.onMpStageComplete(finishedStage);
             }
             this._emitHud();
             return;
@@ -5500,6 +5560,23 @@
         this.muzzleSprite.material.opacity = 0;
       }
 
+      if (this.mpActive && this.mpIsDrone && this.droneFreezeTimer > 0) {
+        this.droneFreezeTimer = Math.max(0, this.droneFreezeTimer - dt);
+        if (this.cb.onMpDroneFreezeTick) this.cb.onMpDroneFreezeTick(this.droneFreezeTimer);
+        if (this.droneFreezeTimer <= 0) {
+          this.droneLives = 1;
+          this.invulnTimer = 3.0;
+          audio.playTierUp();
+          if (this.cb.onFeedback) {
+            this.cb.onFeedback({ type: 'sector', scoreText: 'DRONE ONLINE!', subText: '1 SHIELD · 3s GUARD!' });
+          }
+          if (this.cb.onMpDroneFreeze) this.cb.onMpDroneFreeze(0);
+          if (this.cb.onMpPlayerSync) {
+            this.cb.onMpPlayerSync({ droneFrozen: false, force: true });
+          }
+        }
+      }
+
       if (this.invulnTimer > 0) {
         this.invulnTimer = Math.max(0, this.invulnTimer - dt);
         // Gentle arcade i-frame blink (stays mostly visible so kids never lose track of their ship!)
@@ -5511,7 +5588,12 @@
         this.shipData.root.visible = true;
       }
 
-      if (this.shieldFlash > 0) {
+      if (this.mpActive && this.mpIsDrone && this.droneFreezeTimer > 0) {
+        this.shipData.shield.visible = true;
+        this.shipData.shield.material.color.setHex(0x67e8f9);
+        this.shipData.shield.material.opacity = 0.62 + 0.14 * Math.sin(this.elapsed * 18);
+        this.shipData.shield.rotation.y += dt * 0.6;
+      } else if (this.shieldFlash > 0) {
         this.shieldFlash = Math.max(0, this.shieldFlash - dt * 1.4);
         this.shipData.shield.visible = true;
         this.shipData.shield.material.color.setHex(this.shieldFlashColor);
@@ -5607,6 +5689,21 @@
           }
         }
 
+        // v21.0: Player shots continuously hit the Alien Boss spanning ALL lanes!
+        if (!hit && this.mpBoss && this.mpBoss.active && l.mesh.position.z <= -22.5) {
+          hit = true;
+          const dmg = this.mpActive && this.mpIsDrone ? 0.25 : 1;
+          this.score += this.mpActive && this.mpIsDrone ? 4 : 15;
+          this.mpBoss.hitFlash = 0.14;
+          this._spawnBurst(l.mesh.position.x, 1.8 + Math.random() * 1.4, -22.8, this.mpIsDrone ? 0xe0f2fe : this.mpBoss.def.accentHex, 6);
+          if (this.cb.onMpBossHit) {
+            this.cb.onMpBossHit(dmg);
+          } else {
+            this.applyLocalBossDamage(dmg);
+          }
+          this._emitHud();
+        }
+
         if (hit || l.mesh.position.z < -128) {
           this.laserGroup.remove(l.mesh);
           this.lasers.splice(i, 1);
@@ -5633,6 +5730,10 @@
             );
             break;
           }
+        }
+        if (!pHit && this.mpBoss && this.mpBoss.active && pl.mesh.position.z <= -22.5) {
+          pHit = true;
+          this._spawnBurst(pl.mesh.position.x, 1.9 + Math.random() * 1.2, -22.8, pl.isDrone ? 0xe0f2fe : 0x7dd3fc, 4);
         }
         if (pHit || pl.mesh.position.z < -128) {
           if (pl.mesh.parent) pl.mesh.parent.remove(pl.mesh);
@@ -5937,6 +6038,7 @@
       if (this.mode !== 'playing') return;
 
       if (this.mpActive && this.mpPaused) return;
+      if (this.mpBoss && this.mpBoss.active) return;
       if (!this.activeWave) {
         this.waveDelay -= dt;
         if (this.waveDelay <= 0) this._spawnWave();
@@ -6118,6 +6220,443 @@
       }
     }
 
+    // ===================== v21.0: CO-OP ALIEN BOSS BATTLES =====================
+    _clearMpBoss() {
+      if (this.bossGroup) {
+        while (this.bossGroup.children.length > 0) this.bossGroup.remove(this.bossGroup.children[0]);
+        this.bossGroup.visible = false;
+      }
+      this.mpBoss = null;
+      if (this.cb.onMpBossUi) this.cb.onMpBossUi(null);
+    }
+
+    _updateBossScreen(label, colorHex) {
+      if (!this.mpBoss || !this.mpBoss.screenCtx || !this.mpBoss.screenTex) return;
+      const ctx = this.mpBoss.screenCtx;
+      const c = this.mpBoss.screenCanvas;
+      const col = '#' + new THREE.Color(colorHex !== undefined ? colorHex : this.mpBoss.def.accentHex).getHexString();
+      ctx.fillStyle = '#040818';
+      ctx.fillRect(0, 0, c.width, c.height);
+      // Subtle scanlines
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      for (let y = 0; y < c.height; y += 8) ctx.fillRect(0, y, c.width, 2);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 14;
+      ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
+      ctx.fillStyle = col;
+      ctx.font = '900 34px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MULTIPLES OF', c.width / 2, 58);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 24;
+      ctx.font = '900 132px system-ui, sans-serif';
+      ctx.fillText(String(label), c.width / 2, 162);
+      ctx.shadowBlur = 0;
+      this.mpBoss.screenTex.needsUpdate = true;
+    }
+
+    _makeBossLaneNumSprite(num, accentHex) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 176;
+      const ctx = c.getContext('2d');
+      const col = '#' + new THREE.Color(accentHex).getHexString();
+      ctx.fillStyle = 'rgba(6, 12, 32, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(14, 14, 228, 148, 30);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 104px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(num), 128, 92);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(2.95, 2.02, 1);
+      sp.renderOrder = 25;
+      return sp;
+    }
+
+    _updateBossLaneNumbers(laneNumbers) {
+      if (!this.mpBoss) return;
+      const numGrp = this.mpBoss.numGroup;
+      while (numGrp.children.length > 0) {
+        const ch = numGrp.children[0];
+        if (ch.material && ch.material.map) ch.material.map.dispose();
+        if (ch.material) ch.material.dispose();
+        numGrp.remove(ch);
+      }
+      if (!Array.isArray(laneNumbers) || !laneNumbers.length) return;
+      const xs = this._getLaneXs();
+      laneNumbers.forEach((val, idx) => {
+        if (idx >= xs.length) return;
+        const sp = this._makeBossLaneNumSprite(val, this.mpBoss.def.accentHex);
+        // Hover crisply above each lane — NO floor warning boxes (kids must compute multiples themselves!)
+        sp.position.set(xs[idx], 1.55, -12.5);
+        numGrp.add(sp);
+      });
+    }
+
+    _setBossBeams(dangerLanes, active) {
+      if (!this.mpBoss) return;
+      const bGrp = this.mpBoss.beamGroup;
+      while (bGrp.children.length > 0) {
+        const ch = bGrp.children[0];
+        bGrp.remove(ch);
+      }
+      if (!active || !Array.isArray(dangerLanes) || !dangerLanes.length) return;
+      const xs = this._getLaneXs();
+      const beamColor = this.mpBoss.def.beamHex || 0xf43f5e;
+      dangerLanes.forEach((ln) => {
+        const x = xs[ln];
+        if (x === undefined) return;
+        const outer = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.18, 1.32, 38, 14, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: beamColor,
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        outer.rotation.x = Math.PI / 2;
+        outer.position.set(x, 0.72, -10.5);
+        bGrp.add(outer);
+
+        const core = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.46, 0.56, 38, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 })
+        );
+        core.rotation.x = Math.PI / 2;
+        core.position.set(x, 0.72, -10.5);
+        bGrp.add(core);
+      });
+    }
+
+    _buildBossMesh(def, laneSpanWidth) {
+      const grp = new THREE.Group();
+      const tex = window.STARWARP_SHIPS && window.STARWARP_SHIPS.getHullTexture ? window.STARWARP_SHIPS.getHullTexture() : null;
+      const bump = window.STARWARP_SHIPS && window.STARWARP_SHIPS.getHullBumpTexture ? window.STARWARP_SHIPS.getHullBumpTexture() : null;
+      const hullMat = new THREE.MeshPhongMaterial({
+        color: def.hullColor,
+        emissive: def.accentHex,
+        emissiveIntensity: 0.08,
+        shininess: 24,
+        specular: 0x475569,
+        map: tex,
+        bumpMap: bump,
+        bumpScale: 0.06,
+      });
+      const darkMat = new THREE.MeshPhongMaterial({ color: 0x0b1020, specular: 0x475569, shininess: 20 });
+      const trimMat = new THREE.MeshPhongMaterial({ color: def.stage === 2 ? 0xf59e0b : def.accentHex, emissive: def.accentHex, emissiveIntensity: 0.22, shininess: 28 });
+      const glowMat = new THREE.MeshBasicMaterial({ color: def.accentHex });
+
+      const totalW = Math.max(19, laneSpanWidth + 4.5);
+      // Giant central armored hull spanning ALL lanes!
+      const core = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.72, 3.6, 5.2), hullMat);
+      core.position.set(0, 2.5, 0);
+      grp.add(core);
+
+      const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.48, 1.5, 4.2), darkMat);
+      upperDeck.position.set(0, 4.85, -0.3);
+      grp.add(upperDeck);
+
+      // Sweeping massive wing shoulders & cannon arrays across full lane width
+      [-1, 1].forEach((s) => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.36, 1.35, 3.8), hullMat);
+        wing.position.set(s * (totalW * 0.36), 2.2, 0.2);
+        wing.rotation.z = s * -0.14;
+        grp.add(wing);
+
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.34, 0.32, 0.45), glowMat);
+        edge.position.set(s * (totalW * 0.36), 2.3, 2.15);
+        edge.rotation.z = s * -0.14;
+        grp.add(edge);
+
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.2, 6), trimMat);
+        claw.rotation.x = Math.PI / 2;
+        claw.position.set(s * (totalW * 0.46), 1.85, 2.6);
+        grp.add(claw);
+
+        const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), glowMat);
+        eye.position.set(s * (totalW * 0.26), 3.0, 2.7);
+        grp.add(eye);
+      });
+
+      // Stage 3 PRIME OVERLORD: Colossal rotating singularity halo behind dreadnought!
+      let halo = null;
+      if (def.stage >= 3) {
+        halo = new THREE.Mesh(
+          new THREE.TorusGeometry(totalW * 0.36, 0.28, 10, 40),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        halo.position.set(0, 3.2, -1.8);
+        grp.add(halo);
+      }
+
+      // Giant glowing digital LED screen right on the front face showing the target factor!
+      const screenCanvas = document.createElement('canvas');
+      screenCanvas.width = 512;
+      screenCanvas.height = 256;
+      const screenCtx = screenCanvas.getContext('2d');
+      const screenTex = new THREE.CanvasTexture(screenCanvas);
+      const screenMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(7.2, 3.6),
+        new THREE.MeshBasicMaterial({ map: screenTex })
+      );
+      screenMesh.position.set(0, 2.95, 2.72);
+      grp.add(screenMesh);
+
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(7.75, 4.15, 0.35), darkMat);
+      frame.position.set(0, 2.95, 2.52);
+      grp.add(frame);
+
+      return { grp, hullMat, screenCanvas, screenCtx, screenTex, halo };
+    }
+
+    startMpBoss(stage, syncedBossObj) {
+      const mpApi = window.STARWARP_MP;
+      if (!mpApi || !mpApi.BOSS_DEFS) return;
+      this._clearWave();
+      this._clearMeteors();
+      this._clearLasers();
+      this._clearMpBoss();
+
+      const st = Math.max(1, Math.min(3, Number(stage) || 1));
+      const def = mpApi.BOSS_DEFS[st] || mpApi.BOSS_DEFS[1];
+      const maxHp =
+        syncedBossObj && syncedBossObj.maxHp
+          ? Number(syncedBossObj.maxHp)
+          : mpApi.computeBossHp(st, this.mpInitialPlayers);
+      const xs = this._getLaneXs();
+      const spanW = xs.length > 1 ? Math.abs(xs[xs.length - 1] - xs[0]) : 16;
+
+      const built = this._buildBossMesh(def, spanW);
+      built.grp.position.set(0, 0.2, -36);
+      this.bossGroup.add(built.grp);
+
+      const numGroup = new THREE.Group();
+      const beamGroup = new THREE.Group();
+      this.bossGroup.add(numGroup);
+      this.bossGroup.add(beamGroup);
+      this.bossGroup.visible = true;
+
+      const firstWave =
+        syncedBossObj && syncedBossObj.wave
+          ? syncedBossObj.wave
+          : mpApi.generateBossWave(st, this.laneCount, 1.0);
+
+      this.mpBoss = {
+        active: true,
+        defeating: false,
+        stage: st,
+        def,
+        maxHp,
+        hp: syncedBossObj && syncedBossObj.hp !== undefined ? Number(syncedBossObj.hp) : maxHp,
+        phase: 'preview', // 'preview' | 'dodge' | 'beam' | 'cooldown'
+        phaseTimer: firstWave.previewSec || 2.0,
+        wave: firstWave,
+        beamHitChecked: false,
+        hitFlash: 0,
+        enterZ: -36,
+        targetZ: -26.5,
+        mesh: built.grp,
+        hullMat: built.hullMat,
+        halo: built.halo,
+        screenCanvas: built.screenCanvas,
+        screenCtx: built.screenCtx,
+        screenTex: built.screenTex,
+        numGroup,
+        beamGroup,
+      };
+
+      this._updateBossScreen(firstWave.factor, def.accentHex);
+      audio.playTierUp();
+      if (this.cb.onFeedback) {
+        this.cb.onFeedback({ type: 'sector', scoreText: `BOSS: ${def.name}`, subText: `MULTIPLES OF ${firstWave.factor}!` });
+      }
+      if (this.mpRole === 'teacher' && this.cb.onMpHostBossStart) {
+        this.cb.onMpHostBossStart(st, { stage: st, name: def.name, maxHp, hp: maxHp, wave: firstWave, phase: 'preview' });
+      }
+      this._emitBossUi();
+    }
+
+    applyLocalBossDamage(dmg) {
+      if (!this.mpBoss || !this.mpBoss.active || this.mpBoss.defeating) return;
+      this.mpBoss.hp = Math.max(0, Number((this.mpBoss.hp - dmg).toFixed(2)));
+      this.mpBoss.hitFlash = 0.14;
+      if (this.mpBoss.hp <= 0) {
+        this._triggerBossDefeat();
+      } else {
+        this._emitBossUi();
+      }
+    }
+
+    syncRemoteBossHits(totalRemoteHits) {
+      if (!this.mpBoss || !this.mpBoss.active || this.mpBoss.defeating) return;
+      const nextHp = Math.max(0, this.mpBoss.maxHp - (Number(totalRemoteHits) || 0));
+      if (nextHp < this.mpBoss.hp) {
+        this.mpBoss.hp = nextHp;
+        this.mpBoss.hitFlash = 0.12;
+        if (this.mpBoss.hp <= 0) {
+          this._triggerBossDefeat();
+        } else {
+          this._emitBossUi();
+        }
+      }
+    }
+
+    _emitBossUi() {
+      if (!this.cb.onMpBossUi) return;
+      if (!this.mpBoss || !this.mpBoss.active) {
+        this.cb.onMpBossUi(null);
+        return;
+      }
+      const b = this.mpBoss;
+      this.cb.onMpBossUi({
+        stage: b.stage,
+        name: b.def.name,
+        hp: Math.ceil(b.hp),
+        maxHp: b.maxHp,
+        phase: b.phase,
+        factor: b.wave ? b.wave.factor : 2,
+        timer: Math.max(0, b.phaseTimer),
+      });
+    }
+
+    _triggerBossDefeat() {
+      if (!this.mpBoss || this.mpBoss.defeating) return;
+      const b = this.mpBoss;
+      b.defeating = true;
+      b.active = false;
+      const stage = b.stage;
+
+      this._setBossBeams([], false);
+      this._updateBossLaneNumbers([]);
+      this._spawnMeteorExplosion(0, 2.5, -24, true);
+      this._spawnMeteorExplosion(-6, 2.2, -23, true);
+      this._spawnMeteorExplosion(6, 2.2, -23, true);
+      audio.playMeteorBoom(true);
+      audio.playTierUp();
+
+      // v21.0: Defeating ANY Boss restores +1 Shield to ALL & REVIVES Assisting Drones back to Custom Starship!
+      if (this.mpRole !== 'teacher' && !this.mpEliminated) {
+        if (this.mpIsDrone) {
+          this.mpIsDrone = false;
+          this.droneLives = 1;
+          this.droneFreezeTimer = 0;
+          this.lives = 1;
+          this.invulnTimer = 3.0;
+          if (window.STARWARP_CUSTOM) {
+            if (this.shipData && this.shipData.root) this.shipContainer.remove(this.shipData.root);
+            this.shipData = window.STARWARP_CUSTOM.buildCustomShipMesh(this.customEquipped, this.houseTheme);
+            this.shipContainer.add(this.shipData.root);
+          }
+          this.shipContainer.scale.set(1, 1, 1);
+          if (this.cb.onMpDroneFreeze) this.cb.onMpDroneFreeze(0);
+          if (this.cb.onMpPlayerSync) {
+            this.cb.onMpPlayerSync({ lives: 1, drone: false, droneFrozen: false, alive: true, force: true });
+          }
+        } else {
+          this.lives = Math.min(cfg.MAX_LIVES || 3, this.lives + 1);
+          if (this.cb.onMpPlayerSync) {
+            this.cb.onMpPlayerSync({ lives: this.lives, drone: false, alive: true, force: true });
+          }
+        }
+      }
+
+      if (this.cb.onFeedback) {
+        this.cb.onFeedback({
+          type: 'sector',
+          scoreText: `${b.def.name} DEFEATED!`,
+          subText: stage >= 3 ? 'VICTORY! +1 SHIELD · DRONES REVIVED!' : '+1 SHIELD · DRONES REVIVED!',
+        });
+      }
+      this._emitHud();
+      if (this.cb.onMpBossUi) this.cb.onMpBossUi(null);
+
+      setTimeout(() => {
+        this._clearMpBoss();
+        if (this.mpRole === 'teacher' && this.cb.onMpHostBossEnd) {
+          this.cb.onMpHostBossEnd(stage);
+        }
+        if (this.cb.onMpBossDefeated) this.cb.onMpBossDefeated(stage);
+      }, 1500);
+    }
+
+    _updateMpBoss(dt) {
+      if (!this.mpBoss || !this.mpBoss.active || this.mpBoss.defeating) return;
+      const b = this.mpBoss;
+      // Smooth dramatic entry glide + hovering menace
+      b.enterZ += (b.targetZ - b.enterZ) * Math.min(1, dt * 3.2);
+      b.mesh.position.z = b.enterZ;
+      b.mesh.position.y = 0.25 + Math.sin(this.elapsed * 2.1) * 0.48;
+      if (b.halo) b.halo.rotation.z += dt * 1.4;
+
+      if (b.hitFlash > 0) {
+        b.hitFlash = Math.max(0, b.hitFlash - dt);
+        b.hullMat.emissive.setHex(0xffffff);
+        b.hullMat.emissiveIntensity = 0.45;
+      } else {
+        b.hullMat.emissive.setHex(b.def.accentHex);
+        b.hullMat.emissiveIntensity = 0.08;
+      }
+
+      if (this.intro && this.intro.active) return;
+
+      b.phaseTimer -= dt;
+      if (b.phase === 'preview' && b.phaseTimer <= 0) {
+        b.phase = 'dodge';
+        b.phaseTimer = b.wave.dodgeSec;
+        this._updateBossLaneNumbers(b.wave.laneNumbers);
+        audio.playTap();
+      } else if (b.phase === 'dodge' && b.phaseTimer <= 0) {
+        b.phase = 'beam';
+        b.phaseTimer = b.wave.beamSec;
+        b.beamHitChecked = false;
+        this._setBossBeams(b.wave.dangerLanes, true);
+        audio.playMeteorBoom(true);
+        this.shakeTime = Math.max(this.shakeTime, 0.35);
+        this.shakeMag = Math.max(this.shakeMag, 0.45);
+      } else if (b.phase === 'beam') {
+        if (
+          !b.beamHitChecked &&
+          this.mpRole !== 'teacher' &&
+          !this.mpEliminated &&
+          b.wave.dangerLanes.includes(this.lane)
+        ) {
+          b.beamHitChecked = true;
+          this._handleShieldLoss(`${b.wave.laneNumbers[this.lane]} IS A MULTIPLE OF ${b.wave.factor}!`);
+        }
+        if (b.phaseTimer <= 0) {
+          this._setBossBeams([], false);
+          this._updateBossLaneNumbers([]);
+          b.phase = 'cooldown';
+          b.phaseTimer = b.wave.cooldownSec;
+        }
+      } else if (b.phase === 'cooldown' && b.phaseTimer <= 0) {
+        const mpApi = window.STARWARP_MP;
+        const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
+        b.wave = mpApi ? mpApi.generateBossWave(b.stage, this.laneCount, ratio) : b.wave;
+        b.phase = 'preview';
+        b.phaseTimer = b.wave.previewSec;
+        this._updateBossScreen(b.wave.factor, b.def.accentHex);
+        if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
+          this.cb.onMpHostBossSync({ wave: b.wave, phase: 'preview', hp: Math.ceil(b.hp) });
+        }
+      }
+      this._emitBossUi();
+    }
+
     _startLoop() {
       const tick = (now) => {
         this.rafId = requestAnimationFrame(tick);
@@ -6129,6 +6668,7 @@
         this._updateMpPeers(dt);
         this._updateLightspeed(dt);
         this._updateLasersAndMeteors(dt);
+        this._updateMpBoss(dt);
         this._updateEnvironment(dt);
         this._updateWave(dt);
         this._updateCamera(dt);

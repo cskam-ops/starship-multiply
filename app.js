@@ -216,12 +216,73 @@
         pill.style.display = 'inline-flex';
         pill.classList.remove('is-eliminated');
         pill.classList.add('is-drone');
-        pill.textContent = 'ASSISTING DRONE · ¼ DMG';
+        pill.textContent = 'ASSISTING DRONE · 1 SHIELD';
       }
       if (el.controlHint) {
         el.controlHint.classList.remove('fade-out', 'survive-hint');
         el.controlHint.classList.add('drone-hint');
-        el.controlHint.textContent = 'WHITE DRONE ACTIVE · Invincible! Tap anywhere to fire ¼ DMG assist shots!';
+        el.controlHint.textContent = 'WHITE DRONE ACTIVE (¼ DMG) · 1 Shield! Hit = 7s Freeze!';
+      }
+    },
+    onMpDroneFreeze: (sec) => {
+      const b = document.getElementById('droneFreezeBanner');
+      const sub = document.getElementById('droneFreezeSub');
+      if (!b) return;
+      if (sec > 0) {
+        b.style.display = 'block';
+        if (sub) sub.textContent = `Rebooting in ${sec.toFixed(1)}s...`;
+      } else {
+        b.style.display = 'none';
+      }
+    },
+    onMpDroneFreezeTick: (sec) => {
+      const b = document.getElementById('droneFreezeBanner');
+      const sub = document.getElementById('droneFreezeSub');
+      if (b && sec > 0) {
+        b.style.display = 'block';
+        if (sub) sub.textContent = `Rebooting in ${Math.max(0, sec).toFixed(1)}s...`;
+      }
+    },
+    onMpBossUi: (ui) => {
+      renderMpBossUi(ui);
+    },
+    onMpBossHit: (dmg) => {
+      if (window.STARWARP_MP && window.STARWARP_MP.client) {
+        window.STARWARP_MP.client.reportBossDamage(dmg);
+      }
+      engine.applyLocalBossDamage(dmg);
+    },
+    onMpHostBossStart: (stage, bossState) => {
+      if (window.STARWARP_MP && window.STARWARP_MP.client) {
+        window.STARWARP_MP.client.hostStartBoss(stage, bossState);
+      }
+    },
+    onMpHostBossSync: (patch) => {
+      if (window.STARWARP_MP && window.STARWARP_MP.client) {
+        window.STARWARP_MP.client.hostSyncBoss(patch);
+      }
+    },
+    onMpHostBossEnd: (stage) => {
+      if (window.STARWARP_MP && window.STARWARP_MP.client) {
+        window.STARWARP_MP.client.hostEndBoss(stage);
+      }
+    },
+    onMpBossDefeated: async (stage) => {
+      if (Number(stage) >= 3) {
+        handleMpMatchComplete();
+        if (
+          !verifiedIsTeacher &&
+          customApi &&
+          customApi.inventory &&
+          customApi.inventory.grantBossVictoryDrop
+        ) {
+          const drop = await customApi.inventory.grantBossVictoryDrop(false);
+          if (drop && window.__openDailyDropModal) {
+            setTimeout(() => window.__openDailyDropModal(drop), 650);
+          }
+        }
+      } else {
+        handleMpStageComplete(stage);
       }
     },
     onMpEliminated: (waveNum) => {
@@ -487,9 +548,55 @@
     fbInput: document.getElementById('firebaseUrlInput'),
     fbSaveBtn: document.getElementById('saveFirebaseUrlBtn'),
     fbBadge: document.getElementById('firebaseStatusBadge'),
+    bossPanel: document.getElementById('bossHudPanel'),
+    bossEyebrow: document.getElementById('bossHudEyebrow'),
+    bossName: document.getElementById('bossHudName'),
+    bossHpText: document.getElementById('bossHudHpText'),
+    bossHpFill: document.getElementById('bossHudHpFill'),
+    bossAlert: document.getElementById('bossAlertStrip'),
+    droneFreezeBanner: document.getElementById('droneFreezeBanner'),
   };
   let mpLastCmdTs = 0;
   let mpSelectedMode = 'coop'; // 'coop' | 'survive'
+
+  function renderMpBossUi(ui) {
+    if (!mpEl.bossPanel) return;
+    if (!ui) {
+      mpEl.bossPanel.style.display = 'none';
+      if (el.hudScreen) el.hudScreen.classList.remove('boss-active');
+      return;
+    }
+    if (el.hudScreen) el.hudScreen.classList.add('boss-active');
+    mpEl.bossPanel.style.display = 'flex';
+    mpEl.bossPanel.className = `boss-hud-panel stage-${ui.stage || 1}`;
+    if (mpEl.bossEyebrow) mpEl.bossEyebrow.textContent = `★ ALIEN BOSS · C${ui.stage || 1} ★`;
+    if (mpEl.bossName) mpEl.bossName.textContent = ui.name || 'BOSS';
+    const hp = Math.max(0, Number(ui.hp) || 0);
+    const maxHp = Math.max(1, Number(ui.maxHp) || 1);
+    const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+    if (mpEl.bossHpText) mpEl.bossHpText.textContent = `${hp.toLocaleString()} / ${maxHp.toLocaleString()} HP`;
+    if (mpEl.bossHpFill) {
+      mpEl.bossHpFill.style.width = `${pct.toFixed(1)}%`;
+      mpEl.bossHpFill.classList.toggle('danger', pct <= 35);
+    }
+    if (mpEl.bossAlert) {
+      const f = ui.factor || 2;
+      const t = (Number(ui.timer) || 0).toFixed(1);
+      mpEl.bossAlert.className = `boss-alert-strip phase-${ui.phase || 'preview'}`;
+      if (ui.phase === 'preview') {
+        mpEl.bossAlert.textContent = `⚠ INCOMING! TARGET FACTOR: ${f} (${t}s)`;
+      } else if (ui.phase === 'dodge') {
+        mpEl.bossAlert.textContent = `⚠ DODGE MULTIPLES OF ${f}! · ${t}s`;
+      } else if (ui.phase === 'beam') {
+        mpEl.bossAlert.textContent = `⚡ LASER BEAM! MULTIPLES OF ${f}!`;
+      } else {
+        mpEl.bossAlert.textContent = `🔥 FIRE AT ${ui.name || 'THE BOSS'}! · ${t}s`;
+      }
+    }
+    if (el.controlHint && !engine.mpIsDrone && !engine.mpEliminated) {
+      el.controlHint.textContent = 'BOSS BATTLE! Tap anywhere to FIRE · Avoid multiples of the Boss factor!';
+    }
+  }
 
   function getShipThumbHtml(shipNum, houseName, clsName, customParts) {
     if (!engine || !engine.getShipThumbDataUrl) return '';
@@ -506,18 +613,18 @@
     if (mpEl.hostStagePreview) {
       mpEl.hostStagePreview.textContent = isSurvive
         ? 'Survive · M1 (6L · 0.84×) → M2 (6L · 0.92×) → M3 (7L · 1.01×)'
-        : 'Co-op · M1 (6L · 0.78×) → M2 (6L · 0.86×) → M3 (7L · 0.94×)';
+        : 'Co-op · M1 (6L · 0.68×) → BOSS → M2 (6L · 0.75×) → BOSS → M3 (7L · 0.82×) → BOSS';
     }
     if (mpEl.modeDesc) {
       mpEl.modeDesc.textContent = isSurvive
         ? 'All rocks are blazing fireballs! Fire freely to spark ricochets, dodge left/right, and be the last standing.'
-        : 'Whole class blasts giant tougher 2-lane boulders together. Crashed pilots return as invincible white Assisting Drones (¼ damage).';
+        : 'Blast 2-lane rocks & battle Alien Bosses (FACTOR-1 / DIVISOR MK.II / PRIME OVERLORD)! Defeat a Boss to revive all Drones & restore +1 shield.';
     }
     if (mpEl.waitModeBadge) {
       mpEl.waitModeBadge.className = isSurvive ? 'mp-wait-mode-badge survive' : 'mp-wait-mode-badge coop';
       mpEl.waitModeBadge.textContent = isSurvive
         ? 'SURVIVE MODE · DODGE FIREBALLS!'
-        : 'CO-OP MODE · BLAST 2-LANE ROCKS';
+        : 'CO-OP MODE · ROCKS & ALIEN BOSSES!';
     }
   }
 
@@ -756,7 +863,9 @@
     if (el.leftBtn) el.leftBtn.style.visibility = isTeacher ? 'hidden' : 'visible';
     if (el.rightBtn) el.rightBtn.style.visibility = isTeacher ? 'hidden' : 'visible';
     if (mpEl.alivePill) {
+      const startTotal = mp.client.getPlayersArray().length;
       mpEl.alivePill.classList.remove('is-drone', 'is-eliminated');
+      mpEl.alivePill.textContent = `${startTotal}/${startTotal} ALIVE`;
       mpEl.alivePill.style.display = 'inline-flex';
     }
     if (el.controlHint) {
@@ -777,7 +886,10 @@
       customParts: customApi ? customApi.inventory.data.equipped : null,
       questions: room.questions,
       players: mp.client.getPlayersArray(),
+      initialPlayerCount: room.initialPlayerCount || mp.client.getPlayersArray().length,
     });
+    renderMpBossUi(null);
+    if (mpEl.droneFreezeBanner) mpEl.droneFreezeBanner.style.display = 'none';
   }
 
   if (mp) {
@@ -792,6 +904,9 @@
       if (engine.mpActive) {
         engine.updateMpPeers(players);
         engine.syncMpMeteorHits(room.meteorHits || {});
+        if (room.bossHits !== undefined && engine.mpBoss && engine.mpBoss.active) {
+          engine.syncRemoteBossHits(room.bossHits);
+        }
         if (mpEl.alivePill) {
           const st = mp.client.getSummaryStats();
           mpEl.alivePill.style.display = 'inline-flex';
@@ -802,7 +917,10 @@
           } else if (engine.mpIsDrone) {
             mpEl.alivePill.classList.remove('is-eliminated');
             mpEl.alivePill.classList.add('is-drone');
-            mpEl.alivePill.textContent = 'ASSISTING DRONE · ¼ DMG';
+            mpEl.alivePill.textContent =
+              engine.droneFreezeTimer > 0
+                ? `DRONE FROZEN · ${engine.droneFreezeTimer.toFixed(1)}s`
+                : 'ASSISTING DRONE · 1 SHIELD';
           } else {
             mpEl.alivePill.classList.remove('is-drone', 'is-eliminated');
             mpEl.alivePill.textContent = `${st.alive}/${st.total} ALIVE`;
@@ -814,6 +932,14 @@
         mpLastCmdTs = cmd.ts;
         if (cmd.type === 'start' && !engine.mpActive && mp.client.role === 'student') {
           launchMpGameplay(room);
+        } else if (cmd.type === 'boss' && engine.mpActive && mp.client.role === 'student') {
+          if (!engine.mpBoss || !engine.mpBoss.active) {
+            engine.startMpBoss(Number(cmd.stage) || 1, room.boss || null);
+          }
+        } else if (cmd.type === 'boss_defeat' && engine.mpActive && mp.client.role === 'student') {
+          if (engine.mpBoss && engine.mpBoss.active && !engine.mpBoss.defeating) {
+            engine.applyLocalBossDamage(999999);
+          }
         } else if (cmd.type === 'continue' && engine.mpActive) {
           if (mpEl.intModal) mpEl.intModal.classList.remove('active');
           engine.resumeMpStage(Number(cmd.stage) || 2);
@@ -1008,6 +1134,8 @@
       if (el.controlHint) {
         el.controlHint.classList.remove('drone-hint', 'survive-hint');
       }
+      renderMpBossUi(null);
+      if (mpEl.droneFreezeBanner) mpEl.droneFreezeBanner.style.display = 'none';
       engine.setMode('hangar');
       enterHangar();
     });
@@ -2494,6 +2622,8 @@
         el.controlHint.classList.remove('drone-hint', 'survive-hint');
       }
       if (mpEl.nameOverlay) mpEl.nameOverlay.innerHTML = '';
+      renderMpBossUi(null);
+      if (mpEl.droneFreezeBanner) mpEl.droneFreezeBanner.style.display = 'none';
       engine.setMode('hangar');
       enterHangar();
       refreshScoresCache();
@@ -2798,15 +2928,21 @@
       if (!drop || !cEl.dropModal) return;
       pendingDrop = drop;
       if (cEl.dropEyebrow) {
-        cEl.dropEyebrow.textContent = drop.isFirstClear
-          ? drop.clearedShipNum === 10
-            ? '★ UNIT X FIRST CLEAR CRATE ★'
-            : `★ SHIP #${drop.clearedShipNum} FIRST CLEAR CRATE ★`
-          : drop.upgradedByPb
-            ? '★ NEW RECORD BONUS CRATE ★'
-            : '★ DAILY SUPPLY CRATE ★';
+        cEl.dropEyebrow.textContent = drop.isBossReward
+          ? '★ PRIME OVERLORD VICTORY DROP ★'
+          : drop.isFirstClear
+            ? drop.clearedShipNum === 10
+              ? '★ UNIT X FIRST CLEAR CRATE ★'
+              : `★ SHIP #${drop.clearedShipNum} FIRST CLEAR CRATE ★`
+            : drop.upgradedByPb
+              ? '★ NEW RECORD BONUS CRATE ★'
+              : '★ DAILY SUPPLY CRATE ★';
       }
-      if (cEl.dropTitle) cEl.dropTitle.textContent = `SECTOR S${drop.sectorReached || 1} DROP`;
+      if (cEl.dropTitle) {
+        cEl.dropTitle.textContent = drop.isBossReward
+          ? 'BOSS DEFEATED · RAINBOW WORMHOLE'
+          : `SECTOR S${drop.sectorReached || 1} DROP`;
+      }
       if (cEl.dropOpenBtn) cEl.dropOpenBtn.style.display = 'flex';
       if (cEl.dropRevealWrap) cEl.dropRevealWrap.style.display = 'none';
       if (cEl.dropActions) cEl.dropActions.style.display = 'none';
@@ -2921,4 +3057,45 @@
   refreshScoresCache();
   // Attempt gentle start immediately (works on browsers that permit autoplay)
   audio.startHangarBgm();
+
+  // QA shortcut: ?mp_demo=1&demo_boss=1 (&stage=1|2|3) jumps straight into a live Co-op Boss battle
+  if (params.get('mp_demo') === '1' && params.get('demo_boss') === '1' && mp) {
+    window.__starshipDemoEngine = engine;
+    const bossStage = Math.max(1, Math.min(3, Number(params.get('stage')) || 1));
+    setTimeout(async () => {
+      try {
+        if (el.splashScreen) el.splashScreen.style.display = 'none';
+        if (el.posterScreen) el.posterScreen.style.display = 'none';
+        if (el.hangarGate) el.hangarGate.classList.add('open');
+        verifiedStudentId = 's26003';
+        verifiedStudentName = 'Alex (Demo)';
+        verifiedHouse = 'Blue';
+        verifiedIsTeacher = false;
+        await mp.client.createRoom({ id: 'Teacher1', name: 'Teacher', mpMode: 'coop' });
+        mp.client.addDemoPlayers(8);
+        mp.client.role = 'student';
+        mp.client.playerId = 's26003';
+        mp.client.room.players = mp.client.room.players || {};
+        mp.client.room.players.s26003 = {
+          id: 's26003',
+          name: 'Alex (Demo)',
+          house: 'Blue',
+          shipNum: 11,
+          lane: 2,
+          alive: true,
+          lives: 3,
+          score: 0,
+        };
+        mp.client.room.initialPlayerCount = mp.client.getPlayersArray().length;
+        launchMpGameplay(mp.client.room);
+        engine.intro = null;
+        engine.step = bossStage * 10;
+        engine.laneCount = bossStage >= 3 ? 7 : 6;
+        engine.lane = Math.floor(engine.laneCount / 2);
+        engine.startMpBoss(bossStage);
+      } catch (err) {
+        console.error('demo_boss error:', err);
+      }
+    }, 350);
+  }
 })();

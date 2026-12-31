@@ -2340,6 +2340,32 @@
       };
     }
 
+    /** v21.0: Defeating C3 PRIME OVERLORD in Co-op grants every participant a Rainbow Wormhole Victory Drop (S4 odds)! */
+    async grantBossVictoryDrop(forceDemo) {
+      const roll = computeDropRarity(4, false);
+      const ownedSet = new Set(this.data.owned);
+      const part = rollPartByRarity(roll.rarity, ownedSet);
+      const isDuplicate = ownedSet.has(part.id);
+      let dustGained = 0;
+      if (isDuplicate) {
+        dustGained = RARITY_META[part.rarity].dustValue;
+        this.data.dust += dustGained;
+      } else {
+        this.data.owned.push(part.id);
+      }
+      if (!forceDemo) await this.save();
+      return {
+        part,
+        rarityMeta: RARITY_META[part.rarity],
+        isDuplicate,
+        dustGained,
+        upgradedByPb: false,
+        isDaily: false,
+        isBossReward: true,
+        sectorReached: 4,
+      };
+    }
+
     getTotalOwnedCount() {
       return this.unlockAll ? PARTS.length : this.data.owned.length;
     }

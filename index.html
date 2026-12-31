@@ -21,7 +21,7 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=20.0" />
+  <link rel="stylesheet" href="./styles.css?v=21.0" />
 </head>
 <body>
   <!-- PHONE PORTRAIT ROTATE PROMPT (only visible on narrow portrait mobile phones) -->
@@ -106,7 +106,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v20.0</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v21.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -150,7 +150,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Hall of Armor · v20.0</div>
+        <div class="subtitle">Hall of Armor · v21.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -276,6 +276,27 @@
         <button id="muteBtnHud" class="btn btn-icon" type="button" aria-label="Toggle Sound" title="Sound">🔊</button>
         <button id="exitBtn" class="btn" type="button">Exit</button>
       </div>
+    </div>
+
+    <!-- v21.0: Co-op Alien Boss HUD (replaces question banner; NO floor warning boxes!) -->
+    <div id="bossHudPanel" class="boss-hud-panel stage-1" style="display:none;" role="status" aria-live="polite">
+      <div class="boss-hud-head">
+        <div>
+          <div id="bossHudEyebrow" class="boss-hud-eyebrow">★ ALIEN BOSS · C1 ★</div>
+          <div id="bossHudName" class="boss-hud-name">FACTOR-1</div>
+        </div>
+        <div id="bossHudHpText" class="boss-hud-hp-text">450 / 450 HP</div>
+      </div>
+      <div class="boss-hp-track">
+        <div id="bossHudHpFill" class="boss-hp-fill" style="width:100%;"></div>
+      </div>
+      <div id="bossAlertStrip" class="boss-alert-strip">⚠ TARGET FACTOR: 5</div>
+    </div>
+
+    <!-- v21.0: Interactive Assisting Drone 7-second Freeze Banner -->
+    <div id="droneFreezeBanner" class="drone-freeze-banner" style="display:none;" role="status" aria-live="polite">
+      <div class="drone-freeze-title">❄ DRONE FROZEN</div>
+      <div id="droneFreezeSub" class="drone-freeze-sub">Rebooting in 7.0s...</div>
     </div>
 
     <div class="controls-bar">
@@ -445,21 +466,21 @@
         <div class="mp-lobby-meta">
           <span id="mpHostModeBadge" class="sync-pill">DEMO FLEET</span>
           <div class="mp-count-big"><span id="mpHostCount">0</span><small> / 50 PILOTS</small></div>
-          <div id="mpHostStagePreview" class="mp-stage-preview">Co-op · M1 (6L · 0.78×) → M2 (6L · 0.86×) → M3 (7L · 0.94×)</div>
+          <div id="mpHostStagePreview" class="mp-stage-preview">Co-op · M1 (6L · 0.68×) → BOSS → M2 (6L · 0.75×) → BOSS → M3 (7L · 0.82×) → BOSS</div>
         </div>
       </div>
 
       <div class="mp-mode-selector" role="group" aria-label="Multiplayer Mode">
         <button id="mpModeCoopBtn" class="mp-mode-btn active" type="button" data-mp-mode="coop">
           <strong>CO-OPERATE</strong>
-          <span>More tougher 2-lane rocks · White Assisting Drones</span>
+          <span>Bosses every 10 Qs · 1-shield Assisting Drones</span>
         </button>
         <button id="mpModeSurviveBtn" class="mp-mode-btn" type="button" data-mp-mode="survive">
           <strong>SURVIVE</strong>
           <span>All fireballs · Dodge &amp; Last Standing</span>
         </button>
       </div>
-      <div id="mpModeDesc" class="mp-mode-desc">Whole class blasts giant tougher 2-lane boulders together. Crashed pilots return as invincible white Assisting Drones (¼ damage).</div>
+      <div id="mpModeDesc" class="mp-mode-desc">Blast 2-lane rocks &amp; battle Alien Bosses (FACTOR-1 / DIVISOR MK.II / PRIME OVERLORD)! Defeat a Boss to revive all Drones &amp; restore +1 shield.</div>
 
       <div id="mpHostPlayerGrid" class="mp-player-grid">
         <div class="mp-empty-hint">Waiting for students to join with the 4-digit PIN...</div>
@@ -697,14 +718,14 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=20.0"></script>
-  <script src="./config.js?v=20.0"></script>
-  <script src="./audio.js?v=20.0"></script>
-  <script src="./sheet.js?v=20.0"></script>
-  <script src="./ships.js?v=20.0"></script>
-  <script src="./custom-parts.js?v=20.0"></script>
-  <script src="./multiplayer.js?v=20.0"></script>
-  <script src="./game.js?v=20.0"></script>
-  <script src="./app.js?v=20.0"></script>
+  <script src="./lib/three.min.js?v=21.0"></script>
+  <script src="./config.js?v=21.0"></script>
+  <script src="./audio.js?v=21.0"></script>
+  <script src="./sheet.js?v=21.0"></script>
+  <script src="./ships.js?v=21.0"></script>
+  <script src="./custom-parts.js?v=21.0"></script>
+  <script src="./multiplayer.js?v=21.0"></script>
+  <script src="./game.js?v=21.0"></script>
+  <script src="./app.js?v=21.0"></script>
 </body>
 </html>

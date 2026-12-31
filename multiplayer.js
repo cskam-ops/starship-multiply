@@ -69,10 +69,96 @@
     return lo + Math.floor(Math.random() * (hi - lo + 1));
   }
 
+  // v21.0: Co-op Alien Boss definitions (after Q10, Q20, Q30)
+  const BOSS_DEFS = {
+    1: { stage: 1, name: 'FACTOR-1', title: 'Alien Factor Cruiser', hpPerPlayer: 75, minFactor: 2, maxFactor: 6, maxNum: 60, hullColor: 0x312e81, accentHex: 0x38bdf8, beamHex: 0x22d3ee },
+    2: { stage: 2, name: 'DIVISOR MK.II', title: 'Armored Divisor Mothership', hpPerPlayer: 90, minFactor: 4, maxFactor: 9, maxNum: 90, hullColor: 0x1e293b, accentHex: 0xfbbf24, beamHex: 0xf59e0b },
+    3: { stage: 3, name: 'PRIME OVERLORD', title: 'Singularity Dreadnought', hpPerPlayer: 110, minFactor: 6, maxFactor: 12, maxNum: 100, hullColor: 0x3b0764, accentHex: 0xf43f5e, beamHex: 0xf43f5e },
+  };
+
+  function computeBossHp(stage, initialPlayerCount) {
+    const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
+    const n = Math.max(1, Number(initialPlayerCount) || 1);
+    // Strictly based on INITIAL total players in the room (not surviving count!)
+    return Math.max(150, Math.round(n * def.hpPerPlayer));
+  }
+
+  function generateBossWave(stage, laneCount, hpRatio) {
+    const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
+    const lanes = Math.max(4, Number(laneCount) || 6);
+    const factor = randInt(def.minFactor, def.maxFactor);
+    const ratio = Math.max(0, Math.min(1, Number(hpRatio !== undefined ? hpRatio : 1)));
+
+    // Escalate danger lanes & attack tempo as HP drops (ALWAYS guarantee >= 2 safe lanes!)
+    let dangerTarget = 2;
+    let previewSec = 2.0;
+    let dodgeSec = 4.0;
+    let beamSec = 1.2;
+    let cooldownSec = 2.8;
+    if (ratio <= 0.33) {
+      dangerTarget = Math.max(2, lanes - 2);
+      previewSec = 1.5;
+      dodgeSec = 3.0;
+      beamSec = 1.1;
+      cooldownSec = 0.5;
+    } else if (ratio <= 0.66) {
+      dangerTarget = Math.min(3, Math.max(2, lanes - 2));
+      previewSec = 1.8;
+      dodgeSec = 3.5;
+      beamSec = 1.2;
+      cooldownSec = 1.3;
+    }
+
+    const idxs = [];
+    for (let i = 0; i < lanes; i++) idxs.push(i);
+    idxs.sort(() => Math.random() - 0.5);
+    const dangerLanes = idxs.slice(0, dangerTarget).sort((a, b) => a - b);
+    const dangerSet = new Set(dangerLanes);
+
+    const used = new Set();
+    const laneNumbers = new Array(lanes).fill(0);
+    // Fill danger lanes with distinct multiples of `factor`
+    const maxK = Math.max(3, Math.floor(def.maxNum / factor));
+    dangerLanes.forEach((ln) => {
+      let cand = factor * randInt(2, maxK);
+      let g = 0;
+      while (used.has(cand) && g < 40) {
+        g++;
+        cand = factor * randInt(1, maxK);
+      }
+      used.add(cand);
+      laneNumbers[ln] = cand;
+    });
+    // Fill safe lanes with distinct NON-multiples of `factor`
+    for (let ln = 0; ln < lanes; ln++) {
+      if (dangerSet.has(ln)) continue;
+      let cand = randInt(Math.max(2, factor + 1), def.maxNum);
+      let g = 0;
+      while ((cand % factor === 0 || used.has(cand)) && g < 60) {
+        g++;
+        cand = randInt(2, def.maxNum);
+      }
+      if (cand % factor === 0) cand += 1;
+      used.add(cand);
+      laneNumbers[ln] = cand;
+    }
+
+    return {
+      factor,
+      laneNumbers,
+      dangerLanes,
+      previewSec,
+      dodgeSec,
+      beamSec,
+      cooldownSec,
+    };
+  }
+
   function scaleMeteorHp(isIce, playerCount) {
     const n = Math.max(1, Number(playerCount) || 1);
-    if (isIce) return Math.max(9, Math.round(8 + n * 2.0));
-    return Math.max(5, Math.round(5 + n * 1.4));
+    // v21.0: Slightly softer pre-boss boulders so teams arrive at Boss fights alive & ready!
+    if (isIce) return Math.max(6, Math.round(6 + n * 1.4));
+    return Math.max(4, Math.round(4 + n * 0.95));
   }
 
   function buildChoices(base, target, count) {
@@ -238,6 +324,8 @@
       this.lastSyncAt = 0;
       this.pendingHits = {};
       this.hitFlushTimer = null;
+      this.pendingBossDmg = 0;
+      this.bossFlushTimer = null;
     }
 
     onUpdate(fn) {
@@ -620,15 +708,22 @@
 
     async hostStartMatch() {
       if (!this.room || this.role !== 'teacher') return;
+      const initCount = Math.max(1, this.room.players ? Object.keys(this.room.players).length : 1);
       this.room.status = 'playing';
       this.room.stage = 1;
       this.room.wave = 1;
+      this.room.initialPlayerCount = initCount;
+      this.room.boss = null;
+      this.room.bossHits = 0;
       this.room.hostCmd = { type: 'start', ts: Date.now() };
       if (this.mode === 'live') {
         await this._fbPatch(`/rooms/${this.pin}`, {
           status: 'playing',
           stage: 1,
           wave: 1,
+          initialPlayerCount: initCount,
+          boss: null,
+          bossHits: 0,
           hostCmd: this.room.hostCmd,
         });
       } else {
@@ -641,9 +736,13 @@
     /** Demo-mode helper so student preview can launch into action right away! */
     demoStudentAutoStart() {
       if (!this.room || this.mode !== 'demo') return;
+      const initCount = Math.max(1, this.room.players ? Object.keys(this.room.players).length : 1);
       this.room.status = 'playing';
       this.room.stage = 1;
       this.room.wave = 1;
+      this.room.initialPlayerCount = initCount;
+      this.room.boss = null;
+      this.room.bossHits = 0;
       this.room.hostCmd = { type: 'start', ts: Date.now() };
       this._startDemoBotLoop();
       this._emit();
@@ -770,6 +869,79 @@
       this._emit();
     }
 
+    /** v21.0: Teacher Host starts a Co-op Alien Boss fight synced across all 50 iPads. */
+    async hostStartBoss(stage, bossState) {
+      if (!this.room) return;
+      this.room.status = 'boss';
+      this.room.boss = Object.assign({}, bossState);
+      this.room.bossHits = 0;
+      this.room.hostCmd = { type: 'boss', stage, ts: Date.now() };
+      if (this.mode === 'live' && this.role === 'teacher') {
+        await this._fbPatch(`/rooms/${this.pin}`, {
+          status: 'boss',
+          boss: this.room.boss,
+          bossHits: 0,
+          hostCmd: this.room.hostCmd,
+        });
+      } else if (this.role === 'teacher') {
+        this._broadcastDemoRoom();
+      }
+      this._emit();
+    }
+
+    async hostSyncBoss(bossPatch) {
+      if (!this.room || !this.room.boss) return;
+      this.room.boss = Object.assign({}, this.room.boss, bossPatch);
+      if (this.mode === 'live' && this.role === 'teacher') {
+        this._fbPatch(`/rooms/${this.pin}/boss`, bossPatch).catch(() => {});
+      } else if (this.role === 'teacher') {
+        this._broadcastDemoRoom();
+      }
+    }
+
+    reportBossDamage(dmg) {
+      if (!this.room || this.room.mpMode === 'survive') return;
+      const d = Math.max(0.25, Number(dmg) || 1);
+      this.room.bossHits = Number(((Number(this.room.bossHits) || 0) + d).toFixed(2));
+      if (this.mode === 'live') {
+        // Batch Boss damage every 320ms so 50 iPads never spam Firebase!
+        this.pendingBossDmg = Number((this.pendingBossDmg + d).toFixed(2));
+        if (!this.bossFlushTimer) {
+          this.bossFlushTimer = setTimeout(async () => {
+            const delta = this.pendingBossDmg;
+            this.pendingBossDmg = 0;
+            this.bossFlushTimer = null;
+            if (delta <= 0) return;
+            try {
+              const cur = Number(await this._fbGet(`/rooms/${this.pin}/bossHits`)) || 0;
+              await this._fbPut(`/rooms/${this.pin}/bossHits`, Number((cur + delta).toFixed(2)));
+            } catch (e) {}
+          }, 320);
+        }
+      } else if (this.bc && this.role === 'student') {
+        try {
+          this.bc.postMessage({ type: 'boss_hit', pin: this.pin, dmg: d });
+        } catch (e) {}
+      }
+    }
+
+    async hostEndBoss(stage) {
+      if (!this.room) return;
+      this.room.boss = null;
+      this.room.bossHits = 0;
+      this.room.hostCmd = { type: 'boss_defeat', stage, ts: Date.now() };
+      if (this.mode === 'live' && this.role === 'teacher') {
+        await this._fbPatch(`/rooms/${this.pin}`, {
+          boss: null,
+          bossHits: 0,
+          hostCmd: this.room.hostCmd,
+        });
+      } else if (this.role === 'teacher') {
+        this._broadcastDemoRoom();
+      }
+      this._emit();
+    }
+
     _startDemoBotLoop() {
       if (this.botTimer) clearInterval(this.botTimer);
       this.botTimer = setInterval(() => {
@@ -892,11 +1064,15 @@
       this.room = null;
       this.localBotCounter = 0;
       this.pendingHits = {};
+      this.pendingBossDmg = 0;
     }
   }
 
   window.STARWARP_MP = {
     MP_STAGES,
+    BOSS_DEFS,
+    computeBossHp,
+    generateBossWave,
     getStageForQuestion,
     scaleMeteorHp,
     getFirebaseDbUrl,
