@@ -4269,5 +4269,184 @@ body {
   margin-bottom: 10px;
 }
 
+/* ================= v19.0: 10-SLOT HANGAR MENU (X + CUSTOM C), CLEAN UI & MISSION SHIP PICKER ================= */
+#hangarScreen #selectedShipBanner,
+#hangarScreen #gradeCheckBadge {
+  display: none !important;
+}
+
+#hangarScreen .ship-grid {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#hangarScreen .hangar-bottom {
+  max-width: 1060px;
+}
+
+#hangarScreen .launch-custom-slot {
+  justify-content: center;
+  align-items: center;
+}
+
+.ship-chip.custom-c {
+  background: linear-gradient(155deg, rgba(12, 74, 110, 0.88), rgba(15, 23, 42, 0.86));
+  border-color: rgba(34, 211, 238, 0.72);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.22);
+}
+
+.ship-chip.custom-c .num {
+  color: #67e8f9 !important;
+  text-shadow: 0 0 12px rgba(34, 211, 238, 0.85) !important;
+}
+
+.ship-chip.custom-c .ship-stars {
+  color: #38bdf8;
+  font-size: 9px;
+}
+
+.ship-chip.custom-c.selected {
+  border-color: #fde047 !important;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.5), 0 0 0 2px rgba(253, 224, 71, 0.55) !important;
+}
+
+.custom-parts-grid {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  max-height: 24.5vh;
+  gap: 5px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mission Ship Picker Modal (Default Ship vs Custom Bay with 3D photos!) */
+#shipChoiceModal {
+  z-index: 92;
+}
+
+.ship-choice-card {
+  width: min(640px, 94vw);
+  text-align: center;
+  padding: 20px 22px 18px;
+}
+
+.ship-choice-sub {
+  margin: 4px 0 16px;
+  font-size: 13px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.ship-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.ship-choice-option {
+  appearance: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px 14px;
+  border-radius: 16px;
+  border: 2px solid rgba(96, 165, 250, 0.55);
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.92), rgba(30, 58, 138, 0.35));
+  color: #f8fafc;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ship-choice-option:hover,
+.ship-choice-option:active {
+  transform: translateY(-2px);
+  border-color: #60a5fa;
+  box-shadow: 0 0 22px rgba(59, 130, 246, 0.36);
+}
+
+.ship-choice-option.custom {
+  border-color: rgba(34, 211, 238, 0.72);
+  background: linear-gradient(160deg, rgba(8, 22, 42, 0.92), rgba(14, 116, 144, 0.36));
+}
+
+.ship-choice-option.custom:hover,
+.ship-choice-option.custom:active {
+  border-color: #fde047;
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.45);
+}
+
+.sc-tag {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.25);
+  border: 1px solid rgba(96, 165, 250, 0.55);
+  color: #bfdbfe;
+}
+
+.sc-tag.custom {
+  background: rgba(14, 116, 144, 0.36);
+  border-color: rgba(34, 211, 238, 0.72);
+  color: #a5f3fc;
+}
+
+.sc-img-wrap {
+  width: 100%;
+  height: 118px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 55%, rgba(56, 189, 248, 0.18), rgba(4, 9, 24, 0.85));
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.sc-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+}
+
+.ship-choice-option strong {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.sc-cta {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: linear-gradient(135deg, #2563eb, #0284c7);
+  color: #ffffff;
+}
+
+.sc-cta.custom {
+  background: linear-gradient(135deg, #0891b2, #7c3aed);
+}
+
+.ship-choice-actions {
+  justify-content: center;
+  gap: 10px;
+}
+
+@media (max-width: 780px) {
+  #hangarScreen .ship-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .ship-choice-grid {
+    grid-template-columns: 1fr;
+  }
+  .sc-img-wrap {
+    height: 92px;
+  }
+}
+
 
 

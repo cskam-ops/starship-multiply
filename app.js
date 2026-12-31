@@ -166,7 +166,7 @@
   const urlChallenge = params.get('challenge') === '1';
   const urlTeacher = params.get('teacher') === '1';
   const urlPass1 = params.get('pass1') === '1';
-  const ARMORY_UI_ORDER = [2, 3, 4, 5, 10, 6, 7, 8, 9]; // Matches 3D Iron Man semi-circle 1:1!
+  const ARMORY_UI_ORDER = [2, 3, 4, 5, 10, 11, 6, 7, 8, 9]; // Matches 3D Iron Man semi-circle 1:1!
   if (urlMode === 'standard' || urlMode === 'beginner') {
     currentGradeMode = urlMode;
     currentGradeLabel = urlMode === 'standard' ? 'P4–P6' : 'P1–P3';
@@ -354,9 +354,8 @@
   const urlCustom = new URLSearchParams(window.location.search).get('custom') === '1';
 
   function isCustomBayUnlocked() {
-    if (verifiedIsTeacher || urlChallenge || urlCustom) return true;
-    if (customApi && customApi.inventory && customApi.inventory.data.challengeCleared) return true;
-    return Boolean(pilotRecords && pilotRecords.challengeBest);
+    // v19.0: Custom Bay is unlocked from day 1 for ALL students!
+    return true;
   }
 
   function isShipUnlocked(shipNum) {
@@ -1082,6 +1081,22 @@
       const unlocked = isShipUnlocked(sNum);
       btn.classList.toggle('tier-locked', !unlocked);
 
+      if (sNum === 11) {
+        btn.classList.remove('tier-locked', 'locked-x');
+        btn.classList.add('open-custom');
+        const pbEl = btn.querySelector('.ship-pb');
+        const gateEl = btn.querySelector('.ship-gate-tag');
+        const inv = customApi && customApi.inventory;
+        const tot = inv ? inv.getTotalPartsCount() : 88;
+        const owned = inv ? inv.getTotalOwnedCount() : 4;
+        if (pbEl) {
+          pbEl.className = 'ship-pb best';
+          pbEl.textContent = verifiedIsTeacher ? `ALL ${tot}` : `${owned}/${tot}`;
+        }
+        if (gateEl) gateEl.textContent = 'BUILD';
+        return;
+      }
+
       if (sNum === 10) {
         const hasChallengeBest = Boolean(pilotRecords.challengeBest);
         btn.classList.toggle('locked-x', !unlocked);
@@ -1163,7 +1178,7 @@
 
     if (currentShipNum === 11) {
       const cnt = customApi && customApi.inventory ? customApi.inventory.getTotalOwnedCount() : 4;
-      const tot = customApi && customApi.inventory ? customApi.inventory.getTotalPartsCount() : 56;
+      const tot = customApi && customApi.inventory ? customApi.inventory.getTotalPartsCount() : 88;
       el.shipPbBadge.className = 'ship-pb-pill status-passed';
       el.shipPbBadge.textContent = `✦ ${cnt}/${tot} Parts`;
       if (el.gradeCheckBadge) {
@@ -1490,24 +1505,33 @@
     const chDef = window.STARWARP_SHIPS.CHALLENGE_SHIP || { num: 10, code: 'X', name: 'Omega-X', glow: '#f0abfc' };
     ARMORY_UI_ORDER.forEach((sNum) => {
       const isUlt = sNum === 10;
-      const s = isUlt ? chDef : ships.find((d) => d.num === sNum) || ships[0];
-      const stars = isUlt ? 0 : SHIP_DIFFICULTY[s.num] || 1;
+      const isCustom = sNum === 11;
+      const s = isUlt
+        ? chDef
+        : isCustom
+          ? { num: 11, name: 'Custom Bay', glow: '#22d3ee' }
+          : ships.find((d) => d.num === sNum) || ships[0];
+      const stars = isUlt || isCustom ? 0 : SHIP_DIFFICULTY[s.num] || 1;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'ship-chip' + (isUlt ? ' unit-x' : '');
+      btn.className = 'ship-chip' + (isUlt ? ' unit-x' : '') + (isCustom ? ' custom-c' : '');
       btn.dataset.ship = String(s.num);
       btn.style.setProperty('--ship-color', s.glow);
       btn.innerHTML = `
-        <span class="ship-pass-badge" title="${isUlt ? 'Unlocked' : 'G1 Passed'}">✓</span>
-        <span class="num" style="color:${s.glow};">${isUlt ? 'X' : s.num}</span>
-        <span class="ship-stars" aria-label="${isUlt ? 'Apex Flagship' : `Difficulty ${stars} of 3`}">${isUlt ? '✦✦✦' : '★'.repeat(stars)}</span>
+        <span class="ship-pass-badge" title="${isUlt ? 'Unlocked' : isCustom ? 'Open' : 'G1 Passed'}">${isCustom ? '⚙' : '✓'}</span>
+        <span class="num" style="color:${s.glow};">${isUlt ? 'X' : isCustom ? 'C' : s.num}</span>
+        <span class="ship-stars" aria-label="${isUlt ? 'Apex Flagship' : isCustom ? 'Custom Forge' : `Difficulty ${stars} of 3`}">${isUlt ? '✦✦✦' : isCustom ? 'CUSTOM' : '★'.repeat(stars)}</span>
         <span class="mini-name">${s.name}</span>
-        <span class="ship-pb new">${isUlt ? 'LOCKED' : 'NEW'}</span>
-        <span class="ship-gate-tag"></span>
+        <span class="ship-pb new">${isUlt ? 'LOCKED' : isCustom ? '4/88' : 'NEW'}</span>
+        <span class="ship-gate-tag">${isCustom ? 'BUILD' : ''}</span>
       `;
       btn.addEventListener('click', () => {
         audio.unlock();
         audio.playTap();
+        if (isCustom && currentShipNum === 11 && window.__openCustomLab) {
+          window.__openCustomLab();
+          return;
+        }
         selectShip(s.num);
       });
       el.shipGrid.appendChild(btn);
@@ -1745,7 +1769,7 @@
     setTimeout(() => el.studentIdInput.focus(), 180);
   }
 
-  function beginGameplay(gameMode, skipTakeoff) {
+  function beginGameplay(gameMode, skipTakeoff, useCustomAppearance) {
     if (!verifiedStudentId && !urlMode) {
       showScreen('login');
       return;
@@ -1756,6 +1780,7 @@
       showShipLockedModal(checkNum);
       return;
     }
+    const visualTakeoffNum = useCustomAppearance ? 11 : checkNum;
 
     const startNow = () => {
       activeGameMode = targetMode;
@@ -1769,7 +1794,7 @@
         clearTimeout(window.__starwarpHintTimer);
         window.__starwarpHintTimer = setTimeout(() => el.controlHint.classList.add('fade-out'), 5000);
       }
-      engine.startGame(urlStep, activeGameMode);
+      engine.startGame(urlStep, activeGameMode, Boolean(useCustomAppearance));
     };
 
     if (!skipTakeoff && engine.mode === 'hangar' && el.hangarScreen.classList.contains('active')) {
@@ -1777,7 +1802,7 @@
       el.boardModal.classList.remove('active');
       hideVerifyOverlay();
       el.hangarScreen.classList.add('launching');
-      engine.triggerTakeoff(checkNum, startNow);
+      engine.triggerTakeoff(visualTakeoffNum, startNow);
     } else {
       audio.playLaunch();
       startNow();
@@ -1951,7 +1976,12 @@
     el.goShipBadge.textContent = isChallenge ? '⚡ UNIT X · Omega-X' : `#${def.num} ${def.name}`;
     const goPortrait = document.getElementById('goShipPortrait');
     if (goPortrait && engine && engine.getShipThumbDataUrl) {
-      const portraitNum = Number(summary.ship) === 11 ? 11 : isChallenge ? 10 : modelNum;
+      const portraitNum =
+        Number(summary.visualShip) === 11 || Number(summary.ship) === 11
+          ? 11
+          : isChallenge
+            ? 10
+            : modelNum;
       const thumbUrl = engine.getShipThumbDataUrl(
         portraitNum,
         house || (verifiedIsTeacher ? 'Purple' : 'Blue'),
@@ -2014,6 +2044,12 @@
       return;
     }
 
+    const prevShipBest =
+      !isChallenge && pilotRecords && pilotRecords.byShip && pilotRecords.byShip[Number(summary.ship)]
+        ? Number(pilotRecords.byShip[Number(summary.ship)].score) || 0
+        : 0;
+    const isNewClassicPb = !isChallenge && summary.score > 0 && summary.score > prevShipBest;
+
     const result = await sheet.submitScore(payload);
     if (result.source === 'sheet') {
       el.syncStatusPill.className = 'sync-pill live';
@@ -2027,17 +2063,27 @@
     }
     refreshScoresCache();
 
-    // v17.0: Award Daily Supply Crate on Challenge Mode completion (exact odds: S4 80E/20L, S3 80R/20E, S2/S1 80C/20R; PB upgrades!)
-    if (isChallenge && customApi && customApi.inventory) {
-      const drop = await customApi.inventory.grantChallengeProgress(
-        summary.score,
-        summary.sectorReached || 1,
-        false
-      );
+    // v19.0: Award Supply Crate on Challenge Mode (daily/PB/first clear) OR first-time pass on any ship #2-#9 (correctCount >= 10)!
+    if (customApi && customApi.inventory) {
+      let drop = null;
+      if (isChallenge) {
+        drop = await customApi.inventory.grantChallengeProgress(
+          summary.score,
+          summary.sectorReached || 1,
+          false
+        );
+      } else if (Number(summary.correctCount) >= 10 && Number(summary.ship) >= 2 && Number(summary.ship) <= 9) {
+        drop = await customApi.inventory.grantFirstClearDrop(
+          Number(summary.ship),
+          summary.sectorReached || 1,
+          isNewClassicPb
+        );
+      }
       if (drop && window.__openDailyDropModal) {
         setTimeout(() => window.__openDailyDropModal(drop), 650);
       }
       if (window.__syncCustomBayLocks) window.__syncCustomBayLocks();
+      updateShipCardRecords();
     }
   }
 
@@ -2178,9 +2224,93 @@
       });
     }
 
+    function openShipChoiceModal(shipNum) {
+      const modal = document.getElementById('shipChoiceModal');
+      if (!modal) {
+        beginGameplay('classic', false, false);
+        return;
+      }
+      const def = ships.find((d) => d.num === shipNum) || ships[0];
+      const titleEl = document.getElementById('shipChoiceTitle');
+      const defName = document.getElementById('choiceDefaultName');
+      const custName = document.getElementById('choiceCustomName');
+      const defImg = document.getElementById('choiceDefaultImg');
+      const custImg = document.getElementById('choiceCustomImg');
+      const hName = verifiedHouse || (verifiedIsTeacher ? 'Purple' : 'Blue');
+
+      if (titleEl) titleEl.textContent = `Multiples of ${def.num}`;
+      if (defName) defName.textContent = `#${def.num} ${def.name}`;
+      if (custName) custName.textContent = 'Custom Forge';
+      if (engine && engine.getShipThumbDataUrl) {
+        const dUrl = engine.getShipThumbDataUrl(def.num, hName, null);
+        const cUrl = engine.getShipThumbDataUrl(
+          11,
+          hName,
+          customApi && customApi.inventory ? customApi.inventory.data.equipped : null
+        );
+        if (defImg) defImg.src = dUrl || '';
+        if (custImg) custImg.src = cUrl || '';
+      }
+      modal.classList.add('active');
+    }
+
+    const scModal = document.getElementById('shipChoiceModal');
+    const scDefault = document.getElementById('choiceDefaultBtn');
+    const scCustom = document.getElementById('choiceCustomBtn');
+    const scEdit = document.getElementById('choiceEditCustomBtn');
+    const scCancel = document.getElementById('choiceCancelBtn');
+    if (scDefault) {
+      scDefault.addEventListener('click', () => {
+        audio.unlock();
+        audio.playTap();
+        if (scModal) scModal.classList.remove('active');
+        beginGameplay('classic', false, false);
+      });
+    }
+    if (scCustom) {
+      scCustom.addEventListener('click', () => {
+        audio.unlock();
+        audio.playTap();
+        if (scModal) scModal.classList.remove('active');
+        beginGameplay('classic', false, true);
+      });
+    }
+    if (scEdit) {
+      scEdit.addEventListener('click', () => {
+        audio.unlock();
+        audio.playTap();
+        if (scModal) scModal.classList.remove('active');
+        if (window.__openCustomLab) window.__openCustomLab();
+      });
+    }
+    if (scCancel) {
+      scCancel.addEventListener('click', () => {
+        audio.playTap();
+        if (scModal) scModal.classList.remove('active');
+      });
+    }
+
     el.launchBtn.addEventListener('click', () => {
       audio.unlock();
-      beginGameplay(currentShipNum === 10 ? 'challenge' : 'classic');
+      if (currentShipNum === 10) {
+        beginGameplay('challenge', false, false);
+        return;
+      }
+      if (currentShipNum === 11) {
+        if (!isShipUnlocked(classicShipNum || 2)) {
+          showShipLockedModal(classicShipNum || 2);
+          return;
+        }
+        currentShipNum = classicShipNum || 2;
+        beginGameplay('classic', false, true);
+        return;
+      }
+      if (!isShipUnlocked(currentShipNum)) {
+        showShipLockedModal(currentShipNum);
+        return;
+      }
+      audio.playTap();
+      openShipChoiceModal(currentShipNum);
     });
 
     el.verifyRetryBtn.addEventListener('click', () => {
@@ -2550,13 +2680,6 @@
 
     function openCustomLab() {
       audio.unlock();
-      if (!isCustomBayUnlocked()) {
-        audio.playWrong();
-        if (el.gradeCheckBadge) {
-          el.gradeCheckBadge.textContent = '🔒 Complete Challenge Mode (S1+) to unlock CUSTOM BAY!';
-        }
-        return;
-      }
       audio.playTap();
       currentShipNum = 11;
       engine.setShip(11);
@@ -2573,15 +2696,20 @@
       if (cEl.modal) cEl.modal.classList.remove('active');
       updateLaunchControls();
       updateSelectedShipPb();
+      updateShipCardRecords();
     }
 
     function openDailyDropModal(drop) {
       if (!drop || !cEl.dropModal) return;
       pendingDrop = drop;
       if (cEl.dropEyebrow) {
-        cEl.dropEyebrow.textContent = drop.upgradedByPb
-          ? '★ NEW RECORD BONUS CRATE ★'
-          : '★ DAILY SUPPLY CRATE ★';
+        cEl.dropEyebrow.textContent = drop.isFirstClear
+          ? drop.clearedShipNum === 10
+            ? '★ UNIT X FIRST CLEAR CRATE ★'
+            : `★ SHIP #${drop.clearedShipNum} FIRST CLEAR CRATE ★`
+          : drop.upgradedByPb
+            ? '★ NEW RECORD BONUS CRATE ★'
+            : '★ DAILY SUPPLY CRATE ★';
       }
       if (cEl.dropTitle) cEl.dropTitle.textContent = `SECTOR S${drop.sectorReached || 1} DROP`;
       if (cEl.dropOpenBtn) cEl.dropOpenBtn.style.display = 'flex';
@@ -2675,6 +2803,7 @@
 
     window.__loadCustomInventory = loadCustomInventory;
     window.__syncCustomBayLocks = syncCustomBayLocks;
+    window.__openCustomLab = openCustomLab;
     window.__openDailyDropModal = openDailyDropModal;
     syncCustomBayLocks();
   })();

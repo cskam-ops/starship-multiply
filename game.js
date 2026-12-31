@@ -873,6 +873,8 @@
       this.shakeMag = 0;
       this.shieldFlash = 0;
       this.shieldFlashColor = 0x22d3ee;
+      this.invulnTimer = 0;
+      this.useCustomAppearance = false;
       this.muzzleFlash = 0;
       this.fovPunch = 0;
       this.warpSurge = 0;
@@ -3488,12 +3490,12 @@
       }
     }
 
-    setShip(shipNum) {
+    setShip(shipNum, useCustomVisual) {
       this.selectedShipNum = shipNum;
       if (shipNum >= 2 && shipNum <= 9) this.classicShipNum = shipNum;
 
       if (this.shipData) this.shipContainer.remove(this.shipData.root);
-      if (shipNum === 11 && window.STARWARP_CUSTOM) {
+      if ((shipNum === 11 || useCustomVisual) && window.STARWARP_CUSTOM) {
         this.shipData = window.STARWARP_CUSTOM.buildCustomShipMesh(this.customEquipped, this.houseTheme);
       } else {
         this.shipData = shipsApi.buildShipMesh(shipNum, this.houseTheme);
@@ -3996,6 +3998,8 @@
       if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
 
       this.lives = cfg.MAX_LIVES || 3;
+      this.invulnTimer = 0;
+      this.useCustomAppearance = false;
       this.score = 0;
       this.step = 1;
       this.correctCount = 0;
@@ -4069,14 +4073,23 @@
       if (this.cb.onMpNameTags) this.cb.onMpNameTags([]);
     }
 
-    startGame(startStepOverride, gameMode) {
+    startGame(startStepOverride, gameMode, useCustomAppearance) {
       this.stopMultiplayerGame();
       this.gameMode = gameMode === 'challenge' ? 'challenge' : 'classic';
+      this.useCustomAppearance = Boolean(useCustomAppearance);
       // Always pilot Omega-X (10) in Challenge Mode unless player chose their own Custom Ship (11)!
-      if (this.gameMode === 'challenge' && this.selectedShipNum !== 11) {
-        this.setShip(10);
-      } else if (this.gameMode !== 'challenge' && this.selectedShipNum === 10) {
-        this.setShip(this.classicShipNum || 2);
+      if (this.gameMode === 'challenge') {
+        if (this.useCustomAppearance || this.selectedShipNum === 11) {
+          this.setShip(11, true);
+        } else {
+          this.setShip(10, false);
+        }
+      } else {
+        const missionShip =
+          this.selectedShipNum >= 2 && this.selectedShipNum <= 9
+            ? this.selectedShipNum
+            : this.classicShipNum || 2;
+        this.setShip(missionShip, this.useCustomAppearance);
       }
       const startStep = Math.max(1, Number(startStepOverride) || 1);
       const startSector =
@@ -4092,6 +4105,7 @@
       if (this.cb.onLightspeedEnd) this.cb.onLightspeedEnd();
 
       this.lives = cfg.MAX_LIVES || 3;
+      this.invulnTimer = 0;
       this.score = 0;
       this.step = startStep;
       this.correctCount = startStep - 1;
@@ -4783,7 +4797,14 @@
       if (this.mpActive && (this.mpRole === 'teacher' || this.mpIsDrone || this.mpEliminated)) {
         return false;
       }
+      if (this.invulnTimer > 0) {
+        // Player is temporarily immune after recent damage (3.0s shield guard across all modes!)
+        return false;
+      }
       this.lives = Math.max(0, this.lives - 1);
+      if (this.lives > 0) {
+        this.invulnTimer = 3.0;
+      }
       this.streak = 0;
       this.shakeTime = 0.58;
       this.shakeMag = 0.72;
@@ -4804,7 +4825,8 @@
       audio.playWrong();
 
       if (this.cb.onFeedback) {
-        this.cb.onFeedback({ type: 'wrong', text: reasonText });
+        const shieldHint = this.lives > 0 ? `${reasonText} · 3s Shield!` : reasonText;
+        this.cb.onFeedback({ type: 'wrong', text: shieldHint });
       }
 
       if (this.lives <= 0) {
@@ -4849,6 +4871,8 @@
           this._emitHud();
           return false;
         }
+        this.invulnTimer = 0;
+        if (this.shipData && this.shipData.root) this.shipData.root.visible = true;
         this._clearWave();
         this._clearMeteors();
         this._clearLasers();
@@ -4862,6 +4886,7 @@
         const summary = {
           ship: isChallenge ? 10 : this.selectedShipNum,
           shipModel: this.selectedShipNum,
+          visualShip: this.useCustomAppearance ? 11 : isChallenge ? 10 : this.selectedShipNum,
           gameMode: this.gameMode,
           score: this.score,
           maxMultiple: isChallenge
@@ -5427,12 +5452,30 @@
         this.muzzleSprite.material.opacity = 0;
       }
 
+      if (this.invulnTimer > 0) {
+        this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+        // Gentle arcade i-frame blink (stays mostly visible so kids never lose track of their ship!)
+        const blinkOn = Math.sin(this.elapsed * 24) > -0.45;
+        if (this.shipData && this.shipData.root) {
+          this.shipData.root.visible = blinkOn;
+        }
+      } else if (this.shipData && this.shipData.root && !this.mpEliminated) {
+        this.shipData.root.visible = true;
+      }
+
       if (this.shieldFlash > 0) {
         this.shieldFlash = Math.max(0, this.shieldFlash - dt * 1.4);
         this.shipData.shield.visible = true;
         this.shipData.shield.material.color.setHex(this.shieldFlashColor);
         this.shipData.shield.material.opacity = this.shieldFlash * 0.85;
         this.shipData.shield.rotation.y += dt * 4;
+      } else if (this.invulnTimer > 0) {
+        // Persistent shimmering cyan guard bubble during remaining 3s immunity!
+        const pulse = 0.34 + 0.18 * Math.sin(this.elapsed * 16);
+        this.shipData.shield.visible = true;
+        this.shipData.shield.material.color.setHex(0x38bdf8);
+        this.shipData.shield.material.opacity = pulse;
+        this.shipData.shield.rotation.y += dt * 3.2;
       } else {
         this.shipData.shield.material.opacity = 0;
         this.shipData.shield.visible = false;

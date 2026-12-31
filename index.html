@@ -21,7 +21,7 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=18.0" />
+  <link rel="stylesheet" href="./styles.css?v=19.0" />
 </head>
 <body>
   <!-- PHONE PORTRAIT ROTATE PROMPT (only visible on narrow portrait mobile phones) -->
@@ -106,7 +106,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v18.0</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v19.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -150,7 +150,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Hall of Armor · v18.0</div>
+        <div class="subtitle">Hall of Armor · v19.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -210,7 +210,7 @@
     </aside>
 
     <main class="hangar-bottom">
-      <div id="selectedShipBanner" class="selected-ship-banner">
+      <div id="selectedShipBanner" class="selected-ship-banner" style="display:none;" aria-hidden="true">
         <span class="dot" id="shipDot"></span>
         <strong id="shipTitle">#2 Twin-Dart</strong>
         <span class="role" id="shipRole">Dual-Hull Interceptor</span>
@@ -218,11 +218,11 @@
       </div>
 
       <div class="hangar-deck interactive">
-        <div id="shipGrid" class="ship-grid" role="group" aria-label="Choose Battleship Number 2 to 9 or Ultimate Ship X"></div>
+        <div id="shipGrid" class="ship-grid" role="group" aria-label="Choose Battleship Number 2 to 9, Unit X, or Custom Bay C"></div>
 
         <div class="hangar-launch-bar">
           <div class="launch-custom-slot">
-            <div class="pilot-hint-text" id="gradeCheckBadge">Ready for launch · Select a ship</div>
+            <div class="pilot-hint-text" id="gradeCheckBadge" style="display:none;" aria-hidden="true"></div>
             <button id="openCustomLabBtn" class="btn btn-custom-compact" type="button">
               CUSTOM BAY
             </button>
@@ -598,11 +598,11 @@
   <div id="customBayModal" class="custom-lab-backdrop" role="dialog" aria-modal="true" aria-label="Custom Bay Assembly Lab">
     <div class="custom-lab-top">
       <div class="custom-lab-title">
-        <span class="mr-eyebrow">★ CUSTOM BAY · 56 PARTS ★</span>
+        <span class="mr-eyebrow">★ CUSTOM BAY · 88 PARTS ★</span>
         <h2>SHIP ASSEMBLY LAB</h2>
       </div>
       <div class="custom-lab-stats">
-        <span id="customOwnedBadge" class="custom-stat-pill">4 / 56 PARTS</span>
+        <span id="customOwnedBadge" class="custom-stat-pill">4 / 88 PARTS</span>
         <span id="customDustBadge" class="custom-stat-pill dust">✦ 0 DUST</span>
         <button id="customTestDropBtn" class="btn btn-amber btn-sm" type="button" style="display:none;">TEST CRATE</button>
         <button id="customCloseBtn" class="btn btn-icon" type="button" aria-label="Close Lab">✕</button>
@@ -618,8 +618,39 @@
       </div>
       <div id="customPartsGrid" class="custom-parts-grid"></div>
       <div class="custom-lab-footer">
-        <span id="customHintText" class="custom-hint-text">Tap any owned part to swap LIVE on Bay C! Locked parts drop daily or craft with Star Dust.</span>
+        <span id="customHintText" class="custom-hint-text">Tap any owned part to swap LIVE on Bay C! Pass new ships for First-Clear Crates!</span>
         <button id="customEquipFlyBtn" class="btn btn-primary" type="button">SAVE &amp; FLY CUSTOM ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v19.0: MISSION SHIP PICKER MODAL (Default vs Custom Ship w/ Live 3D Photos!) -->
+  <div id="shipChoiceModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Choose Your Starship">
+    <div class="modal-card ship-choice-card">
+      <div class="mr-eyebrow">★ LAUNCH PREPARATION ★</div>
+      <h2 id="shipChoiceTitle">Multiples of 2</h2>
+      <p class="ship-choice-sub">Choose your starship for this mission</p>
+      <div class="ship-choice-grid">
+        <button id="choiceDefaultBtn" class="ship-choice-option" type="button">
+          <span class="sc-tag">DEFAULT SHIP</span>
+          <div class="sc-img-wrap">
+            <img id="choiceDefaultImg" alt="Default ship preview" />
+          </div>
+          <strong id="choiceDefaultName">#2 Twin-Dart</strong>
+          <span class="sc-cta">FLY DEFAULT ▶</span>
+        </button>
+        <button id="choiceCustomBtn" class="ship-choice-option custom" type="button">
+          <span class="sc-tag custom">CUSTOM BAY</span>
+          <div class="sc-img-wrap">
+            <img id="choiceCustomImg" alt="Custom ship preview" />
+          </div>
+          <strong id="choiceCustomName">Custom Forge</strong>
+          <span class="sc-cta custom">FLY CUSTOM ▶</span>
+        </button>
+      </div>
+      <div class="modal-actions ship-choice-actions">
+        <button id="choiceEditCustomBtn" class="btn" type="button">Edit Custom Ship</button>
+        <button id="choiceCancelBtn" class="btn" type="button">Cancel</button>
       </div>
     </div>
   </div>
@@ -650,14 +681,14 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=18.0"></script>
-  <script src="./config.js?v=18.0"></script>
-  <script src="./audio.js?v=18.0"></script>
-  <script src="./sheet.js?v=18.0"></script>
-  <script src="./ships.js?v=18.0"></script>
-  <script src="./custom-parts.js?v=18.0"></script>
-  <script src="./multiplayer.js?v=18.0"></script>
-  <script src="./game.js?v=18.0"></script>
-  <script src="./app.js?v=18.0"></script>
+  <script src="./lib/three.min.js?v=19.0"></script>
+  <script src="./config.js?v=19.0"></script>
+  <script src="./audio.js?v=19.0"></script>
+  <script src="./sheet.js?v=19.0"></script>
+  <script src="./ships.js?v=19.0"></script>
+  <script src="./custom-parts.js?v=19.0"></script>
+  <script src="./multiplayer.js?v=19.0"></script>
+  <script src="./game.js?v=19.0"></script>
+  <script src="./app.js?v=19.0"></script>
 </body>
 </html>
