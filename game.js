@@ -1081,7 +1081,7 @@
         };
       }
 
-      // Blastable cratered asteroid (exact clean look of background asteroids + ice-crystal 2-HP variant!)
+      // Blastable cratered asteroid (exact clean look of background asteroids + ice-crystal armored variant!)
       const isArmored = hp >= 2;
       const geo = new THREE.DodecahedronGeometry(isArmored ? 1.06 : 0.96, 1);
 
@@ -1089,20 +1089,20 @@
         map: isArmored ? this.armoredAstTex : this.rockAstTex,
         bumpMap: this.rockBumpTex,
         bumpScale: isArmored ? 0.09 : 0.08,
-        color: isArmored ? 0x7dd3fc : 0x8c96a5,
-        emissive: isArmored ? 0x0369a1 : 0x1e293b,
-        emissiveIntensity: isArmored ? 0.45 : 0.16,
+        color: isArmored ? 0x7dd3fc : 0xa8a29e,
+        emissive: isArmored ? 0x0369a1 : 0x292524,
+        emissiveIntensity: isArmored ? 0.45 : 0.14,
         flatShading: true,
-        shininess: isArmored ? 64 : 18,
-        specular: isArmored ? 0xe0f2fe : 0x64748b,
+        shininess: isArmored ? 64 : 14,
+        specular: isArmored ? 0xe0f2fe : 0x78716c,
       });
       const rock = new THREE.Mesh(geo, rockMat);
       group.add(rock);
 
       const warnRingMat = new THREE.MeshBasicMaterial({
-        color: isArmored ? 0x38bdf8 : 0xcbd5e1,
+        color: isArmored ? 0x38bdf8 : 0xd6d3d1,
         transparent: true,
-        opacity: isArmored ? 0.72 : 0.48,
+        opacity: isArmored ? 0.72 : 0.36,
         depthWrite: false,
       });
       const warnRing = new THREE.Mesh(
@@ -1163,7 +1163,7 @@
         group.add(armorRing);
       }
 
-      return { group, rock, rockMat, warnRing, warnRingMat, armorRing, isBulletproof: false };
+      return { group, rock, rockMat, warnRing, warnRingMat, armorRing, isIce: isArmored, isBulletproof: false };
     }
 
     _buildTrackGroup(laneXs) {
@@ -4577,6 +4577,7 @@
         this.meteorGroup.add(m.group);
         this.meteors.push({
           ...m,
+          isIce,
           hpBar,
           hpBarMat,
           mpIdx: def.idx !== undefined ? def.idx : idx,
@@ -5667,9 +5668,9 @@
                 m.group.position.x,
                 m.group.position.y,
                 m.group.position.z,
-                m.maxHp >= 2 || m.laneSpan === 2
+                Boolean(m.isIce)
               );
-              audio.playMeteorBoom(m.maxHp >= 2 || m.laneSpan === 2);
+              audio.playMeteorBoom(Boolean(m.isIce) || m.laneSpan === 2);
               this.meteorGroup.remove(m.group);
               this.meteors.splice(j, 1);
               this._emitHud();
@@ -5690,14 +5691,14 @@
                 this.score += 6;
                 this._emitHud();
               }
-              // Armored meteor cracked! Shatter outer cyan ring & shift warning glow to amber
+              // Armored ice meteor cracked! Shatter outer cyan ring & shift warning glow to amber
               if (m.armorRing && m.hp <= 1) m.armorRing.visible = false;
-              if (m.warnRingMat) m.warnRingMat.color.setHex(0xfb923c);
+              if (m.warnRingMat) m.warnRingMat.color.setHex(m.isIce ? 0xfb923c : 0xe7e5e4);
               this._spawnBurst(
                 l.mesh.position.x,
                 m.group.position.y,
                 m.group.position.z + 0.7,
-                this.mpIsDrone ? 0xe0f2fe : 0x38bdf8,
+                this.mpIsDrone ? 0xe0f2fe : m.isIce ? 0x38bdf8 : 0xfbbf24,
                 this.mpIsDrone ? 10 : 16
               );
               audio.playTap();
@@ -5833,12 +5834,12 @@
         } else if (m.isBulletproof) {
           m.rockMat.emissive.setHex(0xff5a1f);
           m.rockMat.emissiveIntensity = 0.85;
-        } else if (m.maxHp >= 2 && m.hp === 1) {
+        } else if (m.isIce && m.hp === 1) {
           m.rockMat.emissive.setHex(0xf97316);
           m.rockMat.emissiveIntensity = 0.62;
         } else {
-          m.rockMat.emissive.setHex(m.maxHp >= 2 ? 0x0284c7 : 0x334155);
-          m.rockMat.emissiveIntensity = m.maxHp >= 2 ? 0.42 : 0.18;
+          m.rockMat.emissive.setHex(m.isIce ? 0x0284c7 : 0x292524);
+          m.rockMat.emissiveIntensity = m.isIce ? 0.42 : 0.14;
         }
 
         if (m.group.position.z >= -1.2 && m.group.position.z <= 1.2) {
@@ -7300,6 +7301,7 @@
         phase: 'preview', // 'preview' | 'dodge' | 'beam' | 'cooldown' | 'barrage'
         phaseTimer: firstWave.previewSec || 1.5,
         waveNum,
+        firedBeamWaveNum: 0,
         wave: firstWave,
         beamHitChecked: false,
         hitFlash: 0,
@@ -7366,12 +7368,21 @@
       b.phaseTimer = 12.0;
       b.barrageTick = 0.25;
       b.lastBarrageLane = -1;
+      if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
+        this.cb.onMpHostBossSync({
+          stage: b.stage,
+          laneCount: b.stage >= 3 ? 7 : 6,
+          waveNum: b.waveNum,
+          phase: 'barrage',
+          hp: Math.ceil(b.hp),
+        });
+      }
       if (audio.playBossPhaseBreak) audio.playBossPhaseBreak(b.stage);
       const label =
         b.stage === 1
-          ? { title: 'METEOR BARRAGE!', sub: 'BOSS SHIELDED · BLAST METEORS (12s)!' }
+          ? { title: 'METEOR BARRAGE!', sub: 'BOSS SHIELDED · 3-LANE VOLLEY (12s)!' }
           : b.stage === 2
-            ? { title: 'ICE & METEOR BARRAGE!', sub: 'BOSS SHIELDED · MIXED WALL (12s)!' }
+            ? { title: 'ICE & METEOR BARRAGE!', sub: 'BOSS SHIELDED · 3-LANE MIX (12s)!' }
             : { title: 'FIREBALL BARRAGE!', sub: 'BOSS SHIELDED · DODGE (12s)!' };
       if (this.cb.onFeedback) {
         this.cb.onFeedback({ type: 'sector', scoreText: label.title, subText: label.sub });
@@ -7411,45 +7422,67 @@
       if (!b || !b.active || b.defeating) return;
       const xs = this._getLaneXs();
       if (!xs.length) return;
+      const mpApi = window.STARWARP_MP;
 
       const isFireball = b.stage >= 3;
       const isMixedC2 = b.stage === 2;
-      const speedMult = isFireball ? 0.82 : isMixedC2 ? 0.7 : 0.75;
+      const speedMult = isFireball ? 0.82 : isMixedC2 ? 0.72 : 0.75;
       const mz = b.enterZ + 3.2;
 
-      let targetLanes = [];
-      if (isFireball) {
-        // C3: 4 distinct random lanes out of 7 (always leaves 3 safe lanes!)
-        const pool = xs.map((_, idx) => idx);
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const tmp = pool[i];
-          pool[i] = pool[j];
-          pool[j] = tmp;
-        }
-        const count = Math.min(4, Math.max(1, xs.length - 2));
-        targetLanes = pool.slice(0, count);
-        const sig = targetLanes.slice().sort((a, c) => a - c).join(',');
-        if (sig === b.lastBarrageSig && pool.length > count) {
-          targetLanes = pool.slice(1, 1 + count);
-        }
-        b.lastBarrageSig = targetLanes.slice().sort((a, c) => a - c).join(',');
-      } else {
-        // C1 & C2: FULL WALL — ALL lanes simultaneously!
-        targetLanes = xs.map((_, idx) => idx);
+      // v30.0: ALL Bosses fire random lane volleys every 1.2s so players choose BLAST TOGETHER or DODGE!
+      //  - C1 (6 lanes): 3 random NORMAL meteors w/ Raid-scaled HP
+      //  - C2 (6 lanes): 3 random MIXED (normal + ice crystal) meteors w/ Raid-scaled HP
+      //  - C3 (7 lanes): 4 random bulletproof Fireballs
+      const pool = xs.map((_, idx) => idx);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i];
+        pool[i] = pool[j];
+        pool[j] = tmp;
       }
+      const wantCount = isFireball ? 4 : 3;
+      const count = Math.min(wantCount, Math.max(1, xs.length - 2));
+      let targetLanes = pool.slice(0, count);
+      const sig = targetLanes.slice().sort((a, c) => a - c).join(',');
+      if (sig === b.lastBarrageSig && pool.length > count) {
+        targetLanes = pool.slice(1, 1 + count);
+      }
+      b.lastBarrageSig = targetLanes.slice().sort((a, c) => a - c).join(',');
 
       targetLanes.forEach((laneIdx, idx) => {
-        const isIceLane = isMixedC2 ? (idx % 2 === 0 ? Math.random() < 0.75 : Math.random() < 0.25) : false;
-        const hp = isFireball ? 999 : isIceLane ? 2 : 1;
-        const m = this._createMeteorMesh(hp, isFireball);
+        const isIceLane = isMixedC2 ? (idx === 0 ? true : idx === 1 ? false : Math.random() < 0.5) : false;
+        const maxHp = isFireball
+          ? 999
+          : mpApi && mpApi.scaleMeteorHp
+            ? mpApi.scaleMeteorHp(isIceLane, this.mpInitialPlayers)
+            : isIceLane
+              ? 4
+              : 3;
+        // Pass visual tier (2 for Ice Crystal, 1 for Normal Stone) so C1 NEVER looks like Ice Crystal!
+        const m = this._createMeteorMesh(isFireball ? 999 : isIceLane ? 2 : 1, isFireball);
+        let hpBar = null;
+        let hpBarMat = null;
+        if (!isFireball) {
+          hpBarMat = new THREE.MeshBasicMaterial({
+            map: this._makeHpBarTex(maxHp, maxHp),
+            transparent: true,
+            depthTest: false,
+          });
+          hpBar = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 0.56), hpBarMat);
+          hpBar.position.set(0, 1.95, 0.5);
+          hpBar.renderOrder = 14;
+          m.group.add(hpBar);
+        }
         m.group.position.set(xs[laneIdx], 0.45, mz);
         this.meteorGroup.add(m.group);
         this.meteors.push({
           ...m,
+          isIce: isIceLane,
+          hpBar,
+          hpBarMat,
           lane: laneIdx,
-          hp,
-          maxHp: hp,
+          hp: maxHp,
+          maxHp,
           speedMult,
           hitFlash: 0,
           rx: isFireball ? 3.2 : 1.5 + Math.random() * 1.2,
@@ -7538,8 +7571,11 @@
       if (!b || !b.active || b.defeating || !bossObj) return;
       const mpApi = window.STARWARP_MP;
       if (!mpApi || !mpApi.generateBossWave) return;
-      // v29.0: Never let a stale C1/C2 Boss payload contaminate C3 (or vice versa)!
+      // v30.0: Never let a stale C1/C2 Boss payload contaminate C3 (or vice versa)!
       if (bossObj.stage && Number(bossObj.stage) !== b.stage) return;
+      // v30.0: NEVER mutate lanes, factor, or re-trigger beams while a beam is actively firing!
+      if (b.phase === 'beam') return;
+
       const lanes = b.stage >= 3 ? 7 : 6;
       const remoteWaveNum = Number(bossObj.waveNum) || 0;
       const remoteDanger =
@@ -7557,24 +7593,39 @@
       const curDangerSig = b.wave && Array.isArray(b.wave.dangerLanes) ? b.wave.dangerLanes.join(',') : '';
       const remoteDangerSig = remoteDanger.join(',');
       const roomPin = String(this.mpRoomPin || (mpApi.client && mpApi.client.pin) || '').trim();
-      const waveChanged = remoteWaveNum !== b.waveNum || curDangerSig !== remoteDangerSig;
 
-      // Always accept the Host's authoritative dangerLanes if waveNum >= ours OR if host is currently firing beams
-      // on the same/newer wave, preventing timer drift from desyncing C3 beams!
-      if (waveChanged && (remoteWaveNum >= b.waveNum || bossObj.phase === 'beam')) {
+      // Advance cleanly when Host starts a newer wave (never backwards, never mid-beam!)
+      if (remoteWaveNum > b.waveNum && b.phase !== 'barrage') {
         const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
         b.waveNum = remoteWaveNum;
         b.wave = mpApi.generateBossWave(b.stage, lanes, ratio, remoteDanger, roomPin, remoteWaveNum);
         this._updateBossScreen(b.wave.factor, b.def.accentHex);
-        if (b.phase === 'dodge') {
+        if (bossObj.phase === 'preview') {
+          this._setBossBeams([], false);
+          this._updateBossLaneNumbers([]);
+          b.phase = 'preview';
+          b.phaseTimer = b.wave.previewSec;
+        } else if (bossObj.phase === 'dodge') {
+          this._setBossBeams([], false);
           this._updateBossLaneNumbers(b.wave.laneNumbers);
-        } else if (b.phase === 'beam') {
-          this._setBossBeams(b.wave.dangerLanes, true);
+          b.phase = 'dodge';
+          b.phaseTimer = b.wave.dodgeSec;
         }
+      } else if (remoteWaveNum === b.waveNum && curDangerSig !== remoteDangerSig && b.phase === 'preview') {
+        // Reconcile dangerLanes strictly during 'preview' before lane numbers appear!
+        const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
+        b.wave = mpApi.generateBossWave(b.stage, lanes, ratio, remoteDanger, roomPin, remoteWaveNum);
+        this._updateBossScreen(b.wave.factor, b.def.accentHex);
       }
 
-      // If Host just triggered 'beam' for this wave and we haven't fired yet, align right into the beam phase!
-      if (bossObj.phase === 'beam' && b.phase !== 'beam' && b.phase !== 'barrage' && remoteWaveNum === b.waveNum) {
+      // Trigger remote 'beam' AT MOST ONCE per waveNum (fixes the 3x consecutive beam bug permanently!)
+      if (
+        bossObj.phase === 'beam' &&
+        b.phase !== 'barrage' &&
+        remoteWaveNum === b.waveNum &&
+        (b.firedBeamWaveNum || 0) < remoteWaveNum
+      ) {
+        b.firedBeamWaveNum = remoteWaveNum;
         b.phase = 'beam';
         b.phaseTimer = b.wave.beamSec;
         b.beamHitChecked = false;
@@ -7597,6 +7648,7 @@
     fireBossBeamNow() {
       const b = this.mpBoss;
       if (!b || !b.active || b.defeating) return;
+      b.firedBeamWaveNum = b.waveNum;
       b.phase = 'beam';
       b.phaseTimer = b.wave.beamSec || 1.4;
       b.beamHitChecked = true; // Visual demo helper — don't knock out pilot instantly
@@ -7895,12 +7947,21 @@
       if (b.phase === 'barrage') {
         b.barrageTick -= dt;
         if (b.barrageTick <= 0 && b.phaseTimer > 0.3) {
-          b.barrageTick += b.stage >= 3 ? 1.2 : 0.85; // C1/C2: 0.85s dense all-lane wall; C3: 1.2s 4-lane Fireball volley
+          b.barrageTick += 1.2; // v30.0: C1/C2 3 random lanes per 1.2s; C3 4 random Fireballs per 1.2s
           this._spawnBossBarrageMeteor();
         }
         if (b.phaseTimer <= 0) {
           b.phase = 'cooldown';
           b.phaseTimer = 1.6;
+          if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
+            this.cb.onMpHostBossSync({
+              stage: b.stage,
+              laneCount: b.stage >= 3 ? 7 : 6,
+              waveNum: b.waveNum,
+              phase: 'cooldown',
+              hp: Math.ceil(b.hp),
+            });
+          }
         }
       } else if (b.phase === 'preview' && b.phaseTimer <= 0) {
         b.phase = 'dodge';
@@ -7908,33 +7969,49 @@
         this._updateBossLaneNumbers(b.wave.laneNumbers);
         if (audio.playBossCharge) audio.playBossCharge(b.stage, b.wave.dodgeSec);
         else audio.playTap();
-      } else if (b.phase === 'dodge' && b.phaseTimer <= 0) {
-        b.phase = 'beam';
-        b.phaseTimer = b.wave.beamSec;
-        b.beamHitChecked = false;
-        this._setBossCannonCharge(0, false);
-        this._setBossBeams(b.wave.dangerLanes, true);
-        if (audio.playBossLaser) audio.playBossLaser(b.stage);
-        else audio.playMeteorBoom(true);
-        if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(b.stage, b.wave.beamSec);
         if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
           this.cb.onMpHostBossSync({
             stage: b.stage,
             laneCount: b.stage >= 3 ? 7 : 6,
             waveNum: b.waveNum,
             dangerLanes: b.wave.dangerLanes,
-            phase: 'beam',
+            phase: 'dodge',
             hp: Math.ceil(b.hp),
           });
         }
-        if (this.boomLight) {
-          this.boomLight.position.set(0, 4.0, -8.0);
-          this.boomLight.color.setHex(b.def.beamHex || 0x38bdf8);
-          this.boomLight.intensity = 18.0;
-          this.boomLightLife = b.wave.beamSec || 1.25;
+      } else if (b.phase === 'dodge' && b.phaseTimer <= 0) {
+        if ((b.firedBeamWaveNum || 0) >= b.waveNum) {
+          b.phase = 'cooldown';
+          b.phaseTimer = b.wave.cooldownSec;
+        } else {
+          b.firedBeamWaveNum = b.waveNum;
+          b.phase = 'beam';
+          b.phaseTimer = b.wave.beamSec;
+          b.beamHitChecked = false;
+          this._setBossCannonCharge(0, false);
+          this._setBossBeams(b.wave.dangerLanes, true);
+          if (audio.playBossLaser) audio.playBossLaser(b.stage);
+          else audio.playMeteorBoom(true);
+          if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(b.stage, b.wave.beamSec);
+          if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
+            this.cb.onMpHostBossSync({
+              stage: b.stage,
+              laneCount: b.stage >= 3 ? 7 : 6,
+              waveNum: b.waveNum,
+              dangerLanes: b.wave.dangerLanes,
+              phase: 'beam',
+              hp: Math.ceil(b.hp),
+            });
+          }
+          if (this.boomLight) {
+            this.boomLight.position.set(0, 4.0, -8.0);
+            this.boomLight.color.setHex(b.def.beamHex || 0x38bdf8);
+            this.boomLight.intensity = 18.0;
+            this.boomLightLife = b.wave.beamSec || 1.25;
+          }
+          this.shakeTime = Math.max(this.shakeTime, b.stage >= 3 ? 0.72 : 0.48);
+          this.shakeMag = Math.max(this.shakeMag, b.stage >= 3 ? 0.85 : 0.58);
         }
-        this.shakeTime = Math.max(this.shakeTime, b.stage >= 3 ? 0.72 : 0.48);
-        this.shakeMag = Math.max(this.shakeMag, b.stage >= 3 ? 0.85 : 0.58);
       } else if (b.phase === 'beam') {
         if (
           !b.beamHitChecked &&
@@ -7954,6 +8031,15 @@
           if (this.cb.onMpBossBeamGlare) this.cb.onMpBossBeamGlare(0, 0);
           b.phase = 'cooldown';
           b.phaseTimer = b.wave.cooldownSec;
+          if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
+            this.cb.onMpHostBossSync({
+              stage: b.stage,
+              laneCount: b.stage >= 3 ? 7 : 6,
+              waveNum: b.waveNum,
+              phase: 'cooldown',
+              hp: Math.ceil(b.hp),
+            });
+          }
         }
       } else if (b.phase === 'cooldown' && b.phaseTimer <= 0) {
         const mpApi = window.STARWARP_MP;
@@ -7968,7 +8054,7 @@
         b.phaseTimer = b.wave.previewSec;
         this._updateBossScreen(b.wave.factor, b.def.accentHex);
         if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
-          // v29.0: Broadcast stage + laneCount + waveNum + dangerLanes (NO factor/laneNumbers!)
+          // v30.0: Broadcast stage + laneCount + waveNum + dangerLanes (NO factor/laneNumbers!)
           this.cb.onMpHostBossSync({
             stage: b.stage,
             laneCount: lanes,

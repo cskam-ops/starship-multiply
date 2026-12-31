@@ -248,9 +248,9 @@
 
   function scaleMeteorHp(isIce, playerCount) {
     const n = Math.max(1, Number(playerCount) || 1);
-    // v29.0: Reduced Raid boulder HP by 15% from v28.0
-    if (isIce) return Math.max(5, Math.round((6 + n * 1.4) * 0.85));
-    return Math.max(3, Math.round((4 + n * 0.95) * 0.85));
+    // v30.0: Reduced Raid boulder HP by 20% from v29.0 (0.85 * 0.80 = 0.68)
+    if (isIce) return Math.max(4, Math.round((6 + n * 1.4) * 0.68));
+    return Math.max(3, Math.round((4 + n * 0.95) * 0.68));
   }
 
   function buildChoices(base, target, count) {
@@ -345,7 +345,8 @@
         for (let l = 0; l <= st.lanes - 2; l++) {
           if (!fireballLanes.has(l) && !fireballLanes.has(l + 1)) pairStarts.push(l);
         }
-        const boulderCount = st.id === 1 ? randInt(4, 6) : st.id === 2 ? randInt(5, 7) : randInt(5, 7);
+        // v30.0: +20% Raid meteor quantity (M1: 4-6 -> 5-7, M2/M3: 5-7 -> 6-8)
+        const boulderCount = st.id === 1 ? randInt(5, 7) : st.id === 2 ? randInt(6, 8) : randInt(6, 8);
         const chosenPairs = [];
         // Always bias the first boulder near the correct lane for exciting teamwork!
         const guardPairs = pairStarts.filter((p) => p === correctLane || p + 1 === correctLane);

@@ -624,8 +624,8 @@
           st >= 3
             ? `🛡 BOSS IMMUNE · 🔥 4-LANE FIREBALL VOLLEY! DODGE! · ${t}s`
             : st === 2
-              ? `🛡 BOSS IMMUNE · ❄ ALL-LANE ICE & METEOR WALL! · ${t}s`
-              : `🛡 BOSS IMMUNE · ☄ ALL-LANE METEOR WALL! BLAST! · ${t}s`;
+              ? `🛡 BOSS IMMUNE · ❄ 3-LANE ICE & METEOR VOLLEY! · ${t}s`
+              : `🛡 BOSS IMMUNE · ☄ 3-LANE METEOR VOLLEY! · ${t}s`;
       } else if (ui.phase === 'preview') {
         mpEl.bossAlert.textContent = `⚠ TARGET FACTOR: ${f} (${t}s)${dmgShort}`;
       } else if (ui.phase === 'dodge') {
