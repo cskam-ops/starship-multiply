@@ -7283,7 +7283,7 @@
 
       let targetLanes = [];
       if (isFireball) {
-        // C3: 3 distinct random lanes out of 7 (always leaves 4 safe lanes!)
+        // C3: 4 distinct random lanes out of 7 (always leaves 3 safe lanes!)
         const pool = xs.map((_, idx) => idx);
         for (let i = pool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
@@ -7291,11 +7291,11 @@
           pool[i] = pool[j];
           pool[j] = tmp;
         }
-        targetLanes = pool.slice(0, Math.min(3, Math.max(1, xs.length - 2)));
-        // Shuffle slightly again if exact same trio happened twice in a row
+        const count = Math.min(4, Math.max(1, xs.length - 2));
+        targetLanes = pool.slice(0, count);
         const sig = targetLanes.slice().sort((a, c) => a - c).join(',');
-        if (sig === b.lastBarrageSig && pool.length >= 4) {
-          targetLanes = pool.slice(1, 4);
+        if (sig === b.lastBarrageSig && pool.length > count) {
+          targetLanes = pool.slice(1, 1 + count);
         }
         b.lastBarrageSig = targetLanes.slice().sort((a, c) => a - c).join(',');
       } else {
@@ -7654,7 +7654,7 @@
       if (b.phase === 'barrage') {
         b.barrageTick -= dt;
         if (b.barrageTick <= 0 && b.phaseTimer > 0.3) {
-          b.barrageTick += 1.5; // Full-lane (C1/C2) or 3-lane Fireball (C3) volley every 1.5s for 10s!
+          b.barrageTick += b.stage >= 3 ? 1.2 : 1.0; // C1/C2: 1.0s all-lane wall; C3: 1.2s 4-lane Fireball volley
           this._spawnBossBarrageMeteor();
         }
         if (b.phaseTimer <= 0) {

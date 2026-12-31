@@ -589,7 +589,7 @@
         const st = Number(ui.stage) || 1;
         mpEl.bossAlert.textContent =
           st >= 3
-            ? `🔥 3-LANE FIREBALL VOLLEY! DODGE! · ${t}s`
+            ? `🔥 4-LANE FIREBALL VOLLEY! DODGE! · ${t}s`
             : st === 2
               ? `❄ ALL-LANE ICE WALL! 2-HIT! · ${t}s`
               : `☄ ALL-LANE METEOR WALL! BLAST! · ${t}s`;
