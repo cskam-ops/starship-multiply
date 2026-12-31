@@ -69,11 +69,53 @@
     return lo + Math.floor(Math.random() * (hi - lo + 1));
   }
 
-  // v21.0: Co-op Alien Boss definitions (after Q10, Q20, Q30)
+  // v22.0: Co-op Alien Boss definitions (3 distinct dreadnoughts; C3 deals 2 shield damage!)
   const BOSS_DEFS = {
-    1: { stage: 1, name: 'FACTOR-1', title: 'Alien Factor Cruiser', hpPerPlayer: 75, minFactor: 2, maxFactor: 6, maxNum: 60, hullColor: 0x312e81, accentHex: 0x38bdf8, beamHex: 0x22d3ee },
-    2: { stage: 2, name: 'DIVISOR MK.II', title: 'Armored Divisor Mothership', hpPerPlayer: 90, minFactor: 4, maxFactor: 9, maxNum: 90, hullColor: 0x1e293b, accentHex: 0xfbbf24, beamHex: 0xf59e0b },
-    3: { stage: 3, name: 'PRIME OVERLORD', title: 'Singularity Dreadnought', hpPerPlayer: 110, minFactor: 6, maxFactor: 12, maxNum: 100, hullColor: 0x3b0764, accentHex: 0xf43f5e, beamHex: 0xf43f5e },
+    1: {
+      stage: 1,
+      name: 'FACTOR-1',
+      title: 'Orbital Disc Mothership',
+      hpPerPlayer: 75,
+      minFactor: 2,
+      maxFactor: 6,
+      maxNum: 60,
+      beamDamage: 1,
+      hullColor: 0x334155,
+      accentHex: 0x38bdf8,
+      secondaryHex: 0xf43f5e,
+      coreHex: 0xfef08a,
+      beamHex: 0x22d3ee,
+    },
+    2: {
+      stage: 2,
+      name: 'DIVISOR MK.II',
+      title: 'Twin-Blade Siege Warship',
+      hpPerPlayer: 95,
+      minFactor: 4,
+      maxFactor: 9,
+      maxNum: 90,
+      beamDamage: 1,
+      hullColor: 0x1e1b4b,
+      accentHex: 0xfbbf24,
+      secondaryHex: 0xa855f7,
+      coreHex: 0xfde047,
+      beamHex: 0xf59e0b,
+    },
+    3: {
+      stage: 3,
+      name: 'PRIME OVERLORD',
+      title: 'Singularity Dreadnought',
+      hpPerPlayer: 120,
+      minFactor: 6,
+      maxFactor: 12,
+      maxNum: 120,
+      beamDamage: 2,
+      hullColor: 0x1a0b2e,
+      accentHex: 0xf43f5e,
+      secondaryHex: 0xf59e0b,
+      coreHex: 0xffedd5,
+      beamHex: 0xf43f5e,
+    },
   };
 
   function computeBossHp(stage, initialPlayerCount) {
@@ -85,29 +127,31 @@
 
   function generateBossWave(stage, laneCount, hpRatio) {
     const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
+    const st = Number(stage) || 1;
     const lanes = Math.max(4, Number(laneCount) || 6);
     const factor = randInt(def.minFactor, def.maxFactor);
     const ratio = Math.max(0, Math.min(1, Number(hpRatio !== undefined ? hpRatio : 1)));
 
-    // Escalate danger lanes & attack tempo as HP drops (ALWAYS guarantee >= 2 safe lanes!)
-    let dangerTarget = 2;
-    let previewSec = 2.0;
-    let dodgeSec = 4.0;
-    let beamSec = 1.2;
-    let cooldownSec = 2.8;
+    // Escalate danger lanes & attack tempo by stage AND as HP drops (ALWAYS >= 2 safe lanes!)
+    let dangerTarget = st >= 3 ? 4 : st === 2 ? 3 : 2;
+    let previewSec = st >= 3 ? 1.65 : st === 2 ? 1.85 : 2.0;
+    let dodgeSec = st >= 3 ? 3.5 : st === 2 ? 3.8 : 4.0;
+    let beamSec = st >= 3 ? 1.45 : 1.25;
+    let cooldownSec = st >= 3 ? 1.7 : st === 2 ? 2.2 : 2.6;
     if (ratio <= 0.33) {
       dangerTarget = Math.max(2, lanes - 2);
-      previewSec = 1.5;
-      dodgeSec = 3.0;
-      beamSec = 1.1;
-      cooldownSec = 0.5;
+      previewSec = st >= 3 ? 1.2 : 1.45;
+      dodgeSec = st >= 3 ? 2.75 : 3.0;
+      beamSec = st >= 3 ? 1.35 : 1.15;
+      cooldownSec = st >= 3 ? 0.35 : 0.55;
     } else if (ratio <= 0.66) {
-      dangerTarget = Math.min(3, Math.max(2, lanes - 2));
-      previewSec = 1.8;
-      dodgeSec = 3.5;
-      beamSec = 1.2;
-      cooldownSec = 1.3;
+      dangerTarget = Math.min(st >= 3 ? lanes - 2 : 3 + (st === 2 ? 1 : 0), Math.max(2, lanes - 2));
+      previewSec = st >= 3 ? 1.4 : 1.7;
+      dodgeSec = st >= 3 ? 3.1 : 3.45;
+      beamSec = st >= 3 ? 1.4 : 1.2;
+      cooldownSec = st >= 3 ? 0.9 : 1.3;
     }
+    dangerTarget = Math.min(dangerTarget, Math.max(2, lanes - 2));
 
     const idxs = [];
     for (let i = 0; i < lanes; i++) idxs.push(i);

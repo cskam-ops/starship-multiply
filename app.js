@@ -569,7 +569,8 @@
     if (el.hudScreen) el.hudScreen.classList.add('boss-active');
     mpEl.bossPanel.style.display = 'flex';
     mpEl.bossPanel.className = `boss-hud-panel stage-${ui.stage || 1}`;
-    if (mpEl.bossEyebrow) mpEl.bossEyebrow.textContent = `★ ALIEN BOSS · C${ui.stage || 1} ★`;
+    const dmgTag = (ui.beamDamage || 1) >= 2 ? ' · ⚡ 2× SHIELD DMG' : '';
+    if (mpEl.bossEyebrow) mpEl.bossEyebrow.textContent = `★ ALIEN BOSS · C${ui.stage || 1}${dmgTag} ★`;
     if (mpEl.bossName) mpEl.bossName.textContent = ui.name || 'BOSS';
     const hp = Math.max(0, Number(ui.hp) || 0);
     const maxHp = Math.max(1, Number(ui.maxHp) || 1);
@@ -584,11 +585,11 @@
       const t = (Number(ui.timer) || 0).toFixed(1);
       mpEl.bossAlert.className = `boss-alert-strip phase-${ui.phase || 'preview'}`;
       if (ui.phase === 'preview') {
-        mpEl.bossAlert.textContent = `⚠ INCOMING! TARGET FACTOR: ${f} (${t}s)`;
+        mpEl.bossAlert.textContent = `⚠ INCOMING! TARGET FACTOR: ${f} (${t}s)${dmgTag}`;
       } else if (ui.phase === 'dodge') {
-        mpEl.bossAlert.textContent = `⚠ DODGE MULTIPLES OF ${f}! · ${t}s`;
+        mpEl.bossAlert.textContent = `⚠ DODGE MULTIPLES OF ${f}! · ${t}s${dmgTag}`;
       } else if (ui.phase === 'beam') {
-        mpEl.bossAlert.textContent = `⚡ LASER BEAM! MULTIPLES OF ${f}!`;
+        mpEl.bossAlert.textContent = `⚡ ENERGY BEAM! MULTIPLES OF ${f}!${dmgTag}`;
       } else {
         mpEl.bossAlert.textContent = `🔥 FIRE AT ${ui.name || 'THE BOSS'}! · ${t}s`;
       }
@@ -2840,6 +2841,9 @@
         cEl.dustBadge.textContent = verifiedIsTeacher && !forceStudentPreview
           ? '★ ALL UNLOCKED'
           : `✦ ${inv.data.dust.toLocaleString()} DUST`;
+      }
+      if (cEl.hint && inv.syncStatus === 'denied') {
+        cEl.hint.textContent = '⚠ Cloud sync blocked (Firebase Rules need /inventory write access) — saved locally on this device only.';
       }
       const thumbHouse = verifiedHouse || (verifiedIsTeacher ? 'Purple' : 'Blue');
       const list = customApi.PARTS_BY_SLOT[activeSlot] || [];

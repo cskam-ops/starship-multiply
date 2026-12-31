@@ -4854,7 +4854,7 @@
       if (this.cb.onWarpFlash) this.cb.onWarpFlash(colorHex);
     }
 
-    _handleShieldLoss(reasonText) {
+    _handleShieldLoss(reasonText, damageAmount = 1) {
       if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated)) {
         return false;
       }
@@ -4862,6 +4862,7 @@
         // Player is temporarily immune after recent damage (3.0s shield guard across all modes!)
         return false;
       }
+      const dmg = Math.max(1, Math.round(Number(damageAmount) || 1));
       // v21.0: Interactive Assisting Drone — 1 shield; losing it freezes the Drone for 7 seconds!
       if (this.mpActive && this.mpIsDrone) {
         if (this.droneFreezeTimer > 0) return false;
@@ -4884,31 +4885,32 @@
         this._emitHud();
         return false;
       }
-      this.lives = Math.max(0, this.lives - 1);
+      this.lives = Math.max(0, this.lives - dmg);
       if (this.lives > 0) {
         this.invulnTimer = 3.0;
       }
       this.streak = 0;
-      this.shakeTime = 0.58;
-      this.shakeMag = 0.72;
-      this.fovPunch = -6.8; // tactile knockback punch!
-      this.shipBank += (Math.random() < 0.5 ? -1 : 1) * 0.65;
-      this.shipPitch -= 0.26;
-      this.shieldFlash = 0.95;
-      this.shieldFlashColor = 0xf43f5e;
+      this.shakeTime = dmg >= 2 ? 0.85 : 0.58;
+      this.shakeMag = dmg >= 2 ? 1.05 : 0.72;
+      this.fovPunch = dmg >= 2 ? -10.2 : -6.8; // tactile knockback punch!
+      this.shipBank += (Math.random() < 0.5 ? -1 : 1) * (dmg >= 2 ? 0.95 : 0.65);
+      this.shipPitch -= dmg >= 2 ? 0.38 : 0.26;
+      this.shieldFlash = 1.0;
+      this.shieldFlashColor = dmg >= 2 ? 0xf97316 : 0xf43f5e;
       if (this.boomLight) {
         this.boomLight.position.set(this.shipX, 0.5, 0.4);
-        this.boomLight.color.setHex(0xf43f5e);
-        this.boomLight.intensity = 10.0;
-        this.boomLightLife = 0.38;
+        this.boomLight.color.setHex(dmg >= 2 ? 0xf97316 : 0xf43f5e);
+        this.boomLight.intensity = dmg >= 2 ? 14.0 : 10.0;
+        this.boomLightLife = dmg >= 2 ? 0.52 : 0.38;
       }
       // Dual crimson impact shockwave rings + shattering energy shield shards
-      this._spawnBurst(this.shipX, 0.3, 0, 0xf43f5e, 28, false);
-      this._spawnBurst(this.shipX, 0.3, 0, 0xfef08a, 14, false);
+      this._spawnBurst(this.shipX, 0.3, 0, 0xf43f5e, dmg >= 2 ? 42 : 28, false);
+      this._spawnBurst(this.shipX, 0.3, 0, 0xfef08a, dmg >= 2 ? 22 : 14, false);
       audio.playWrong();
 
       if (this.cb.onFeedback) {
-        const shieldHint = this.lives > 0 ? `${reasonText} · 3s Shield!` : reasonText;
+        const dmgTag = dmg >= 2 ? `-${dmg} SHIELDS! ` : '';
+        const shieldHint = this.lives > 0 ? `${dmgTag}${reasonText} · 3s Shield!` : `${dmgTag}${reasonText}`;
         this.cb.onFeedback({ type: 'wrong', text: shieldHint });
       }
 
@@ -6222,6 +6224,11 @@
 
     // ===================== v21.0: CO-OP ALIEN BOSS BATTLES =====================
     _clearMpBoss() {
+      if (this.mpBoss) {
+        if (this.mpBoss.beamTex) this.mpBoss.beamTex.dispose();
+        if (this.mpBoss.beamSheathMat) this.mpBoss.beamSheathMat.dispose();
+        if (this.mpBoss.screenTex) this.mpBoss.screenTex.dispose();
+      }
       if (this.bossGroup) {
         while (this.bossGroup.children.length > 0) this.bossGroup.remove(this.bossGroup.children[0]);
         this.bossGroup.visible = false;
@@ -6257,31 +6264,195 @@
       this.mpBoss.screenTex.needsUpdate = true;
     }
 
-    _makeBossLaneNumSprite(num, accentHex) {
+    _makeBossArmorMaps(def) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const base = new THREE.Color(def.hullColor);
+      ctx.fillStyle = '#' + base.getHexString();
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Dark riveted hull plates & layered armored seam grid
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      for (let i = 0; i < 64; i++) {
+        const px = Math.floor(Math.random() * 16) * 32;
+        const py = Math.floor(Math.random() * 16) * 32;
+        ctx.fillRect(px + 2, py + 2, (1 + Math.floor(Math.random() * 3)) * 32 - 4, (1 + Math.floor(Math.random() * 2)) * 32 - 4);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 2;
+      for (let g = 0; g <= 512; g += 32) {
+        ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(512, g); ctx.stroke();
+      }
+      // Micro warm city-lights / dreadnought viewports + glowing vent slots
+      const acc = '#' + new THREE.Color(def.accentHex).getHexString();
+      for (let i = 0; i < 160; i++) {
+        const wx = Math.floor(Math.random() * 64) * 8;
+        const wy = Math.floor(Math.random() * 64) * 8;
+        const roll = Math.random();
+        ctx.fillStyle = roll < 0.72 ? 'rgba(254, 240, 138, 0.72)' : roll < 0.9 ? acc : 'rgba(255,255,255,0.5)';
+        ctx.fillRect(wx + 1, wy + 2, roll < 0.1 ? 14 : 3, 2);
+      }
+      const map = new THREE.CanvasTexture(c);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(2, 2);
+
+      // Bump map from armor trenches
+      const bc = document.createElement('canvas');
+      bc.width = 256; bc.height = 256;
+      const bctx = bc.getContext('2d');
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, 256, 256);
+      bctx.fillStyle = '#404040';
+      for (let g = 0; g < 256; g += 32) {
+        bctx.fillRect(g, 0, 2, 256);
+        bctx.fillRect(0, g, 256, 2);
+      }
+      bctx.fillStyle = '#c8c8c8';
+      for (let i = 0; i < 40; i++) {
+        bctx.fillRect(Math.floor(Math.random() * 8) * 32 + 4, Math.floor(Math.random() * 8) * 32 + 4, 24, 10);
+      }
+      const bumpMap = new THREE.CanvasTexture(bc);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(2, 2);
+      return { map, bumpMap };
+    }
+
+    _makeBeamEnergyTexture(hex) {
       const c = document.createElement('canvas');
       c.width = 256;
-      c.height = 176;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const col = '#' + new THREE.Color(hex).getHexString();
+      ctx.clearRect(0, 0, 256, 512);
+      // Glowing vertical plasma streaks
+      const g = ctx.createLinearGradient(0, 0, 256, 0);
+      g.addColorStop(0.0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.25, col);
+      g.addColorStop(0.5, '#ffffff');
+      g.addColorStop(0.75, col);
+      g.addColorStop(1.0, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.globalAlpha = 0.52;
+      ctx.fillRect(0, 0, 256, 512);
+      // Jagged lightning filaments & plasma pulses
+      ctx.globalAlpha = 0.95;
+      for (let s = 0; s < 5; s++) {
+        ctx.strokeStyle = s % 2 === 0 ? '#ffffff' : col;
+        ctx.lineWidth = s % 2 === 0 ? 5 : 9;
+        ctx.beginPath();
+        let x = 40 + s * 44;
+        ctx.moveTo(x, 0);
+        for (let y = 0; y <= 512; y += 32) {
+          x += (Math.random() - 0.5) * 38;
+          x = Math.max(18, Math.min(238, x));
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      // Travelling bright plasma rings
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      for (let y = 32; y < 512; y += 128) {
+        ctx.fillRect(10, y, 236, 16);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 2.5);
+      return tex;
+    }
+
+    _makeBossLaneEnergyPad(num, accentHex, coreHex) {
+      // Energy-forged glowing hologram rune projected directly ON the lane (NO boxy cards, NO spoiling!)
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
       const ctx = c.getContext('2d');
       const col = '#' + new THREE.Color(accentHex).getHexString();
-      ctx.fillStyle = 'rgba(6, 12, 32, 0.9)';
+      const core = '#' + new THREE.Color(coreHex !== undefined ? coreHex : 0xffffff).getHexString();
+
+      // Radial plasma glow halo
+      const rg = ctx.createRadialGradient(128, 128, 18, 128, 128, 122);
+      rg.addColorStop(0.0, 'rgba(255,255,255,0.34)');
+      rg.addColorStop(0.45, col + '99');
+      rg.addColorStop(0.78, col + '33');
+      rg.addColorStop(1.0, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.roundRect(14, 14, 228, 148, 30);
+      ctx.arc(128, 128, 122, 0, Math.PI * 2);
       ctx.fill();
+
+      // Dual dashed energy sigil rings
       ctx.strokeStyle = col;
-      ctx.lineWidth = 10;
+      ctx.lineWidth = 7;
+      ctx.setLineDash([28, 14]);
+      ctx.beginPath();
+      ctx.arc(128, 128, 102, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 104px system-ui, sans-serif';
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 18]);
+      ctx.beginPath();
+      ctx.arc(128, 128, 86, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Pure glowing energy digit
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(num), 128, 92);
+      ctx.font = '900 112px system-ui, sans-serif';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 14;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 28;
+      ctx.strokeText(String(num), 128, 132);
+      ctx.fillStyle = core;
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 12;
+      ctx.fillText(String(num), 128, 132);
+      ctx.shadowBlur = 0;
+
       const tex = new THREE.CanvasTexture(c);
       tex.needsUpdate = true;
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-      const sp = new THREE.Sprite(mat);
-      sp.scale.set(2.95, 2.02, 1);
-      sp.renderOrder = 25;
-      return sp;
+
+      const padGrp = new THREE.Group();
+      const disc = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.25, 3.25),
+        new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          opacity: 0.96,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      // Angled gently along the lane plane so it looks projected ON the track & super readable on iPad!
+      disc.rotation.x = -0.78;
+      disc.position.y = 0.25;
+      padGrp.add(disc);
+
+      // Subtle vertical energy shimmer aura rising from the lane surface
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.18, 1.42, 28),
+        new THREE.MeshBasicMaterial({
+          color: accentHex,
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = -0.45;
+      padGrp.add(ring);
+
+      padGrp.userData = { disc, ring, tex };
+      return padGrp;
     }
 
     _updateBossLaneNumbers(laneNumbers) {
@@ -6289,18 +6460,23 @@
       const numGrp = this.mpBoss.numGroup;
       while (numGrp.children.length > 0) {
         const ch = numGrp.children[0];
-        if (ch.material && ch.material.map) ch.material.map.dispose();
-        if (ch.material) ch.material.dispose();
+        if (ch.userData && ch.userData.tex) ch.userData.tex.dispose();
+        ch.traverse((o) => {
+          if (o.material) o.material.dispose();
+          if (o.geometry) o.geometry.dispose();
+        });
         numGrp.remove(ch);
       }
       if (!Array.isArray(laneNumbers) || !laneNumbers.length) return;
       const xs = this._getLaneXs();
       laneNumbers.forEach((val, idx) => {
         if (idx >= xs.length) return;
-        const sp = this._makeBossLaneNumSprite(val, this.mpBoss.def.accentHex);
-        // Hover crisply above each lane — NO floor warning boxes (kids must compute multiples themselves!)
-        sp.position.set(xs[idx], 1.55, -12.5);
-        numGrp.add(sp);
+        const pad = this._makeBossLaneEnergyPad(val, this.mpBoss.def.accentHex, this.mpBoss.def.coreHex);
+        const s = this.laneCount >= 7 ? 0.84 : 0.96;
+        pad.scale.set(s, s, 1);
+        // Directly on each lane just ahead of the ships (same energy hue for ALL lanes!)
+        pad.position.set(xs[idx], 0.35, -10.8);
+        numGrp.add(pad);
       });
     }
 
@@ -6309,118 +6485,392 @@
       const bGrp = this.mpBoss.beamGroup;
       while (bGrp.children.length > 0) {
         const ch = bGrp.children[0];
+        ch.traverse((o) => {
+          if (o.material && o.material !== this.mpBoss.beamSheathMat) o.material.dispose();
+          if (o.geometry) o.geometry.dispose();
+        });
         bGrp.remove(ch);
       }
       if (!active || !Array.isArray(dangerLanes) || !dangerLanes.length) return;
       const xs = this._getLaneXs();
       const beamColor = this.mpBoss.def.beamHex || 0xf43f5e;
-      dangerLanes.forEach((ln) => {
+      const coreColor = this.mpBoss.def.coreHex || 0xffffff;
+      const bossZ = this.mpBoss.targetZ || -27.5;
+      const beamLen = Math.abs(bossZ) + 6.5;
+      const midZ = bossZ * 0.5 + 2.5;
+
+      dangerLanes.forEach((ln, idx) => {
         const x = xs[ln];
         if (x === undefined) return;
-        const outer = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.18, 1.32, 38, 14, 1, true),
+        const laneBeam = new THREE.Group();
+        laneBeam.position.set(x, 0.72, 0);
+
+        // 1) White-hot tapered inner plasma lance
+        const core = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.44, beamLen, 12, 1, true),
           new THREE.MeshBasicMaterial({
-            color: beamColor,
+            color: coreColor,
             transparent: true,
-            opacity: 0.72,
+            opacity: 0.96,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             side: THREE.DoubleSide,
           })
         );
-        outer.rotation.x = Math.PI / 2;
-        outer.position.set(x, 0.72, -10.5);
-        bGrp.add(outer);
-
-        const core = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.46, 0.56, 38, 10),
-          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 })
-        );
         core.rotation.x = Math.PI / 2;
-        core.position.set(x, 0.72, -10.5);
-        bGrp.add(core);
+        core.position.z = midZ;
+        laneBeam.add(core);
+
+        // 2) Scrolling electric lightning plasma sheath (NO static ice-lolly look!)
+        const sheath = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.86, 1.18, beamLen, 16, 1, true),
+          this.mpBoss.beamSheathMat
+        );
+        sheath.rotation.x = Math.PI / 2;
+        sheath.position.z = midZ;
+        laneBeam.add(sheath);
+
+        // 3) Outer soft volumetric plasma glow cone
+        const halo = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.38, 1.72, beamLen, 14, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: beamColor,
+            transparent: true,
+            opacity: 0.24,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        halo.rotation.x = Math.PI / 2;
+        halo.position.z = midZ;
+        laneBeam.add(halo);
+
+        // 4) Dual helical corkscrew energy ribbons wrapping around the laser!
+        const helixGrp = new THREE.Group();
+        helixGrp.position.z = midZ;
+        [0, Math.PI].forEach((phase) => {
+          const pts = [];
+          const steps = 22;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const ang = phase + t * Math.PI * 5.2;
+            const rad = 0.72 + t * 0.28;
+            pts.push(new THREE.Vector3(Math.cos(ang) * rad, Math.sin(ang) * rad, (t - 0.5) * beamLen));
+          }
+          const curve = new THREE.CatmullRomCurve3(pts);
+          const ribbon = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 26, 0.11, 5, false),
+            new THREE.MeshBasicMaterial({
+              color: 0xffffff,
+              transparent: true,
+              opacity: 0.85,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            })
+          );
+          helixGrp.add(ribbon);
+        });
+        laneBeam.add(helixGrp);
+
+        // 5) Spinning muzzle aperture ring at Boss emitter & impact shockwave ring at player line!
+        const muzzle = new THREE.Mesh(
+          new THREE.RingGeometry(0.95, 1.55, 24),
+          new THREE.MeshBasicMaterial({
+            color: beamColor,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        muzzle.position.set(0, 0, bossZ + 3.2);
+        laneBeam.add(muzzle);
+
+        const impact = new THREE.Mesh(
+          new THREE.RingGeometry(0.55, 1.65, 28),
+          new THREE.MeshBasicMaterial({
+            color: coreColor,
+            transparent: true,
+            opacity: 0.82,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        impact.rotation.x = -Math.PI / 2;
+        impact.position.set(0, -0.55, 0.0);
+        laneBeam.add(impact);
+
+        laneBeam.userData = { core, sheath, halo, helixGrp, muzzle, impact, seed: idx * 1.37 };
+        bGrp.add(laneBeam);
       });
     }
 
     _buildBossMesh(def, laneSpanWidth) {
       const grp = new THREE.Group();
-      const tex = window.STARWARP_SHIPS && window.STARWARP_SHIPS.getHullTexture ? window.STARWARP_SHIPS.getHullTexture() : null;
-      const bump = window.STARWARP_SHIPS && window.STARWARP_SHIPS.getHullBumpTexture ? window.STARWARP_SHIPS.getHullBumpTexture() : null;
+      const { map, bumpMap } = this._makeBossArmorMaps(def);
       const hullMat = new THREE.MeshPhongMaterial({
-        color: def.hullColor,
+        color: 0xffffff,
+        map,
+        bumpMap,
+        bumpScale: 0.14,
         emissive: def.accentHex,
         emissiveIntensity: 0.08,
-        shininess: 24,
-        specular: 0x475569,
-        map: tex,
-        bumpMap: bump,
-        bumpScale: 0.06,
+        shininess: 38,
+        specular: 0x94a3b8,
       });
-      const darkMat = new THREE.MeshPhongMaterial({ color: 0x0b1020, specular: 0x475569, shininess: 20 });
-      const trimMat = new THREE.MeshPhongMaterial({ color: def.stage === 2 ? 0xf59e0b : def.accentHex, emissive: def.accentHex, emissiveIntensity: 0.22, shininess: 28 });
-      const glowMat = new THREE.MeshBasicMaterial({ color: def.accentHex });
-
-      const totalW = Math.max(19, laneSpanWidth + 4.5);
-      // Giant central armored hull spanning ALL lanes!
-      const core = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.72, 3.6, 5.2), hullMat);
-      core.position.set(0, 2.5, 0);
-      grp.add(core);
-
-      const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.48, 1.5, 4.2), darkMat);
-      upperDeck.position.set(0, 4.85, -0.3);
-      grp.add(upperDeck);
-
-      // Sweeping massive wing shoulders & cannon arrays across full lane width
-      [-1, 1].forEach((s) => {
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.36, 1.35, 3.8), hullMat);
-        wing.position.set(s * (totalW * 0.36), 2.2, 0.2);
-        wing.rotation.z = s * -0.14;
-        grp.add(wing);
-
-        const edge = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.34, 0.32, 0.45), glowMat);
-        edge.position.set(s * (totalW * 0.36), 2.3, 2.15);
-        edge.rotation.z = s * -0.14;
-        grp.add(edge);
-
-        const claw = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.2, 6), trimMat);
-        claw.rotation.x = Math.PI / 2;
-        claw.position.set(s * (totalW * 0.46), 1.85, 2.6);
-        grp.add(claw);
-
-        const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), glowMat);
-        eye.position.set(s * (totalW * 0.26), 3.0, 2.7);
-        grp.add(eye);
+      const darkMat = new THREE.MeshPhongMaterial({
+        color: 0x090d1a,
+        bumpMap,
+        bumpScale: 0.08,
+        specular: 0x64748b,
+        shininess: 34,
+      });
+      const trimMat = new THREE.MeshPhongMaterial({
+        color: def.secondaryHex || def.accentHex,
+        emissive: def.secondaryHex || def.accentHex,
+        emissiveIntensity: 0.32,
+        shininess: 42,
+      });
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: def.accentHex,
+        transparent: true,
+        opacity: 0.94,
+      });
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: def.coreHex || 0xfef08a,
       });
 
-      // Stage 3 PRIME OVERLORD: Colossal rotating singularity halo behind dreadnought!
-      let halo = null;
-      if (def.stage >= 3) {
-        halo = new THREE.Mesh(
-          new THREE.TorusGeometry(totalW * 0.36, 0.28, 10, 40),
-          new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        halo.position.set(0, 3.2, -1.8);
-        grp.add(halo);
-      }
-
-      // Giant glowing digital LED screen right on the front face showing the target factor!
+      const spinParts = [];
+      const totalW = Math.max(21, laneSpanWidth + 6.0);
       const screenCanvas = document.createElement('canvas');
       screenCanvas.width = 512;
       screenCanvas.height = 256;
       const screenCtx = screenCanvas.getContext('2d');
       const screenTex = new THREE.CanvasTexture(screenCanvas);
+
+      if (def.stage === 1) {
+        // ---- C1: FACTOR-1 — ORBITAL SAUCER MOTHERSHIP (inspired by user's epic reference!) ----
+        const discR = totalW * 0.48;
+        const lowerDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR * 0.96, discR * 0.62, 1.85, 36), darkMat);
+        lowerDisc.position.set(0, 1.65, 0);
+        grp.add(lowerDisc);
+
+        const midDeck = new THREE.Mesh(new THREE.CylinderGeometry(discR * 1.03, discR * 1.0, 0.78, 36), hullMat);
+        midDeck.position.set(0, 2.75, 0);
+        grp.add(midDeck);
+
+        const upperDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR * 0.56, discR * 0.95, 1.45, 36), hullMat);
+        upperDisc.position.set(0, 3.85, 0);
+        grp.add(upperDisc);
+
+        // Blazing golden-white central reactor crater visible from player angle!
+        const crater = new THREE.Mesh(new THREE.CylinderGeometry(discR * 0.34, discR * 0.24, 0.55, 28), coreMat);
+        crater.position.set(0, 4.42, 0);
+        grp.add(crater);
+
+        const craterHalo = new THREE.Mesh(
+          new THREE.RingGeometry(discR * 0.25, discR * 0.48, 32),
+          new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+        );
+        craterHalo.rotation.x = -Math.PI / 2;
+        craterHalo.position.set(0, 4.72, 0);
+        grp.add(craterHalo);
+
+        // Crimson concentric accelerator ring (spinning!)
+        const redRing = new THREE.Mesh(
+          new THREE.TorusGeometry(discR * 0.68, 0.14, 10, 44),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.88 })
+        );
+        redRing.rotation.x = Math.PI / 2;
+        redRing.position.set(0, 3.55, 0);
+        grp.add(redRing);
+        spinParts.push({ mesh: redRing, axis: 'z', speed: 0.85 });
+
+        // Outer glowing blue-white energy rim band studded with docking lights
+        const rimRing = new THREE.Mesh(new THREE.TorusGeometry(discR * 1.02, 0.12, 8, 48), glowMat);
+        rimRing.rotation.x = Math.PI / 2;
+        rimRing.position.set(0, 2.75, 0);
+        grp.add(rimRing);
+
+        // 12 radial cyan plasma vents + armored dorsal dorsal-ribs
+        const ventGrp = new THREE.Group();
+        ventGrp.position.set(0, 3.4, 0);
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          const vx = Math.cos(ang) * discR * 0.79;
+          const vz = Math.sin(ang) * discR * 0.79;
+          const vent = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 2.55), glowMat);
+          vent.position.set(vx, 0.12, vz);
+          vent.rotation.y = -ang + Math.PI / 2;
+          ventGrp.add(vent);
+
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.85, 2.95), darkMat);
+          fin.position.set(Math.cos(ang + Math.PI / 12) * discR * 0.74, 0.26, Math.sin(ang + Math.PI / 12) * discR * 0.74);
+          fin.rotation.y = -(ang + Math.PI / 12) + Math.PI / 2;
+          ventGrp.add(fin);
+        }
+        grp.add(ventGrp);
+        spinParts.push({ mesh: ventGrp, axis: 'y', speed: 0.28 });
+
+        // Forward armored turret emitter pods along underside
+        for (let k = -2; k <= 2; k++) {
+          const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 1.35, 8), trimMat);
+          pod.position.set(k * (discR * 0.34), 1.05, discR * 0.45);
+          grp.add(pod);
+        }
+      } else if (def.stage === 2) {
+        // ---- C2: DIVISOR MK.II — TWIN-BLADE SIEGE WARSHIP (razor mandibles + dual turbines!) ----
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.42, 3.0, 5.8), hullMat);
+        spine.position.set(0, 2.9, -0.5);
+        grp.add(spine);
+
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.24, 1.65, 6.4), darkMat);
+        ridge.position.set(0, 4.9, -0.6);
+        grp.add(ridge);
+
+        // Exposed violet-amber reactor conduits along spine
+        for (let i = -2; i <= 2; i++) {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.38, 0.28, 0.45), i % 2 === 0 ? glowMat : trimMat);
+          rib.position.set(0, 4.35, i * 1.15 - 0.5);
+          grp.add(rib);
+        }
+
+        // Menacing twin forward-swept razor jaws & spinning plasma turbine nacelles
+        [-1, 1].forEach((s) => {
+          const shoulder = new THREE.Mesh(new THREE.BoxGeometry(totalW * 0.34, 1.75, 4.8), hullMat);
+          shoulder.position.set(s * (totalW * 0.31), 2.8, 0.4);
+          shoulder.rotation.z = s * -0.18;
+          shoulder.rotation.y = s * -0.22;
+          grp.add(shoulder);
+
+          const blade = new THREE.Mesh(new THREE.ConeGeometry(1.55, 8.8, 4), darkMat);
+          blade.rotation.x = Math.PI / 2;
+          blade.rotation.z = Math.PI / 4;
+          blade.position.set(s * (totalW * 0.45), 2.0, 3.2);
+          grp.add(blade);
+
+          const bladeEdge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.45, 7.6), glowMat);
+          bladeEdge.position.set(s * (totalW * 0.44), 2.0, 3.1);
+          grp.add(bladeEdge);
+
+          const turbOuter = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.36, 10, 28), trimMat);
+          turbOuter.position.set(s * (totalW * 0.36), 3.3, 1.5);
+          grp.add(turbOuter);
+          spinParts.push({ mesh: turbOuter, axis: 'z', speed: s * 1.9 });
+
+          const turbCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), coreMat);
+          turbCore.position.set(s * (totalW * 0.36), 3.3, 1.5);
+          grp.add(turbCore);
+          spinParts.push({ mesh: turbCore, axis: 'y', speed: -s * 2.8 });
+
+          // Menacing twin predator eyes
+          const eye = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.52, 0.6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          eye.position.set(s * (totalW * 0.16), 4.95, 2.55);
+          eye.rotation.z = s * -0.26;
+          grp.add(eye);
+        });
+
+        // Serrated dorsal spikes
+        for (let i = -3; i <= 3; i++) {
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.4 + (3 - Math.abs(i)) * 0.45, 5), darkMat);
+          spike.position.set(i * 1.65, 6.2, -1.0);
+          grp.add(spike);
+        }
+      } else {
+        // ---- C3: PRIME OVERLORD — APOCALYPTIC SINGULARITY CITADEL (7-lane titan, 2× DMG!) ----
+        const body = new THREE.Mesh(new THREE.OctahedronGeometry(4.2, 1), darkMat);
+        body.scale.set(2.3, 0.92, 1.25);
+        body.position.set(0, 3.2, -0.5);
+        grp.add(body);
+
+        // Blazing crimson-gold furnace core
+        const furnace = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4, 1), coreMat);
+        furnace.position.set(0, 3.2, 0.9);
+        grp.add(furnace);
+        spinParts.push({ mesh: furnace, axis: 'y', speed: 2.2 });
+
+        // Dual colossal counter-rotating Singularity Event-Horizon Rings!
+        const ringA = new THREE.Mesh(
+          new THREE.TorusGeometry(totalW * 0.34, 0.38, 12, 48),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        ringA.position.set(0, 3.4, -1.2);
+        grp.add(ringA);
+        spinParts.push({ mesh: ringA, axis: 'z', speed: 1.55 });
+
+        const ringB = new THREE.Mesh(
+          new THREE.TorusGeometry(totalW * 0.41, 0.24, 10, 48),
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        ringB.rotation.x = 0.65;
+        ringB.position.set(0, 3.4, -1.2);
+        grp.add(ringB);
+        spinParts.push({ mesh: ringB, axis: 'z', speed: -1.15 });
+
+        // 6 terrifying articulated armored scythe-wings & obsidian claws
+        [-1, 1].forEach((s) => {
+          [0, 1, 2].forEach((tier) => {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(totalW * (0.28 + tier * 0.08), 0.95, 2.5), hullMat);
+            wing.position.set(s * (totalW * (0.24 + tier * 0.09)), 1.4 + tier * 1.95, 0.3 - tier * 0.4);
+            wing.rotation.z = s * (-0.38 + tier * 0.36);
+            wing.rotation.y = s * -0.18;
+            grp.add(wing);
+
+            const fang = new THREE.Mesh(new THREE.ConeGeometry(0.92, 5.8, 5), trimMat);
+            fang.rotation.x = Math.PI / 2;
+            fang.position.set(s * (totalW * (0.35 + tier * 0.075)), 1.2 + tier * 1.95, 2.6);
+            grp.add(fang);
+          });
+        });
+
+        // 4 floating orbiting obsidian monolith pylons with glowing crimson eyes
+        for (let i = 0; i < 4; i++) {
+          const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          const pylon = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), darkMat);
+          pylon.scale.set(0.75, 2.4, 0.75);
+          pylon.position.set(Math.cos(ang) * (totalW * 0.46), 4.0 + Math.sin(ang) * 1.8, -0.2);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), glowMat);
+          eye.position.set(0, 0, 0.68);
+          pylon.add(eye);
+          grp.add(pylon);
+          spinParts.push({ mesh: pylon, axis: 'y', speed: 1.8 });
+        }
+
+        // Menacing spiked crown
+        for (let i = -3; i <= 3; i++) {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.62, 3.6 - Math.abs(i) * 0.32, 6), darkMat);
+          horn.position.set(i * 1.9, 6.2 + (i === 0 ? 1.2 : 0), -0.4);
+          horn.rotation.z = -i * 0.14;
+          grp.add(horn);
+        }
+      }
+
+      // Giant glowing holographic LED factor display hovering cleanly IN FRONT of EVERY Boss hull (zero clipping!)
+      const screenZ = def.stage === 1 ? totalW * 0.48 * 1.06 + 0.9 : def.stage === 2 ? 4.15 : 5.75;
+      const screenY = def.stage === 1 ? 3.55 : def.stage === 2 ? 3.15 : 3.25;
       const screenMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(7.2, 3.6),
-        new THREE.MeshBasicMaterial({ map: screenTex })
+        new THREE.PlaneGeometry(7.8, 3.9),
+        new THREE.MeshBasicMaterial({ map: screenTex, transparent: true, opacity: 0.98 })
       );
-      screenMesh.position.set(0, 2.95, 2.72);
+      screenMesh.position.set(0, screenY, screenZ);
       grp.add(screenMesh);
 
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(7.75, 4.15, 0.35), darkMat);
-      frame.position.set(0, 2.95, 2.52);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(8.35, 4.45, 0.32), darkMat);
+      frame.position.set(0, screenY, screenZ - 0.18);
       grp.add(frame);
 
-      return { grp, hullMat, screenCanvas, screenCtx, screenTex, halo };
+      // Subtle glow rim around screen frame
+      const frameEdge = new THREE.Mesh(
+        new THREE.BoxGeometry(8.62, 4.72, 0.1),
+        glowMat
+      );
+      frameEdge.position.set(0, screenY, screenZ - 0.28);
+      grp.add(frameEdge);
+
+      return { grp, hullMat, spinParts, screenCanvas, screenCtx, screenTex };
     }
 
     startMpBoss(stage, syncedBossObj) {
@@ -6441,8 +6891,19 @@
       const spanW = xs.length > 1 ? Math.abs(xs[xs.length - 1] - xs[0]) : 16;
 
       const built = this._buildBossMesh(def, spanW);
-      built.grp.position.set(0, 0.2, -36);
+      built.grp.position.set(0, 0.2, -40);
       this.bossGroup.add(built.grp);
+
+      const beamTex = this._makeBeamEnergyTexture(def.beamHex || def.accentHex);
+      const beamSheathMat = new THREE.MeshBasicMaterial({
+        map: beamTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
 
       const numGroup = new THREE.Group();
       const beamGroup = new THREE.Group();
@@ -6467,14 +6928,16 @@
         wave: firstWave,
         beamHitChecked: false,
         hitFlash: 0,
-        enterZ: -36,
-        targetZ: -26.5,
+        enterZ: -40,
+        targetZ: -27.5,
         mesh: built.grp,
         hullMat: built.hullMat,
-        halo: built.halo,
+        spinParts: built.spinParts || [],
         screenCanvas: built.screenCanvas,
         screenCtx: built.screenCtx,
         screenTex: built.screenTex,
+        beamTex,
+        beamSheathMat,
         numGroup,
         beamGroup,
       };
@@ -6482,7 +6945,10 @@
       this._updateBossScreen(firstWave.factor, def.accentHex);
       audio.playTierUp();
       if (this.cb.onFeedback) {
-        this.cb.onFeedback({ type: 'sector', scoreText: `BOSS: ${def.name}`, subText: `MULTIPLES OF ${firstWave.factor}!` });
+        const dmgSub = (def.beamDamage || 1) >= 2
+          ? `MULTIPLES OF ${firstWave.factor}! · 2× SHIELD DMG!`
+          : `MULTIPLES OF ${firstWave.factor}!`;
+        this.cb.onFeedback({ type: 'sector', scoreText: `BOSS: ${def.name}`, subText: dmgSub });
       }
       if (this.mpRole === 'teacher' && this.cb.onMpHostBossStart) {
         this.cb.onMpHostBossStart(st, { stage: st, name: def.name, maxHp, hp: maxHp, wave: firstWave, phase: 'preview' });
@@ -6525,6 +6991,8 @@
       this.cb.onMpBossUi({
         stage: b.stage,
         name: b.def.name,
+        title: b.def.title || '',
+        beamDamage: b.def.beamDamage || 1,
         hp: Math.ceil(b.hp),
         maxHp: b.maxHp,
         phase: b.phase,
@@ -6597,15 +7065,57 @@
       if (!this.mpBoss || !this.mpBoss.active || this.mpBoss.defeating) return;
       const b = this.mpBoss;
       // Smooth dramatic entry glide + hovering menace
-      b.enterZ += (b.targetZ - b.enterZ) * Math.min(1, dt * 3.2);
+      b.enterZ += (b.targetZ - b.enterZ) * Math.min(1, dt * 3.0);
       b.mesh.position.z = b.enterZ;
-      b.mesh.position.y = 0.25 + Math.sin(this.elapsed * 2.1) * 0.48;
-      if (b.halo) b.halo.rotation.z += dt * 1.4;
+      b.mesh.position.y = 0.25 + Math.sin(this.elapsed * 2.0) * 0.45;
+      if (b.spinParts && b.spinParts.length) {
+        b.spinParts.forEach((sp) => {
+          sp.mesh.rotation[sp.axis] += dt * sp.speed;
+        });
+      }
+
+      // Pulse lane energy runes smoothly
+      if (b.numGroup && b.numGroup.children.length) {
+        b.numGroup.children.forEach((pad, idx) => {
+          const ud = pad.userData;
+          if (!ud) return;
+          const p = 0.94 + Math.sin(this.elapsed * 6.0 + idx * 0.8) * 0.08;
+          if (ud.disc) ud.disc.scale.set(p, p, 1);
+          if (ud.ring) {
+            const rp = 0.88 + Math.sin(this.elapsed * 4.5 + idx) * 0.16;
+            ud.ring.scale.set(rp, rp, 1);
+            ud.ring.material.opacity = 0.35 + Math.sin(this.elapsed * 6.0 + idx) * 0.22;
+          }
+        });
+      }
+
+      // Animate scrolling lightning sheath & spinning helical arcs on active laser beams!
+      if (b.beamTex && b.phase === 'beam') {
+        b.beamTex.offset.y -= dt * 5.6;
+        b.beamTex.offset.x += dt * 0.8;
+      }
+      if (b.beamGroup && b.beamGroup.children.length) {
+        b.beamGroup.children.forEach((laneBeam) => {
+          const ud = laneBeam.userData;
+          if (!ud) return;
+          const pulse = 0.86 + Math.sin(this.elapsed * 32 + ud.seed) * 0.18;
+          if (ud.core) ud.core.scale.set(pulse, 1, pulse);
+          if (ud.sheath) ud.sheath.scale.set(pulse * 1.05, 1, pulse * 1.05);
+          if (ud.halo) ud.halo.scale.set(0.95 + Math.sin(this.elapsed * 20 + ud.seed) * 0.14, 1, 0.95 + Math.sin(this.elapsed * 20 + ud.seed) * 0.14);
+          if (ud.helixGrp) ud.helixGrp.rotation.z += dt * 11.5;
+          if (ud.muzzle) ud.muzzle.scale.set(0.9 + Math.sin(this.elapsed * 24) * 0.22, 0.9 + Math.sin(this.elapsed * 24) * 0.22, 1);
+          if (ud.impact) {
+            const ip = 0.8 + ((this.elapsed * 3.8 + ud.seed) % 1) * 0.9;
+            ud.impact.scale.set(ip, ip, 1);
+            ud.impact.material.opacity = Math.max(0.12, 1 - ((this.elapsed * 3.8 + ud.seed) % 1));
+          }
+        });
+      }
 
       if (b.hitFlash > 0) {
         b.hitFlash = Math.max(0, b.hitFlash - dt);
         b.hullMat.emissive.setHex(0xffffff);
-        b.hullMat.emissiveIntensity = 0.45;
+        b.hullMat.emissiveIntensity = 0.42;
       } else {
         b.hullMat.emissive.setHex(b.def.accentHex);
         b.hullMat.emissiveIntensity = 0.08;
@@ -6625,8 +7135,8 @@
         b.beamHitChecked = false;
         this._setBossBeams(b.wave.dangerLanes, true);
         audio.playMeteorBoom(true);
-        this.shakeTime = Math.max(this.shakeTime, 0.35);
-        this.shakeMag = Math.max(this.shakeMag, 0.45);
+        this.shakeTime = Math.max(this.shakeTime, b.stage >= 3 ? 0.52 : 0.35);
+        this.shakeMag = Math.max(this.shakeMag, b.stage >= 3 ? 0.65 : 0.45);
       } else if (b.phase === 'beam') {
         if (
           !b.beamHitChecked &&
@@ -6635,7 +7145,10 @@
           b.wave.dangerLanes.includes(this.lane)
         ) {
           b.beamHitChecked = true;
-          this._handleShieldLoss(`${b.wave.laneNumbers[this.lane]} IS A MULTIPLE OF ${b.wave.factor}!`);
+          this._handleShieldLoss(
+            `${b.wave.laneNumbers[this.lane]} IS A MULTIPLE OF ${b.wave.factor}!`,
+            b.def.beamDamage || 1
+          );
         }
         if (b.phaseTimer <= 0) {
           this._setBossBeams([], false);

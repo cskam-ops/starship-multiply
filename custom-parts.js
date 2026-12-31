@@ -2195,25 +2195,81 @@
       };
     }
 
+    _merge(localRaw, remoteRaw) {
+      const loc = this._normalize(localRaw);
+      const rem = this._normalize(remoteRaw);
+      const ownedSet = new Set([...rem.owned, ...loc.owned]);
+      const clearedSet = new Set([...rem.clearedShips, ...loc.clearedShips]);
+      const newer = (loc.updatedAt || 0) >= (rem.updatedAt || 0) ? loc : rem;
+      const lastDropDate =
+        loc.lastDropDate && rem.lastDropDate
+          ? loc.lastDropDate >= rem.lastDropDate
+            ? loc.lastDropDate
+            : rem.lastDropDate
+          : loc.lastDropDate || rem.lastDropDate || '';
+      return {
+        owned: Array.from(ownedSet),
+        equipped: Object.assign({}, newer.equipped),
+        dust: Math.max(loc.dust || 0, rem.dust || 0),
+        lastDropDate,
+        bestChallengeScore: Math.max(loc.bestChallengeScore || 0, rem.bestChallengeScore || 0),
+        challengeCleared: Boolean(loc.challengeCleared || rem.challengeCleared),
+        clearedShips: Array.from(clearedSet),
+        updatedAt: Math.max(loc.updatedAt || 0, rem.updatedAt || 0),
+      };
+    }
+
     async load(studentId) {
       this.studentId = sanitizeKey(studentId || 'guest');
+      this.syncStatus = 'local';
+      this.lastSyncError = '';
       const local = this._readLocal(this.studentId);
       let remote = null;
+      let shouldPushMerged = false;
       const dbUrl = this._getDbUrl();
       if (dbUrl && this.studentId !== 'guest') {
         try {
           const r = await fetch(`${dbUrl}/inventory/${this.studentId}.json`);
-          if (r.ok) remote = await r.json();
-        } catch (e) {}
+          if (r.ok) {
+            remote = await r.json();
+            this.syncStatus = 'synced';
+          } else {
+            this.syncStatus = r.status === 401 || r.status === 403 ? 'denied' : 'offline';
+            this.lastSyncError = `HTTP ${r.status}`;
+            console.warn('[CustomInventory] Firebase GET failed:', r.status);
+          }
+        } catch (e) {
+          this.syncStatus = 'offline';
+          this.lastSyncError = String(e && e.message ? e.message : e);
+        }
       }
-      if (remote && (!local || (remote.updatedAt || 0) >= (local.updatedAt || 0))) {
+      if (remote && local) {
+        this.data = this._merge(local, remote);
+        // Push back if local had parts/dust/clears not yet stored in Firebase!
+        const remOwned = new Set(Array.isArray(remote.owned) ? remote.owned : []);
+        const locHasExtra =
+          this.data.owned.some((id) => !remOwned.has(id)) ||
+          this.data.dust > (Number(remote.dust) || 0) ||
+          this.data.bestChallengeScore > (Number(remote.bestChallengeScore) || 0) ||
+          (this.data.updatedAt || 0) > (Number(remote.updatedAt) || 0);
+        if (this.syncStatus === 'synced' && locHasExtra) {
+          shouldPushMerged = true;
+        }
+      } else if (remote) {
         this.data = this._normalize(remote);
       } else if (local) {
         this.data = this._normalize(local);
+        // If Firebase rules were just fixed and remote is empty, auto-upload existing desktop inventory!
+        if (this.syncStatus === 'synced' && this.studentId !== 'guest') {
+          shouldPushMerged = true;
+        }
       } else {
         this.data = this._defaultData();
       }
       this._writeLocal(this.studentId, this.data);
+      if (shouldPushMerged) {
+        await this.save();
+      }
       return this.data;
     }
 
@@ -2223,12 +2279,23 @@
       const dbUrl = this._getDbUrl();
       if (dbUrl && this.studentId && this.studentId !== 'guest') {
         try {
-          await fetch(`${dbUrl}/inventory/${this.studentId}.json`, {
+          const r = await fetch(`${dbUrl}/inventory/${this.studentId}.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(this.data),
           });
-        } catch (e) {}
+          if (r.ok) {
+            this.syncStatus = 'synced';
+            this.lastSyncError = '';
+          } else {
+            this.syncStatus = r.status === 401 || r.status === 403 ? 'denied' : 'offline';
+            this.lastSyncError = `HTTP ${r.status}`;
+            console.warn('[CustomInventory] Firebase PUT failed:', r.status);
+          }
+        } catch (e) {
+          this.syncStatus = 'offline';
+          this.lastSyncError = String(e && e.message ? e.message : e);
+        }
       }
     }
 
