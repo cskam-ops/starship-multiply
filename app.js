@@ -597,6 +597,16 @@
     if (el.hudScreen) el.hudScreen.classList.add('boss-active');
     mpEl.bossPanel.style.display = 'flex';
     mpEl.bossPanel.className = `boss-hud-panel stage-${ui.stage || 1}`;
+    const bStage = Number(ui.stage) || 1;
+    if (bStage > 0 && bStage !== lastCmdBossStage) {
+      lastCmdBossStage = bStage;
+      showCommanderLine({
+        eyebrow: `★ BOSS ALERT · ${ui.name || `C${bStage} BOSS`} ★`,
+        message: 'Check the multiples the boss will shoot and dodge onto the safe lanes!',
+        durationMs: 4400,
+        pos: 'bottom',
+      });
+    }
     const dmgTag = (ui.beamDamage || 1) >= 2 ? ' · ⚡ 2× SHIELD DMG' : '';
     const dmgShort = (ui.beamDamage || 1) >= 2 ? ' · ⚡ 2× DMG' : '';
     if (mpEl.bossEyebrow) mpEl.bossEyebrow.textContent = `★ ALIEN BOSS · C${ui.stage || 1}${dmgTag} ★`;
@@ -989,6 +999,15 @@
       initialPlayerCount: room.initialPlayerCount || mp.client.getPlayersArray().length,
     });
     renderMpBossUi(null);
+    lastCmdBossStage = 0;
+    showCommanderLine({
+      eyebrow: isSurvive ? '★ SURVIVE MISSION BRIEFING ★' : '★ RAID MISSION BRIEFING ★',
+      message: isSurvive
+        ? 'Fireball storm incoming! Dodge cleanly and outlast the fleet!'
+        : 'Find the alien mother ship and beat it together! Blast the 2-lane rocks!',
+      durationMs: 4200,
+      pos: 'top',
+    });
     if (mpEl.droneFreezeBanner) mpEl.droneFreezeBanner.style.display = 'none';
   }
 
@@ -1652,6 +1671,86 @@
     selectShip(currentShipNum);
   }
 
+  // ---- v33.0: Space Commander M Holographic Comms & Debriefing ----
+  let cmdTimer = null;
+  let lastCmdBossStage = 0;
+
+  function getCommanderPortraitUrl() {
+    const key =
+      verifiedHouseTheme && verifiedHouseTheme.key
+        ? String(verifiedHouseTheme.key).toLowerCase()
+        : 'blue';
+    const valid = ['blue', 'green', 'red', 'yellow', 'purple'].includes(key) ? key : 'blue';
+    return `./assets/commander-m-${valid}.png?v=33.0`;
+  }
+
+  function hideCommanderLine() {
+    const banner = document.getElementById('commanderBanner');
+    if (cmdTimer) {
+      clearTimeout(cmdTimer);
+      cmdTimer = null;
+    }
+    if (banner) banner.style.display = 'none';
+  }
+
+  function showCommanderLine(opts) {
+    if (!opts || !opts.message) return;
+    const banner = document.getElementById('commanderBanner');
+    const img = document.getElementById('cmdBannerImg');
+    const eyebrow = document.getElementById('cmdBannerEyebrow');
+    const msg = document.getElementById('cmdBannerMsg');
+    if (!banner || !img || !msg) return;
+    if (cmdTimer) {
+      clearTimeout(cmdTimer);
+      cmdTimer = null;
+    }
+    img.src = getCommanderPortraitUrl();
+    if (eyebrow) eyebrow.textContent = opts.eyebrow || '★ STARFLEET TRANSMISSION ★';
+    msg.textContent = opts.message;
+    banner.className = 'cmd-comms-banner' + (opts.pos === 'top' ? ' pos-top' : opts.pos === 'unlock' ? ' pos-unlock' : '');
+    banner.style.display = 'block';
+    // Restart entrance animation cleanly
+    banner.style.animation = 'none';
+    void banner.offsetWidth;
+    banner.style.animation = '';
+    const dur = Math.max(2200, Number(opts.durationMs) || 4400);
+    cmdTimer = setTimeout(() => {
+      banner.style.display = 'none';
+      cmdTimer = null;
+    }, dur);
+  }
+
+  function buildCommanderDebrief(summary, isChallenge) {
+    const acc = Number(summary.accuracy) || 0;
+    const streak = Number(summary.bestStreak) || 0;
+    const meteors = Number(summary.meteorsBlasted) || 0;
+    const score = Number(summary.score) || 0;
+    const sec = summary.sectorReached || 1;
+    const loc = isChallenge ? `Void S${sec}` : `Galaxy ${sec}`;
+    if (score >= 7000) {
+      return `Extraordinary command! ${streak}× best streak and ${acc}% accuracy all the way to ${loc}! Starfleet salutes you!`;
+    }
+    if (acc >= 90 && (summary.correctCount || 0) >= 8) {
+      return `Sharpshooter precision at ${acc}% accuracy! You blasted ${meteors} meteors and reached ${loc}. Keep climbing!`;
+    }
+    if (streak >= 10) {
+      return `Unstoppable ${streak}× streak! You held the line cleanly through ${loc} with ${meteors} meteors cleared!`;
+    }
+    if ((summary.correctCount || 0) >= 10) {
+      return `Mission cleared to ${loc} with ${summary.correctCount} correct gates! One more run to push your record higher!`;
+    }
+    return `Good warm-up, pilot! Focus on your multiples and tap meteors early — you'll smash ${loc} on your next launch!`;
+  }
+
+  const cmdCloseBtn = document.getElementById('cmdBannerClose');
+  if (cmdCloseBtn) {
+    cmdCloseBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playTap();
+      hideCommanderLine();
+    });
+  }
+
   function renderHomeBoard() {
     const isUlt = currentShipNum === 10;
     el.hbTitle.textContent = isUlt ? 'Challenge · Unit X' : `Multiples of ${currentShipNum}`;
@@ -2026,6 +2125,15 @@
 
     // Rotate to bay with laser jail briefly shut, then retract laser jail & revive full vibrant color!
     if (engine.previewUnlockReveal) engine.previewUnlockReveal(shipNum);
+    showCommanderLine({
+      eyebrow: shipNum === 10 ? '★ APEX AUTHORIZATION ★' : '★ PILOT QUALIFICATION ★',
+      message:
+        shipNum === 10
+          ? 'Impressive flying! You are now qualified to pilot Omega-X in Challenge Mode!'
+          : `Well done, pilot! You are now qualified to pilot ${_shipUnlockLabel(shipNum)}!`,
+      durationMs: 4800,
+      pos: 'unlock',
+    });
     setTimeout(() => {
       audio.playTierUp();
       if (engine.releaseUnlockReveal) engine.releaseUnlockReveal(shipNum);
@@ -2075,7 +2183,20 @@
     }
     audio.startHangarBgm();
     const playingUnlocks = checkAndPlayUnlockCelebrations();
-    if (!playingUnlocks) flushPendingHangarDrops();
+    if (!playingUnlocks) {
+      flushPendingHangarDrops();
+      if (animateGate && verifiedStudentId) {
+        const who = verifiedStudentName || verifiedStudentId;
+        setTimeout(() => {
+          showCommanderLine({
+            eyebrow: '★ WELCOME ABOARD ★',
+            message: `Welcome back, ${who}! Ready to report for your next mission?`,
+            durationMs: 4600,
+            pos: 'top',
+          });
+        }, 900);
+      }
+    }
   }
 
   function handleSwitchPilot() {
@@ -2139,6 +2260,15 @@
         window.__starwarpHintTimer = setTimeout(() => el.controlHint.classList.add('fade-out'), 5000);
       }
       engine.startGame(urlStep, activeGameMode, Boolean(useCustomAppearance));
+      showCommanderLine({
+        eyebrow: activeGameMode === 'challenge' ? '★ CHALLENGE BRIEFING ★' : `★ MISSION OBJECTIVE · MULTIPLES OF ${checkNum} ★`,
+        message:
+          activeGameMode === 'challenge'
+            ? 'Unstable Void sectors ahead! Stay sharp, blast meteors, and clear every multiple wave!'
+            : `Follow the wormholes with multiples of ${checkNum} and explore as far as you could!`,
+        durationMs: 4200,
+        pos: 'top',
+      });
     };
 
     if (!skipTakeoff && engine.mode === 'hangar' && el.hangarScreen.classList.contains('active')) {
@@ -2355,6 +2485,14 @@
     el.goStreak.textContent = `${summary.bestStreak}×`;
     el.goAccuracy.textContent = `${summary.accuracy}%`;
     el.goSector.textContent = isChallenge ? `Void S${summary.sectorReached || 1}` : `Galaxy ${summary.sectorReached || 1}`;
+    const goCmdBox = document.getElementById('goCommanderBox');
+    const goCmdImg = document.getElementById('goCmdImg');
+    const goCmdText = document.getElementById('goCmdText');
+    if (goCmdBox && goCmdImg && goCmdText) {
+      goCmdImg.src = getCommanderPortraitUrl();
+      goCmdText.textContent = buildCommanderDebrief(summary, isChallenge);
+      goCmdBox.style.display = 'flex';
+    }
     el.syncStatusPill.className = 'sync-pill';
     el.syncStatusPill.textContent = 'Saving score...';
     el.gameOverModal.classList.add('active');
@@ -3111,6 +3249,7 @@
       currentShipNum = 11;
       engine.setShip(11);
       engine.setHangarOverview(false);
+      if (engine.setCustomLabMode) engine.setCustomLabMode(true);
       if (engine.setCustomEquipped) engine.setCustomEquipped(inv.getSnapshot());
       syncCustomBayLocks();
       renderColorBar();
@@ -3120,12 +3259,82 @@
     }
 
     function closeCustomLab() {
+      if (engine.setCustomLabMode) engine.setCustomLabMode(false);
       if (el.hangarScreen) el.hangarScreen.classList.remove('custom-lab-open');
       if (cEl.modal) cEl.modal.classList.remove('active');
       updateLaunchControls();
       updateSelectedShipPb();
       updateShipCardRecords();
     }
+
+    // Hand-gesture orbit (touch drag / mouse drag), 2-finger pinch zoom, wheel zoom & reset button on Left 2/3 showcase
+    (function wireCustomOrbitGestures() {
+      const zone = document.getElementById('customOrbitZone');
+      const resetBtn = document.getElementById('customResetViewBtn');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          audio.unlock();
+          audio.playTap();
+          if (engine.adjustCustomLabView) engine.adjustCustomLabView({ reset: true });
+        });
+      }
+      if (!zone) return;
+      const pointers = new Map();
+      let lastPinchDist = null;
+      const isUiBtn = (target) => Boolean(target && target.closest && target.closest('button, .custom-lab-stats, .custom-orbit-hint'));
+
+      zone.addEventListener('pointerdown', (ev) => {
+        if (isUiBtn(ev.target)) return;
+        pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (zone.setPointerCapture) {
+          try { zone.setPointerCapture(ev.pointerId); } catch (e) {}
+        }
+        if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        }
+      });
+
+      zone.addEventListener('pointermove', (ev) => {
+        if (!pointers.has(ev.pointerId)) return;
+        const prev = pointers.get(ev.pointerId);
+        const dx = ev.clientX - prev.x;
+        const dy = ev.clientY - prev.y;
+        pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+        if (pointers.size === 1) {
+          if (engine.adjustCustomLabView) {
+            engine.adjustCustomLabView({ dYaw: dx * 0.009, dPitch: dy * 0.0065 });
+          }
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          if (lastPinchDist !== null && engine.adjustCustomLabView) {
+            engine.adjustCustomLabView({ dZoom: (lastPinchDist - dist) * 0.018 });
+          }
+          lastPinchDist = dist;
+        }
+      });
+
+      const endPtr = (ev) => {
+        pointers.delete(ev.pointerId);
+        if (pointers.size < 2) lastPinchDist = null;
+      };
+      zone.addEventListener('pointerup', endPtr);
+      zone.addEventListener('pointercancel', endPtr);
+      zone.addEventListener('pointerleave', endPtr);
+
+      zone.addEventListener(
+        'wheel',
+        (ev) => {
+          if (!engine.adjustCustomLabView) return;
+          ev.preventDefault();
+          engine.adjustCustomLabView({ dZoom: ev.deltaY * 0.006 });
+        },
+        { passive: false }
+      );
+    })();
 
     function openDailyDropModal(drop) {
       if (!drop || !cEl.dropModal) return;
@@ -3371,15 +3580,27 @@
             aura: null,
           };
         }
+        applyHouseUiVars(verifiedHouseTheme);
         engine.setHouseColor(verifiedHouseTheme);
         engine.setMode('hangar');
         showScreen('hangar');
+        selectShip(11);
         const slotParam = params.get('slot');
         if (slotParam) {
           const btn = document.querySelector(`.custom-slot-tab[data-slot="${slotParam}"]`);
           if (btn) btn.click();
         }
-        if (window.__openCustomLab) window.__openCustomLab();
+        if (params.get('demo_no_lab') !== '1' && window.__openCustomLab) {
+          window.__openCustomLab();
+        }
+        if (params.get('demo_cmd') === '1') {
+          showCommanderLine({
+            eyebrow: '★ WELCOME ABOARD ★',
+            message: 'Welcome back, Pilot Demo! Ready to report for your next mission?',
+            durationMs: 25000,
+            pos: 'top',
+          });
+        }
       } catch (err) {
         console.error('demo_custom_lab error:', err);
       }

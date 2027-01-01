@@ -21,7 +21,7 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2304081a'/%3E%3Cpath d='M32 8l7 20 17 4-17 4-7 20-7-20-17-4 17-4z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fbbf24'/%3E%3C/svg%3E"
   />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=32.0" />
+  <link rel="stylesheet" href="./styles.css?v=33.0" />
 </head>
 <body>
   <!-- PHONE PORTRAIT ROTATE PROMPT (only visible on narrow portrait mobile phones) -->
@@ -107,7 +107,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Galaxy Run · Year 26–27 · v32.0</div>
+        <div class="subtitle">Galaxy Run · Year 26–27 · v33.0</div>
       </div>
       <div class="top-actions interactive">
         <button id="openBoardBtnLogin" class="btn" type="button">Full Board</button>
@@ -151,7 +151,7 @@
     <header class="top-bar">
       <div class="brand">
         <h1>STARSHIP MULTIPLY</h1>
-        <div class="subtitle">Hall of Armor · v32.0</div>
+        <div class="subtitle">Hall of Armor · v33.0</div>
       </div>
 
       <div class="pilot-profile-bar interactive" aria-label="Pilot Profile">
@@ -354,6 +354,16 @@
         <div class="mr-kpi sky">
           <div id="goSector" class="val">G1</div>
           <div class="lbl">GALAXY REACHED</div>
+        </div>
+      </div>
+
+      <div id="goCommanderBox" class="cmd-debrief-box" style="display:none;">
+        <div class="cmd-debrief-portrait">
+          <img id="goCmdImg" src="./assets/commander-m-blue.png" alt="Space Commander M" />
+        </div>
+        <div class="cmd-debrief-body">
+          <div class="cmd-debrief-tag">★ SPACE COMMANDER M</div>
+          <p id="goCmdText" class="cmd-debrief-text">Outstanding flight, pilot!</p>
         </div>
       </div>
 
@@ -616,22 +626,31 @@
     </div>
   </div>
 
-  <!-- CUSTOM BAY: LIVE 3D ASSEMBLY LAB (bottom drawer so giant 3D Bay 11 ship rotates cleanly above!) -->
+  <!-- CUSTOM BAY: ZOOMED-IN SPLIT 3D ASSEMBLY STUDIO (Left 2/3 Live Orbit Ship, Right 1/3 Parts/Paint Panel) -->
   <div id="customBayModal" class="custom-lab-backdrop" role="dialog" aria-modal="true" aria-label="Custom Bay Assembly Lab">
-    <div class="custom-lab-top">
-      <div class="custom-lab-title">
-        <span class="mr-eyebrow">★ CUSTOM BAY · 88 PARTS ★</span>
-        <h2>SHIP ASSEMBLY LAB</h2>
+    <div id="customOrbitZone" class="custom-orbit-zone" aria-label="Drag to rotate spacecraft, pinch to zoom">
+      <div class="custom-lab-top">
+        <div class="custom-lab-title">
+          <span class="mr-eyebrow">★ CUSTOM BAY · 88 PARTS ★</span>
+          <h2>SHIP ASSEMBLY LAB</h2>
+        </div>
+        <div class="custom-lab-stats">
+          <span id="customOwnedBadge" class="custom-stat-pill">4 / 88 PARTS</span>
+          <span id="customDustBadge" class="custom-stat-pill dust">✦ 0 DUST</span>
+          <button id="customTestDropBtn" class="btn btn-amber btn-sm" type="button" style="display:none;">TEST CRATE</button>
+        </div>
       </div>
-      <div class="custom-lab-stats">
-        <span id="customOwnedBadge" class="custom-stat-pill">4 / 88 PARTS</span>
-        <span id="customDustBadge" class="custom-stat-pill dust">✦ 0 DUST</span>
-        <button id="customTestDropBtn" class="btn btn-amber btn-sm" type="button" style="display:none;">TEST CRATE</button>
-        <button id="customCloseBtn" class="btn btn-icon" type="button" aria-label="Close Lab">✕</button>
+      <div class="custom-orbit-hint">
+        <span>👆 Drag to rotate · Pinch to zoom</span>
+        <button id="customResetViewBtn" class="btn btn-icon custom-reset-btn" type="button" aria-label="Reset camera angle" title="Reset View">↺</button>
       </div>
     </div>
 
     <div class="custom-lab-drawer">
+      <div class="custom-drawer-head">
+        <span class="custom-drawer-label">HANGAR CUSTOMIZE</span>
+        <button id="customCloseBtn" class="btn btn-icon" type="button" aria-label="Close Lab">✕</button>
+      </div>
       <div class="custom-slot-tabs" role="tablist" aria-label="Ship Part Slot">
         <button class="custom-slot-tab active" type="button" data-slot="hull">HULL</button>
         <button class="custom-slot-tab" type="button" data-slot="wings">WINGS</button>
@@ -647,7 +666,7 @@
       </div>
       <div id="customPartsGrid" class="custom-parts-grid"></div>
       <div class="custom-lab-footer">
-        <span id="customHintText" class="custom-hint-text">Tap any owned part or paint swatch to preview LIVE on Bay C!</span>
+        <span id="customHintText" class="custom-hint-text">Tap a part or swatch to preview live!</span>
         <button id="customEquipFlyBtn" class="btn btn-primary" type="button">SAVE &amp; FLY CUSTOM ▶</button>
       </div>
     </div>
@@ -726,14 +745,30 @@
     </div>
   </div>
 
-  <script src="./lib/three.min.js?v=32.0"></script>
-  <script src="./config.js?v=32.0"></script>
-  <script src="./audio.js?v=32.0"></script>
-  <script src="./sheet.js?v=32.0"></script>
-  <script src="./ships.js?v=32.0"></script>
-  <script src="./custom-parts.js?v=32.0"></script>
-  <script src="./multiplayer.js?v=32.0"></script>
-  <script src="./game.js?v=32.0"></script>
-  <script src="./app.js?v=32.0"></script>
+  <!-- v33.0: SPACE COMMANDER M HOLOGRAPHIC COMMS BANNER -->
+  <div id="commanderBanner" class="cmd-comms-banner" role="status" aria-live="polite" style="display:none;">
+    <div class="cmd-comms-card">
+      <div class="cmd-comms-portrait">
+        <img id="cmdBannerImg" src="./assets/commander-m-blue.png" alt="Space Commander M" />
+        <span class="cmd-comms-live">LIVE</span>
+      </div>
+      <div class="cmd-comms-body">
+        <div class="cmd-comms-eyebrow" id="cmdBannerEyebrow">★ STARFLEET TRANSMISSION ★</div>
+        <div class="cmd-comms-name">SPACE COMMANDER M</div>
+        <p class="cmd-comms-msg" id="cmdBannerMsg">Welcome back, pilot!</p>
+      </div>
+      <button id="cmdBannerClose" class="btn btn-icon cmd-comms-close" type="button" aria-label="Dismiss transmission">✕</button>
+    </div>
+  </div>
+
+  <script src="./lib/three.min.js?v=33.0"></script>
+  <script src="./config.js?v=33.0"></script>
+  <script src="./audio.js?v=33.0"></script>
+  <script src="./sheet.js?v=33.0"></script>
+  <script src="./ships.js?v=33.0"></script>
+  <script src="./custom-parts.js?v=33.0"></script>
+  <script src="./multiplayer.js?v=33.0"></script>
+  <script src="./game.js?v=33.0"></script>
+  <script src="./app.js?v=33.0"></script>
 </body>
 </html>

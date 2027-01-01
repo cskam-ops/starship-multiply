@@ -844,6 +844,12 @@
       this.hangarCamYaw = 0;
       this.hangarTargetYaw = 0;
       this.hangarOverview = true;
+      this.customLabMode = false;
+      this.customLabYaw = 2.48;
+      this.customLabPitch = 0.24;
+      this.customLabZoom = 6.2;
+      this.customLabDimPlane = null;
+      this.customStudioLight = null;
       this.challengeLocked = true;
       this.gameMode = 'classic'; // 'classic' | 'challenge'
       this.challengeA = 2;
@@ -3511,6 +3517,41 @@
       this.hangarOverview = Boolean(isOverview);
     }
 
+    setCustomLabMode(enabled) {
+      this.customLabMode = Boolean(enabled);
+      if (this.customLabMode) {
+        const b11 = this.armoryBayMap && this.armoryBayMap[11];
+        if (b11) {
+          this.selectedShipNum = 11;
+          this.hangarOverview = false;
+          this.hangarTargetYaw = b11.yaw;
+        }
+        // Start at a heroic 3/4 front-top angle showing hull, wings, cockpit, and side thruster lines!
+        this.customLabYaw = 2.48;
+        this.customLabPitch = 0.24;
+        this.customLabZoom = 7.8;
+      }
+    }
+
+    adjustCustomLabView(opts) {
+      if (!opts) return;
+      if (opts.reset) {
+        this.customLabYaw = 2.48;
+        this.customLabPitch = 0.24;
+        this.customLabZoom = 7.8;
+        return;
+      }
+      if (Number.isFinite(opts.dYaw)) {
+        this.customLabYaw += opts.dYaw;
+      }
+      if (Number.isFinite(opts.dPitch)) {
+        this.customLabPitch = Math.max(-0.75, Math.min(0.85, this.customLabPitch + opts.dPitch));
+      }
+      if (Number.isFinite(opts.dZoom)) {
+        this.customLabZoom = Math.max(4.6, Math.min(11.4, this.customLabZoom + opts.dZoom));
+      }
+    }
+
     /**
      * Play cinematic Hall of Armor takeoff sequence:
      * Ship turns straight toward camera, rises slightly, ignites full thrusters,
@@ -5225,6 +5266,76 @@
       const aspect = this.camera.aspect || 1.3;
       if (this.mode === 'hangar') {
         const isNarrow = aspect < 1.05;
+        const b11 = this.armoryBayMap && this.armoryBayMap[11];
+        if (this.customLabMode && b11 && b11.shipHolder) {
+          this.hangarCamYaw += (b11.yaw - this.hangarCamYaw) * Math.min(1, dt * 7);
+          const shipWorld = new THREE.Vector3();
+          b11.shipHolder.getWorldPosition(shipWorld);
+
+          // Local forward of Bay C points from bay straight toward hangar center (0,0,0)
+          const toCenter = new THREE.Vector3(-Math.sin(b11.yaw), 0, Math.cos(b11.yaw)).normalize();
+          const rightVec = new THREE.Vector3(toCenter.z, 0, -toCenter.x).normalize();
+
+          const dist = Math.max(4.6, Math.min(11.4, this.customLabZoom || 7.8));
+          const targetFov = isNarrow ? 54 : 44;
+          const vRad = (targetFov * Math.PI) / 180;
+          const halfW = Math.tan(vRad * 0.5) * aspect * dist;
+          // Shift camera & lookAt right on landscape so Bay C ship sits dead-center of LEFT 2/3!
+          const shiftRight = isNarrow ? 0 : halfW * 0.34;
+          const shiftUp = isNarrow ? -0.65 : 0.08;
+
+          const targetPos = shipWorld
+            .clone()
+            .addScaledVector(toCenter, dist)
+            .addScaledVector(rightVec, shiftRight)
+            .add(new THREE.Vector3(0, 0.72 + shiftUp, 0));
+          const lookTarget = shipWorld
+            .clone()
+            .addScaledVector(rightVec, shiftRight)
+            .add(new THREE.Vector3(0, shiftUp * 0.65, 0));
+
+          this.camera.position.lerp(targetPos, Math.min(1, dt * 7.5));
+          this.camera.lookAt(lookTarget);
+          this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 7.5);
+          this.camera.updateProjectionMatrix();
+
+          // Dark studio backdrop placed just behind the custom ship -> dims hangar walls & neighbors cleanly!
+          if (!this.customLabDimPlane) {
+            this.customLabDimPlane = new THREE.Mesh(
+              new THREE.PlaneGeometry(36, 24),
+              new THREE.MeshBasicMaterial({
+                color: 0x02050f,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                side: THREE.DoubleSide,
+              })
+            );
+            this.scene.add(this.customLabDimPlane);
+          }
+          const camDir = new THREE.Vector3().subVectors(shipWorld, this.camera.position).normalize();
+          this.customLabDimPlane.position.copy(shipWorld).addScaledVector(camDir, 3.6);
+          this.customLabDimPlane.lookAt(this.camera.position);
+          this.customLabDimPlane.visible = true;
+          this.customLabDimPlane.material.opacity += (0.82 - this.customLabDimPlane.material.opacity) * Math.min(1, dt * 6);
+
+          if (!this.customStudioLight) {
+            this.customStudioLight = new THREE.PointLight(0xffffff, 0, 26);
+            this.scene.add(this.customStudioLight);
+          }
+          this.customStudioLight.position.copy(this.camera.position).add(new THREE.Vector3(0, 1.4, 0));
+          this.customStudioLight.intensity += (0.85 - this.customStudioLight.intensity) * Math.min(1, dt * 6);
+          return;
+        }
+
+        if (this.customLabDimPlane && this.customLabDimPlane.visible) {
+          this.customLabDimPlane.material.opacity += (0 - this.customLabDimPlane.material.opacity) * Math.min(1, dt * 8);
+          if (this.customLabDimPlane.material.opacity < 0.02) this.customLabDimPlane.visible = false;
+        }
+        if (this.customStudioLight && this.customStudioLight.intensity > 0.01) {
+          this.customStudioLight.intensity *= Math.max(0, 1 - dt * 8);
+        }
+
         // On Login overview screen, gently pan across the glowing semi-circular Iron Man Hall of Armor!
         const desiredYaw = this.hangarOverview
           ? Math.sin(this.elapsed * 0.22) * 0.56
@@ -5254,6 +5365,8 @@
         this.camera.updateProjectionMatrix();
         return;
       }
+      if (this.customLabDimPlane) this.customLabDimPlane.visible = false;
+      if (this.customStudioLight) this.customStudioLight.intensity = 0;
 
       const isNarrow = aspect < 1.05;
       const isTeacherMacro = this.mpActive && this.mpRole === 'teacher' && !(this.intro && this.intro.active);
@@ -5473,15 +5586,26 @@
               : Math.sin(this.elapsed * (isActive ? 2.6 : 1.7) + b.slotIdx * 0.9) * (isActive ? 0.16 : 0.08);
             const targetY = b.baseY + (isActive && !b.locked ? 0.28 : 0) + hover;
             const targetZ = b.locked ? b.baseZ - 0.52 : b.baseZ;
-            b.shipHolder.position.y += (targetY - b.shipHolder.position.y) * Math.min(1, dt * 6);
-            b.shipHolder.position.z += (targetZ - b.shipHolder.position.z) * Math.min(1, dt * 6);
-            if (b.locked) {
-              const targetYaw = 0.52 + Math.sin(this.elapsed * 0.55 + b.slotIdx) * 0.18;
-              b.shipHolder.rotation.y += (targetYaw - b.shipHolder.rotation.y) * Math.min(1, dt * 4);
-              b.shipHolder.rotation.z *= Math.max(0, 1 - dt * 5);
+            if (this.customLabMode && b.shipNum === 11) {
+              const labHover = Math.sin(this.elapsed * 1.45) * 0.045;
+              const labTargetY = b.baseY + 0.16 + labHover;
+              b.shipHolder.position.y += (labTargetY - b.shipHolder.position.y) * Math.min(1, dt * 8);
+              b.shipHolder.position.z += ((b.baseZ + 0.35) - b.shipHolder.position.z) * Math.min(1, dt * 8);
+              b.shipHolder.rotation.y += (this.customLabYaw - b.shipHolder.rotation.y) * Math.min(1, dt * 10);
+              b.shipHolder.rotation.x += (this.customLabPitch - b.shipHolder.rotation.x) * Math.min(1, dt * 10);
+              b.shipHolder.rotation.z *= Math.max(0, 1 - dt * 10);
             } else {
-              b.shipHolder.rotation.y += dt * (isActive ? 0.85 : 0.22);
-              b.shipHolder.rotation.z = Math.sin(this.elapsed * 1.4 + b.slotIdx) * 0.05;
+              b.shipHolder.position.y += (targetY - b.shipHolder.position.y) * Math.min(1, dt * 6);
+              b.shipHolder.position.z += (targetZ - b.shipHolder.position.z) * Math.min(1, dt * 6);
+              if (b.locked) {
+                const targetYaw = 0.52 + Math.sin(this.elapsed * 0.55 + b.slotIdx) * 0.18;
+                b.shipHolder.rotation.y += (targetYaw - b.shipHolder.rotation.y) * Math.min(1, dt * 4);
+                b.shipHolder.rotation.z *= Math.max(0, 1 - dt * 5);
+              } else {
+                b.shipHolder.rotation.y += dt * (isActive ? 0.85 : 0.22);
+                b.shipHolder.rotation.x += (0.14 - b.shipHolder.rotation.x) * Math.min(1, dt * 6);
+                b.shipHolder.rotation.z = Math.sin(this.elapsed * 1.4 + b.slotIdx) * 0.05;
+              }
             }
             const targetScale = b.baseScale * (b.locked ? 0.85 : isActive ? 1.12 : 0.96);
             b.shipHolder.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), Math.min(1, dt * 6));
