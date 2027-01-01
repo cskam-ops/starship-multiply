@@ -60,9 +60,9 @@
     { id: 'wings_e3', slot: 'wings', rarity: 'epic', name: 'Valkyrie Tri-Fins' },
     { id: 'wings_e4', slot: 'wings', rarity: 'epic', name: 'Twin-Boom Gunship' },
     { id: 'wings_e5', slot: 'wings', rarity: 'epic', name: 'Solar Flare Arcs' },
-    { id: 'wings_l1', slot: 'wings', rarity: 'legendary', name: 'Seraph Lightwings' },
+    { id: 'wings_l1', slot: 'wings', rarity: 'legendary', name: 'Seraph Energy Wings' },
     { id: 'wings_l2', slot: 'wings', rarity: 'legendary', name: 'Prismatic Crown' },
-    { id: 'wings_l3', slot: 'wings', rarity: 'legendary', name: 'Archangel Astral' },
+    { id: 'wings_l3', slot: 'wings', rarity: 'legendary', name: 'Astral Energy Scythes' },
 
     // ---- ENGINE (22: 8 Common, 6 Rare, 5 Epic, 3 Legendary) ----
     { id: 'engine_c1', slot: 'engine', rarity: 'common', name: 'Single Jet' },
@@ -178,24 +178,33 @@
   }
 
   function resolveSlotPalette(slot, colors, houseTheme) {
-    const basePrimary = (houseTheme && houseTheme.primary) || '#38bdf8';
-    const baseSecondary = (houseTheme && houseTheme.secondary) || '#60a5fa';
-    const baseGlow = (houseTheme && houseTheme.glow) || '#38bdf8';
+    const housePrimary = (houseTheme && houseTheme.primary) || '#38bdf8';
+    const houseGlow = (houseTheme && houseTheme.glow) || '#38bdf8';
+    const hpCol = new THREE.Color(housePrimary);
+    const hgCol = new THREE.Color(houseGlow);
+    // Blend House primary + House glow for metallic secondary accent (avoids off-hue leaks like TEACHER_THEME.accent yellow!)
+    const hAccentCol = hpCol.clone().lerp(hgCol, 0.45);
+    const houseAccent = '#' + hAccentCol.getHexString();
+    const houseSecondary = '#' + hpCol.getHexString();
+    const glowHex = '#' + hgCol.getHexString();
     const c = normalizeColors(colors);
     const pick = c[slot] || c.all || null;
     if (!pick) {
-      return { primary: basePrimary, secondary: baseSecondary, glow: baseGlow, isCustom: false };
+      return {
+        primary: houseSecondary,
+        secondary: houseAccent,
+        accent: houseAccent,
+        glow: glowHex,
+        isCustom: false,
+      };
     }
     const pCol = new THREE.Color(pick);
-    const hsl = {};
-    pCol.getHSL(hsl);
-    // Craft crisp secondary & luminous glow accents harmoniously from any picked hex!
-    const sCol = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 0.95), Math.min(0.86, hsl.l + (hsl.l < 0.25 ? 0.24 : 0.14)));
-    const gCol = new THREE.Color().setHSL(hsl.h, Math.min(1, Math.max(hsl.s, 0.72)), Math.max(0.56, Math.min(0.76, hsl.l + 0.18)));
+    // Strict 2-color system: Self-defined color (primary) + House color (secondary, accent, glow)
     return {
       primary: '#' + pCol.getHexString(),
-      secondary: '#' + sCol.getHexString(),
-      glow: '#' + (hsl.s < 0.14 && hsl.l < 0.22 ? 0x38bdf8 : gCol.getHex()).toString(16).padStart(6, '0'),
+      secondary: houseSecondary,
+      accent: houseAccent,
+      glow: glowHex,
       isCustom: true,
     };
   }
@@ -292,8 +301,9 @@
     return new THREE.MeshPhongMaterial(opts);
   }
   function mMetal(color, useTex) {
+    const cVal = color !== undefined ? color : 0x1e293b;
     const opts = {
-      color: color || 0x1e293b,
+      color: cVal,
       emissive: 0x050814,
       emissiveIntensity: 0.04,
       specular: 0x475569,
@@ -309,7 +319,13 @@
         opts.bumpScale = 0.042;
       }
     }
-    return new THREE.MeshPhongMaterial(opts);
+    const mat = new THREE.MeshPhongMaterial(opts);
+    const hsl = {};
+    mat.color.getHSL(hsl);
+    if (hsl.l < 0.22) {
+      mat.userData = { keepDark: true };
+    }
+    return mat;
   }
   function mGold(useTex) {
     const opts = {
@@ -346,6 +362,153 @@
     });
   }
 
+  // Cached luminous Energy Wing texture (white RGB + smooth feathered alpha streaks, tinted by House glow!)
+  let _energyWingTex = null;
+  function getEnergyWingTexture() {
+    if (_energyWingTex) return _energyWingTex;
+    if (typeof document === 'undefined') return null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 160;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 256, 160);
+
+      // Soft sweeping plasma base membrane fading smoothly from root (x=0) to trailing tips (x=256)
+      const bg = ctx.createLinearGradient(0, 20, 240, 145);
+      bg.addColorStop(0.0, 'rgba(255,255,255,0.92)');
+      bg.addColorStop(0.32, 'rgba(255,255,255,0.52)');
+      bg.addColorStop(0.75, 'rgba(255,255,255,0.16)');
+      bg.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(0, 18);
+      ctx.quadraticCurveTo(130, 2, 254, 48);
+      ctx.quadraticCurveTo(190, 96, 232, 138);
+      ctx.quadraticCurveTo(118, 128, 0, 86);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bright leading-edge energy spine
+      const spine = ctx.createLinearGradient(0, 20, 250, 46);
+      spine.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+      spine.addColorStop(0.55, 'rgba(255,255,255,0.85)');
+      spine.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      ctx.strokeStyle = spine;
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(2, 22);
+      ctx.quadraticCurveTo(126, 4, 248, 46);
+      ctx.stroke();
+
+      // 6 sculpted sweeping plasma feather wisps (transparent outer gaps for sleek energy look)
+      for (let i = 0; i < 6; i++) {
+        const y0 = 28 + i * 10.5;
+        const lenX = 244 - i * 24;
+        const yEnd = 48 + i * 17;
+        const w = 13 - i * 1.15;
+        const fg = ctx.createLinearGradient(0, y0, lenX, yEnd);
+        fg.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+        fg.addColorStop(0.42, 'rgba(255,255,255,0.68)');
+        fg.addColorStop(0.84, 'rgba(255,255,255,0.22)');
+        fg.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = Math.max(3, w);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(2, y0);
+        ctx.quadraticCurveTo(lenX * 0.56, y0 - 8 + i * 3.5, lenX, yEnd);
+        ctx.stroke();
+      }
+
+      // Soft vertical edge feather mask so zero rectangular seams appear
+      ctx.globalCompositeOperation = 'destination-in';
+      const vm = ctx.createLinearGradient(0, 0, 0, 160);
+      vm.addColorStop(0.0, 'rgba(255,255,255,0)');
+      vm.addColorStop(0.1, 'rgba(255,255,255,1)');
+      vm.addColorStop(0.82, 'rgba(255,255,255,0.9)');
+      vm.addColorStop(1.0, 'rgba(255,255,255,0)');
+      ctx.fillStyle = vm;
+      ctx.fillRect(0, 0, 256, 160);
+      ctx.globalCompositeOperation = 'source-over';
+
+      _energyWingTex = new THREE.CanvasTexture(c);
+      _energyWingTex.needsUpdate = true;
+    } catch (e) {
+      _energyWingTex = null;
+    }
+    return _energyWingTex;
+  }
+
+  // Sweeping curved plasma Energy Wing mesh (arched 3D ribbon with tapered tips, strictly House-glow colored!)
+  function addEnergyWingSail(parent, side, x, y, z, width, height, archZ, sweepY, rotX, rotZ, glowHex, opacity) {
+    const segW = 8;
+    const geo = new THREE.PlaneGeometry(width, height, segW, 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      // Normalized 0 at wing root -> 1 at outer tip
+      const u = (px + width * 0.5) / width;
+      const curveBack = Math.pow(u, 1.35) * (archZ || 0.72);
+      const curveUp = Math.sin(u * Math.PI * 0.72) * (sweepY || 0.24);
+      const taper = 1.0 - Math.pow(u, 1.7) * 0.28;
+      pos.setXYZ(i, u * width * side, py * taper + curveUp, curveBack);
+    }
+    geo.computeVertexNormals();
+    const tex = getEnergyWingTexture();
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex || null,
+      color: glowHex,
+      transparent: true,
+      opacity: opacity !== undefined ? opacity : 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(side * x, y, z);
+    mesh.rotation.x = rotX || -0.18;
+    mesh.rotation.z = side * (rotZ || 0.14);
+    parent.add(mesh);
+    return mesh;
+  }
+
+  // Strict 2-color enforcement sweep: preserves ONLY Self-Defined primary, House secondary/accent/glow, and dark frame/glass/white-core!
+  function enforceTwoColorGroup(group, pal, slotMats) {
+    if (!group) return;
+    const pMat = slotMats.pMat;
+    const sMat = slotMats.sMat;
+    const goldMat = slotMats.goldMat;
+    const prismMat = slotMats.prismMat;
+    const glowMat = slotMats.glowMat;
+    const glowColor = new THREE.Color(pal.glow);
+    const secColor = new THREE.Color(pal.secondary);
+    const hsl = {};
+    group.traverse((obj) => {
+      if (!obj || !obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((mat) => {
+        if (!mat || !mat.color) return;
+        const ud = mat.userData || {};
+        if (ud.keepDark || ud.keepGlass || ud.keepWhite) return;
+        if (mat === pMat || mat === sMat || mat === goldMat || mat === prismMat || mat === glowMat) return;
+        if (mat.isMeshBasicMaterial) {
+          mat.color.copy(glowColor);
+          return;
+        }
+        if (mat.isMeshPhongMaterial || mat.isMeshStandardMaterial || mat.isMeshLambertMaterial) {
+          mat.color.getHSL(hsl);
+          if (hsl.l < 0.18) return;
+          mat.color.copy(secColor);
+          if (mat.emissive) mat.emissive.copy(glowColor);
+          if (mat.specular) mat.specular.setHex(0x334155);
+        }
+      });
+    });
+  }
+
   // ---- Shared Aerospace Micro-Builders (Omega-X craftsmanship!) ----
   function addFramedCockpit(parent, y, z, w, h, l, glowMat, trimMat) {
     const g = new THREE.Group();
@@ -358,15 +521,17 @@
     g.add(bezel);
 
     // Deep glossy dark canopy dome
+    const glassMat = new THREE.MeshPhongMaterial({
+      color: 0x090d16,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+      specular: 0xe2e8f0,
+      shininess: 48,
+    });
+    glassMat.userData = { keepGlass: true };
     const glass = new THREE.Mesh(
       new THREE.SphereGeometry(0.44, 16, 12),
-      new THREE.MeshPhongMaterial({
-        color: 0x091322,
-        emissive: 0x0e7490,
-        emissiveIntensity: 0.22,
-        specular: 0x67e8f9,
-        shininess: 46,
-      })
+      glassMat
     );
     glass.scale.set(w, h, l);
     g.add(glass);
@@ -539,9 +704,11 @@
     parent.add(outer);
 
     // Incandescent core cone
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
+    coreMat.userData = { keepWhite: true };
     const core = new THREE.Mesh(
       new THREE.ConeGeometry(radius * 0.48, len * 0.78, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false })
+      coreMat
     );
     core.rotation.x = Math.PI / 2;
     core.position.set(x, y, z + 0.26 + len * 0.35);
@@ -1404,38 +1571,57 @@
           addRailCannon(root, s * 2.75, -0.96, 0.55, 0.1, 2.0, dMat, goldMat, 0xe879f9, 2);
         });
         break;
-      case 'wings_l1': // Seraph Lightwings (GOD-TIER 5-tier golden & prismatic angelic wings!)
+      case 'wings_l1': // Seraph Energy Wings (sleek emitter wing binders + grand curved plasma Energy Wings!)
         addSide((s) => {
-          const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.78, 1.48), goldMat);
-          hinge.position.set(s * 0.94, 0.1, 0.46);
-          root.add(hinge);
-          for (let i = 0; i < 5; i++) {
-            const span = 3.35 - i * 0.38;
-            const y = 0.86 - i * 0.38;
-            const z = 0.08 + i * 0.34;
-            const rz = 0.46 - i * 0.2;
-            const ry = -0.14 - i * 0.09;
-            const isGold = i % 2 === 0;
-            const mm = isGold ? goldMat : prismMat;
-            const sm = isGold ? pMat : dMat;
-            const em = isGold ? goldGlow : cyanGlow;
-            addWingBlade(root, s, 0.88 + span * 0.36, y, z, span, 0.11, 0.68 - i * 0.04, rz, ry, mm, sm, em, dMat);
-            // Luminous angelic feather tip energy blade
-            const tipX = s * (0.88 + span * 0.86);
-            const tipY = y + Math.sin(rz) * span * 0.5;
-            const featherTip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.95, 4), mHolo(isGold ? 0xfde047 : 0x22d3ee, 0.82));
-            featherTip.rotation.z = s * (-Math.PI / 2 + rz);
-            featherTip.scale.set(0.38, 1, 1.45);
-            featherTip.position.set(tipX, tipY, z + 0.18);
-            root.add(featherTip);
-          }
-          // Luminous holographic energy webbing spanning behind feathers
-          const web = new THREE.Mesh(new THREE.PlaneGeometry(2.65, 1.65), mHolo(0xfde047, 0.24));
-          web.position.set(s * 2.05, 0.14, 0.72);
-          web.rotation.y = s * -0.22;
-          root.add(web);
-          // Twin golden wingtip phoenix rail-lances
-          addRailCannon(root, s * 3.16, 1.48, 0.0, 0.13, 2.75, dMat, goldMat, 0xfde047, 3);
+          // Compact sculpted armored root hinge tucked cleanly against hull
+          const rootPod = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 1.56), dMat);
+          rootPod.position.set(s * 0.9, 0.14, 0.28);
+          root.add(rootPod);
+          const rootCap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 1.28), sMat);
+          rootCap.position.set(s * 0.92, 0.44, 0.24);
+          root.add(rootCap);
+
+          // Single sleek swept armored wing binder (no cluttered stacked slabs!)
+          const binder = new THREE.Shape();
+          binder.moveTo(0.8 * s, -0.32);
+          binder.quadraticCurveTo(1.75 * s, -0.45, 2.75 * s, -0.02);
+          binder.lineTo(2.42 * s, 0.34);
+          binder.quadraticCurveTo(1.58 * s, 0.26, 0.8 * s, 0.62);
+          binder.closePath();
+          const bPts = s > 0 ? binder.getPoints(10) : binder.getPoints(10).reverse();
+          const bShape = new THREE.Shape(bPts);
+          const bGeo = new THREE.ExtrudeGeometry(bShape, {
+            depth: 0.11,
+            bevelEnabled: true,
+            bevelThickness: 0.035,
+            bevelSize: 0.035,
+            bevelSegments: 2,
+          });
+          bGeo.rotateX(Math.PI / 2);
+          const bMesh = new THREE.Mesh(bGeo, pMat);
+          bMesh.position.set(0, 0.24, 0.08);
+          bMesh.rotation.z = s * 0.18;
+          root.add(bMesh);
+
+          // Graceful curved upper energy-projector arc sweeping outward like a falcon wing bone
+          const arcCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0.88 * s, 0.36, -0.08),
+            new THREE.Vector3(1.62 * s, 0.82, 0.12),
+            new THREE.Vector3(2.58 * s, 1.02, 0.42),
+            new THREE.Vector3(3.18 * s, 0.86, 0.78),
+          ]);
+          const arcArmor = new THREE.Mesh(new THREE.TubeGeometry(arcCurve, 14, 0.085, 8, false), sMat);
+          root.add(arcArmor);
+          const arcGlow = new THREE.Mesh(new THREE.TubeGeometry(arcCurve, 14, 0.042, 6, false), glowMat);
+          arcGlow.position.y = -0.07;
+          root.add(arcGlow);
+
+          // Grand curved Plasma Energy Wing sails (upper main sweep + lower tucked sub-plume!)
+          addEnergyWingSail(root, s, 0.98, 0.42, 0.18, 3.05, 1.72, 0.86, 0.52, -0.14, 0.24, 0x22d3ee, 0.92);
+          addEnergyWingSail(root, s, 1.06, 0.08, 0.44, 2.35, 1.18, 0.72, 0.14, -0.26, -0.08, 0x22d3ee, 0.62);
+
+          // Sleek integrated wing-root lance cannon
+          addRailCannon(root, s * 1.48, -0.06, -0.52, 0.085, 1.68, dMat, sMat, 0x22d3ee, 2);
         });
         break;
       case 'wings_l2': // Prismatic Crown (GOD-TIER colossal Sovereign Quad X-Wings w/ Energy Membranes!)
@@ -1608,31 +1794,71 @@
           root.add(web);
         });
         break;
-      case 'wings_l3': // Archangel Astral (GOD-TIER 6-feather Astral + Twin Halo Ring Wings!)
+      case 'wings_l3': // Astral Energy Scythes (sleek swept scythe armor + upturned stabilizer + glowing Energy Wing sail!)
         addSide((s) => {
-          const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.98, 1.56), goldMat);
-          pylon.position.set(s * 0.96, 0.08, 0.44);
-          root.add(pylon);
-          for (let i = 0; i < 6; i++) {
-            const span = 3.45 - i * 0.32;
-            const y = 1.02 - i * 0.36;
-            const z = 0.02 + i * 0.28;
-            const rz = 0.48 - i * 0.18;
-            const ry = -0.12 - i * 0.08;
-            const mm = i % 3 === 0 ? goldMat : i % 3 === 1 ? prismMat : pMat;
-            const em = i % 2 === 0 ? goldGlow : cyanGlow;
-            addWingBlade(root, s, 0.9 + span * 0.35, y, z, span, 0.11, 0.62 - i * 0.03, rz, ry, mm, dMat, em, dMat);
-          }
-          const wingHalo = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.055, 8, 28), mHolo(0x22d3ee, 0.8));
-          wingHalo.position.set(s * 2.18, 0.12, 0.56);
-          wingHalo.rotation.y = s * -0.45;
+          // Sculpted wing-root shoulder fairing
+          const rootFairing = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 1.85), dMat);
+          rootFairing.position.set(s * 0.94, 0.04, 0.28);
+          root.add(rootFairing);
+          const shoulderCap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 1.52), sMat);
+          shoulderCap.position.set(s * 0.96, 0.26, 0.24);
+          root.add(shoulderCap);
+
+          // Single sleek beveled crescent-scythe main armor wing (no stacked slabs!)
+          const scythe = new THREE.Shape();
+          scythe.moveTo(0.82 * s, -0.55);
+          scythe.quadraticCurveTo(1.95 * s, -0.35, 3.05 * s, 0.55);
+          scythe.quadraticCurveTo(2.48 * s, 0.85, 1.85 * s, 0.56);
+          scythe.lineTo(0.82 * s, 1.05);
+          scythe.closePath();
+          const scythePts = s > 0 ? scythe.getPoints(10) : scythe.getPoints(10).reverse();
+          const scytheShape = new THREE.Shape(scythePts);
+          const scytheGeo = new THREE.ExtrudeGeometry(scytheShape, {
+            depth: 0.12,
+            bevelEnabled: true,
+            bevelThickness: 0.04,
+            bevelSize: 0.04,
+            bevelSegments: 2,
+          });
+          scytheGeo.rotateX(Math.PI / 2);
+          const scytheMesh = new THREE.Mesh(scytheGeo, pMat);
+          scytheMesh.position.set(0, 0.08, 0.02);
+          root.add(scytheMesh);
+
+          // Leading-edge glowing vein hugging the swept scythe arm
+          const leadCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0.86 * s, 0.08, -0.56),
+            new THREE.Vector3(1.96 * s, 0.12, -0.26),
+            new THREE.Vector3(3.04 * s, 0.18, 0.54),
+          ]);
+          const leadVein = new THREE.Mesh(new THREE.TubeGeometry(leadCurve, 12, 0.055, 6, false), glowMat);
+          root.add(leadVein);
+
+          // Crisp upturned SpaceShipTwo-style wingtip stabilizer blade
+          const tipFin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.08, 0.88), sMat);
+          tipFin.position.set(s * 2.96, 0.52, 0.66);
+          tipFin.rotation.z = s * -0.24;
+          tipFin.rotation.x = -0.22;
+          root.add(tipFin);
+          const tipGlow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.98, 0.1), glowMat);
+          tipGlow.position.set(s * 2.96, 0.54, 0.22);
+          tipGlow.rotation.z = s * -0.24;
+          tipGlow.rotation.x = -0.22;
+          root.add(tipGlow);
+
+          // Dramatic curved crescent Plasma Energy Wing sails fanning gracefully aft!
+          addEnergyWingSail(root, s, 1.08, 0.06, 0.36, 2.75, 1.62, 0.92, 0.32, -0.18, 0.14, 0x22d3ee, 0.86);
+          addEnergyWingSail(root, s, 1.18, -0.12, 0.78, 2.05, 1.05, 0.68, -0.12, -0.34, -0.1, 0x22d3ee, 0.56);
+
+          // Slender tilted astral energy emitter halo ring framing the wing root
+          const wingHalo = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.042, 8, 28), mHolo(0x22d3ee, 0.78));
+          wingHalo.position.set(s * 1.48, 0.18, 0.42);
+          wingHalo.rotation.y = s * -0.58;
+          wingHalo.rotation.x = 0.22;
           root.add(wingHalo);
-          const web = new THREE.Mesh(new THREE.PlaneGeometry(2.85, 1.95), mHolo(0xe879f9, 0.32));
-          web.position.set(s * 2.15, 0.14, 0.68);
-          web.rotation.y = s * -0.22;
-          root.add(web);
-          addRailCannon(root, s * 3.26, 1.62, -0.05, 0.14, 2.95, dMat, goldMat, 0xfde047, 3);
-          addRailCannon(root, s * 2.98, -1.04, 0.72, 0.12, 2.35, dMat, goldMat, 0x22d3ee, 2);
+
+          // Clean integrated forward micro-lance tip
+          addRailCannon(root, s * 1.54, -0.08, -0.62, 0.085, 1.62, dMat, sMat, 0x22d3ee, 2);
         });
         break;
       default: // wings_c1 Straight Fins (upgraded starter wings!)
@@ -2279,9 +2505,9 @@
       short: 'CUSTOM',
       primary: palHull.primary,
       secondary: palHull.secondary,
-      accent: '#cbd5e1',
+      accent: palHull.accent,
       glow: palEngine.glow,
-      cockpit: '#0b1120',
+      cockpit: '#090d16',
     };
 
     const root = new THREE.Group();
@@ -2290,12 +2516,13 @@
     const navLights = [];
 
     const dMat = mMetal(0x0f172a, true);
-    const goldMat = mGold(true);
-    const prismMat = mHull(0xa855f7, 0x22d3ee, 0.04, true);
+    dMat.userData = { keepDark: true };
 
     const makeSlotMats = (pal) => ({
       pMat: mHull(pal.primary, pal.primary, 0.04, true),
       sMat: mHull(pal.secondary, pal.glow, 0.04, true),
+      goldMat: mHull(pal.accent, pal.glow, 0.05, true),
+      prismMat: mHull(pal.secondary, pal.glow, 0.07, true),
       glowMat: mGlow(pal.glow),
     });
     const mh = makeSlotMats(palHull);
@@ -2303,10 +2530,25 @@
     const me = makeSlotMats(palEngine);
     const ma = makeSlotMats(palAura);
 
-    buildHullPart(root, eq.hull, mh.pMat, mh.sMat, dMat, goldMat, mh.glowMat, prismMat, rarityHex);
-    buildWingsPart(root, eq.wings, mw.pMat, mw.sMat, dMat, goldMat, mw.glowMat, prismMat);
-    buildEnginePart(root, flames, spinners, eq.engine, palEngine.glow, goldMat, me.pMat, me.sMat, dMat, prismMat);
-    buildAuraPart(root, spinners, navLights, eq.aura, palAura.glow, goldMat, ma.pMat, ma.sMat, dMat, prismMat);
+    const hullGrp = new THREE.Group();
+    buildHullPart(hullGrp, eq.hull, mh.pMat, mh.sMat, dMat, mh.goldMat, mh.glowMat, mh.prismMat, rarityHex);
+    enforceTwoColorGroup(hullGrp, palHull, mh);
+    root.add(hullGrp);
+
+    const wingsGrp = new THREE.Group();
+    buildWingsPart(wingsGrp, eq.wings, mw.pMat, mw.sMat, dMat, mw.goldMat, mw.glowMat, mw.prismMat);
+    enforceTwoColorGroup(wingsGrp, palWings, mw);
+    root.add(wingsGrp);
+
+    const engineGrp = new THREE.Group();
+    buildEnginePart(engineGrp, flames, spinners, eq.engine, palEngine.glow, me.goldMat, me.pMat, me.sMat, dMat, me.prismMat);
+    enforceTwoColorGroup(engineGrp, palEngine, me);
+    root.add(engineGrp);
+
+    const auraGrp = new THREE.Group();
+    buildAuraPart(auraGrp, spinners, navLights, eq.aura, palAura.glow, ma.goldMat, ma.pMat, ma.sMat, dMat, ma.prismMat);
+    enforceTwoColorGroup(auraGrp, palAura, ma);
+    root.add(auraGrp);
 
     // Safe hex shield bubble matching buildShipMesh contract
     const shield = new THREE.Mesh(
@@ -2345,9 +2587,11 @@
     const pMat = mHull(primary, primary, 0.04, true);
     const sMat = mHull(secondary, glow, 0.04, true);
     const dMat = mMetal(0x0f172a, true);
-    const goldMat = mGold(true);
+    dMat.userData = { keepDark: true };
+    const goldMat = mHull(pal.accent, glow, 0.05, true);
     const glowMat = mGlow(glow);
-    const prismMat = mHull(0xa855f7, 0x22d3ee, 0.04, true);
+    const prismMat = mHull(secondary, glow, 0.07, true);
+    const slotMats = { pMat, sMat, goldMat, prismMat, glowMat };
 
     if (part.slot === 'hull') {
       buildHullPart(root, part.id, pMat, sMat, dMat, goldMat, glowMat, prismMat, rarityHex);
@@ -2371,6 +2615,7 @@
       anchor.position.set(0, 0.0, 0.15);
       root.add(anchor);
     }
+    enforceTwoColorGroup(root, pal, slotMats);
     return { root, part, flames, spinners, navLights };
   }
 

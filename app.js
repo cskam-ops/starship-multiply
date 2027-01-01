@@ -3335,8 +3335,14 @@
         if (el.hangarGate) el.hangarGate.classList.add('open');
         verifiedStudentId = 'TeacherDemo';
         verifiedStudentName = 'Pilot Demo';
-        verifiedHouse = 'Blue';
-        verifiedHouseTheme = sheet && sheet.resolveHouse ? sheet.resolveHouse('Blue') : { primary: '#2563eb', secondary: '#60a5fa', glow: '#38bdf8', label: 'Blue' };
+        const houseParam = params.get('house') || 'Blue';
+        verifiedHouse = houseParam;
+        verifiedHouseTheme =
+          houseParam.toLowerCase() === 'purple' && sheet && sheet.TEACHER_THEME
+            ? sheet.TEACHER_THEME
+            : sheet && sheet.resolveHouse
+            ? sheet.resolveHouse(houseParam)
+            : { primary: '#2563eb', secondary: '#60a5fa', glow: '#38bdf8', label: houseParam };
         verifiedIsTeacher = true;
         customApi.inventory.setUnlockAll(true);
         const wPart = params.get('part');
@@ -3346,6 +3352,24 @@
         const ePart = params.get('engine');
         if (ePart && customApi.PART_MAP[ePart]) {
           customApi.inventory.data.equipped.engine = ePart;
+        }
+        const hPart = params.get('hull');
+        if (hPart && customApi.PART_MAP[hPart]) {
+          customApi.inventory.data.equipped.hull = hPart;
+        }
+        const aPart = params.get('aura');
+        if (aPart && customApi.PART_MAP[aPart]) {
+          customApi.inventory.data.equipped.aura = aPart;
+        }
+        const cParam = params.get('color');
+        if (cParam && customApi.inventory.data && customApi.inventory.data.colors) {
+          customApi.inventory.data.colors = {
+            all: cParam === 'house' ? null : cParam,
+            hull: null,
+            wings: null,
+            engine: null,
+            aura: null,
+          };
         }
         engine.setHouseColor(verifiedHouseTheme);
         engine.setMode('hangar');
