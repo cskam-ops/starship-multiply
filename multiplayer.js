@@ -12,9 +12,9 @@
   const cfg = window.STARWARP_CONFIG || {};
 
   const DEFAULT_STAGES = [
-    { id: 1, code: 'M1', name: 'M1 · Nebula Vanguard', qFrom: 1, qTo: 10, lanes: 6, speedMult: 1.0, aMin: 2, aMax: 9, bMin: 2, bMax: 9, minMeteors: 3, maxMeteors: 5, allowIce: false, allowFire: false },
-    { id: 2, code: 'M2', name: 'M2 · Crystal Gauntlet', qFrom: 11, qTo: 20, lanes: 6, speedMult: 1.1, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 5, maxMeteors: 7, allowIce: true, allowFire: false },
-    { id: 3, code: 'M3', name: 'M3 · Singularity Storm', qFrom: 21, qTo: 30, lanes: 7, speedMult: 1.2, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 5, maxMeteors: 7, allowIce: true, allowFire: true },
+    { id: 1, code: 'M1', name: 'M1 · Nebula Vanguard', qFrom: 1, qTo: 10, lanes: 6, speedMult: 1.0, aMin: 2, aMax: 9, bMin: 2, bMax: 9, minMeteors: 3, maxMeteors: 4, allowIce: false, allowFire: false },
+    { id: 2, code: 'M2', name: 'M2 · Crystal Gauntlet', qFrom: 11, qTo: 20, lanes: 6, speedMult: 0.98, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 3, maxMeteors: 5, allowIce: true, allowFire: false },
+    { id: 3, code: 'M3', name: 'M3 · Singularity Storm', qFrom: 21, qTo: 30, lanes: 7, speedMult: 1.04, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 4, maxMeteors: 5, allowIce: true, allowFire: true },
   ];
 
   const MP_STAGES = Array.isArray(cfg.MP_STAGES) && cfg.MP_STAGES.length === 3 ? cfg.MP_STAGES : DEFAULT_STAGES;
@@ -248,9 +248,11 @@
 
   function scaleMeteorHp(isIce, playerCount) {
     const n = Math.max(1, Number(playerCount) || 1);
-    // v30.0: Reduced Raid boulder HP by 20% from v29.0 (0.85 * 0.80 = 0.68)
-    if (isIce) return Math.max(4, Math.round((6 + n * 1.4) * 0.68));
-    return Math.max(3, Math.round((4 + n * 0.95) * 0.68));
+    // v38.0: Sublinear sqrt scaling so large classes (15–50 players) don't get impossible bullet-sponge rocks!
+    //   Normal: 1p=4, 2p=5, 5p=6, 10p=7, 20p=9, 30p=11, 50p=13
+    //   Ice:    1p=6, 2p=7, 5p=9, 10p=11, 20p=13, 30p=16, 50p=19
+    if (isIce) return Math.max(4, Math.round(4.0 + Math.sqrt(n) * 2.1));
+    return Math.max(3, Math.round(2.6 + Math.sqrt(n) * 1.45));
   }
 
   function buildChoices(base, target, count) {
@@ -283,8 +285,8 @@
       const meteors = [];
 
       if (mode === 'survive') {
-        // Survive Mode v16.1: ALL rocks are blazing indestructible fireballs — even more waves to weave through!
-        const fbCount = st.id === 1 ? randInt(3, 4) : st.id === 2 ? randInt(4, 6) : randInt(5, 7);
+        // Survive Mode v38.0: Trimmed fireball counts slightly in M2/M3 for fair dodging!
+        const fbCount = st.id === 1 ? randInt(3, 4) : st.id === 2 ? randInt(3, 5) : randInt(4, 6);
         const maxUniqueLanes = Math.max(2, st.lanes - 2); // Always keep >= 2 safe lanes open
         const usedLanes = [];
         for (let i = 0; i < fbCount; i++) {
@@ -305,7 +307,7 @@
             laneSpan: 1,
             kind: 'fireball',
             indestructible: true,
-            depth: 8 + i * 9 + Math.random() * 4,
+            depth: Math.min(20, i * 4 + Math.random() * 2.5),
           });
         }
         list.push({
@@ -321,10 +323,10 @@
           meteors,
         });
       } else {
-        // Co-operate Mode v16.1: EVEN MORE giant tougher 2-lane boulders + flanking fireballs in M3!
+        // Raids Mode v38.0: Balanced 2-lane boulders (M1: 3–4, M2: 3–5, M3: 4–5) + 1 flanking fireball in M3!
         const fireballLanes = new Set();
         if (st.allowFire) {
-          const fbCount = Math.random() < 0.55 ? 2 : 1;
+          const fbCount = 1;
           const edges = [0, st.lanes - 1].sort(() => Math.random() - 0.5);
           for (let f = 0; f < fbCount; f++) {
             const fbLane = edges[f];
@@ -335,7 +337,7 @@
               laneSpan: 1,
               kind: 'fireball',
               indestructible: true,
-              depth: 20 + f * 16 + Math.random() * 8,
+              depth: 6 + f * 10 + Math.random() * 4,
             });
           }
         }
@@ -345,8 +347,7 @@
         for (let l = 0; l <= st.lanes - 2; l++) {
           if (!fireballLanes.has(l) && !fireballLanes.has(l + 1)) pairStarts.push(l);
         }
-        // v30.0: +20% Raid meteor quantity (M1: 4-6 -> 5-7, M2/M3: 5-7 -> 6-8)
-        const boulderCount = st.id === 1 ? randInt(5, 7) : st.id === 2 ? randInt(6, 8) : randInt(6, 8);
+        const boulderCount = st.id === 1 ? randInt(3, 4) : st.id === 2 ? randInt(3, 5) : randInt(4, 5);
         const chosenPairs = [];
         // Always bias the first boulder near the correct lane for exciting teamwork!
         const guardPairs = pairStarts.filter((p) => p === correctLane || p + 1 === correctLane);
@@ -365,6 +366,8 @@
         }
         // v29.0: C1 = 100% normal meteors; C2 = mix of normal & ice crystal; C3 = mostly ice crystal
         const iceChance = st.id === 1 ? 0 : st.id === 2 ? 0.5 : 0.75;
+        const maxDepthSpan = 32;
+        const stepDepth = chosenPairs.length > 1 ? maxDepthSpan / (chosenPairs.length - 1) : 0;
         chosenPairs.forEach((ln, i) => {
           const isIce =
             st.id === 1
@@ -378,7 +381,7 @@
             laneSpan: 2,
             kind: isIce ? 'ice' : 'normal',
             indestructible: false,
-            depth: 5 + i * 11 + Math.random() * 4,
+            depth: Number((i * stepDepth + Math.random() * 2.5).toFixed(1)),
           });
         });
 

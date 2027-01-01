@@ -22,9 +22,9 @@ window.STARWARP_CONFIG = {
   FIREBASE_DB_URL: 'https://starship-multiply-default-rtdb.asia-southeast1.firebasedatabase.app',
   MP_MAX_PLAYERS: 50,
   MP_STAGES: [
-    { id: 1, code: 'M1', name: 'M1 · Nebula Vanguard', qFrom: 1, qTo: 10, lanes: 6, speedMult: 1.0, aMin: 2, aMax: 9, bMin: 2, bMax: 9, minMeteors: 3, maxMeteors: 5, allowIce: false, allowFire: false },
-    { id: 2, code: 'M2', name: 'M2 · Crystal Gauntlet', qFrom: 11, qTo: 20, lanes: 6, speedMult: 1.1, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 5, maxMeteors: 7, allowIce: true, allowFire: false },
-    { id: 3, code: 'M3', name: 'M3 · Singularity Storm', qFrom: 21, qTo: 30, lanes: 7, speedMult: 1.2, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 5, maxMeteors: 7, allowIce: true, allowFire: true },
+    { id: 1, code: 'M1', name: 'M1 · Nebula Vanguard', qFrom: 1, qTo: 10, lanes: 6, speedMult: 1.0, aMin: 2, aMax: 9, bMin: 2, bMax: 9, minMeteors: 3, maxMeteors: 4, allowIce: false, allowFire: false },
+    { id: 2, code: 'M2', name: 'M2 · Crystal Gauntlet', qFrom: 11, qTo: 20, lanes: 6, speedMult: 0.98, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 3, maxMeteors: 5, allowIce: true, allowFire: false },
+    { id: 3, code: 'M3', name: 'M3 · Singularity Storm', qFrom: 21, qTo: 30, lanes: 7, speedMult: 1.04, aMin: 6, aMax: 9, bMin: 2, bMax: 12, minMeteors: 4, maxMeteors: 5, allowIce: true, allowFire: true },
   ],
   GATE_SPAWN_Z: -118,
   LOCAL_STORAGE_KEYS: {

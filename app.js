@@ -1943,7 +1943,9 @@
         'pointerdown',
         () => {
           if (step === 'steer_left' && engine && engine.mode === 'playing') {
+            if (engine.setTutorialPaused) engine.setTutorialPaused(false);
             clearSpotlight();
+            hideCommanderLine();
             saveStep('steer_right');
             setTimeout(() => {
               if (step !== 'steer_right' || !engine || engine.mode !== 'playing') return;
@@ -1958,7 +1960,7 @@
                 '★ STEP 4 · STEER RIGHT ★',
                 'bottom'
               );
-            }, 260);
+            }, 340);
           }
         },
         true
@@ -1969,7 +1971,9 @@
         'pointerdown',
         () => {
           if (step === 'steer_right' && engine && engine.mode === 'playing') {
+            if (engine.setTutorialPaused) engine.setTutorialPaused(false);
             clearSpotlight();
+            hideCommanderLine();
             saveStep('wormhole');
             watchForWormhole();
           }
@@ -1978,29 +1982,69 @@
       );
     }
 
-    // Capture tap during 'wormhole' or 'shoot' step to unpause & continue cleanly!
+    function advanceOpenTutorialStep(fireOnShoot) {
+      if (!engine || engine.mode !== 'playing') return false;
+      if (step === 'wormhole') {
+        clearSpotlight();
+        hideCommanderLine();
+        saveStep('shoot');
+        watchForMeteor();
+        return true;
+      }
+      if (step === 'shoot') {
+        clearSpotlight();
+        hideCommanderLine();
+        saveStep('encourage');
+        if (engine.setTutorialPaused) engine.setTutorialPaused(false);
+        if (fireOnShoot && engine.fireLaser) {
+          engine.fireLaser();
+        }
+        return true;
+      }
+      return false;
+    }
+
+    // Allow tapping ANYWHERE outside the Commander card / Skip button during 'wormhole' or 'shoot' so kids never get stuck!
     document.addEventListener(
       'pointerdown',
       (ev) => {
         if (!engine || engine.mode !== 'playing') return;
         const tgt = ev.target;
-        if (tgt && tgt.closest && tgt.closest('.cmd-comms-card, .tut-dim-pane')) return;
+        if (tgt && tgt.closest && tgt.closest('.cmd-comms-card')) return;
         if (step === 'wormhole') {
           if (tgt && tgt.closest && tgt.closest('button')) return;
-          clearSpotlight();
-          saveStep('shoot');
-          watchForMeteor();
+          advanceOpenTutorialStep(false);
           return;
         }
         if (step === 'shoot') {
           if (tgt && tgt.closest && tgt.closest('button')) return;
-          clearSpotlight();
-          saveStep('encourage');
-          if (engine.fireLaser) engine.fireLaser();
+          ev.stopPropagation();
+          advanceOpenTutorialStep(true);
         }
       },
       true
     );
+
+    window.addEventListener('keydown', (ev) => {
+      if (!engine || engine.mode !== 'playing') return;
+      if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
+        if (step === 'steer_left' && leftBtnEl) {
+          leftBtnEl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        }
+      } else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') {
+        if (step === 'steer_right' && rightBtnEl) {
+          rightBtnEl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        }
+      } else if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') {
+        if (step === 'wormhole') {
+          ev.preventDefault();
+          advanceOpenTutorialStep(false);
+        } else if (step === 'shoot') {
+          ev.preventDefault();
+          advanceOpenTutorialStep(true);
+        }
+      }
+    });
 
     function watchForIntroEnd() {
       if (pollTimer) clearInterval(pollTimer);
@@ -2021,67 +2065,90 @@
             'bottom'
           );
         }
-      }, 180);
+      }, 150);
     }
 
     function watchForWormhole() {
       if (pollTimer) clearInterval(pollTimer);
-      let waited = 0;
       pollTimer = setInterval(() => {
-        if (step !== 'wormhole' || !engine || engine.mode !== 'playing') return;
-        waited += 180;
-        const info = engine.getActiveWaveInfo ? engine.getActiveWaveInfo() : null;
-        if ((info && info.z >= -52) || waited >= 2400) {
+        if (step !== 'wormhole' || !engine || engine.mode !== 'playing') {
           clearInterval(pollTimer);
           pollTimer = null;
-          const b = (info && info.base) || 2;
-          const s = (info && info.step) || 1;
-          const ans = (info && info.target) || b * s;
+          return;
+        }
+        const info = engine.getActiveWaveInfo ? engine.getActiveWaveInfo() : null;
+        if (info && info.step >= 2) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          saveStep('shoot');
+          watchForMeteor();
+          return;
+        }
+        if (info && info.z >= -60 && info.z <= -10) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          const b = info.base || 2;
+          const s = info.step || 1;
+          const ans = info.target || b * s;
           if (engine.setTutorialPaused) engine.setTutorialPaused(true);
           showStepSpotlight(
             () => {
               const pr = engine.getCorrectPortalScreenRect ? engine.getCorrectPortalScreenRect() : null;
               return pr || {
-                left: window.innerWidth * 0.32,
-                right: window.innerWidth * 0.68,
-                top: window.innerHeight * 0.24,
-                bottom: window.innerHeight * 0.56,
+                left: window.innerWidth * 0.42,
+                right: window.innerWidth * 0.58,
+                top: window.innerHeight * 0.28,
+                bottom: window.innerHeight * 0.52,
               };
             },
-            12,
-            `Look! ${b} × ${s} = ${ans}! Aim for this glowing wormhole — tap it to continue!`,
-            '★ STEP 5 · MATCH WORMHOLE ★',
+            8,
+            `Look! ${b} × ${s} = ${ans}! Fly through the ${ans} wormhole — tap anywhere to continue!`,
+            '★ STEP 5 · ENTER WORMHOLE ★',
             'bottom'
           );
         }
-      }, 180);
+      }, 100);
     }
 
     function watchForMeteor() {
       if (pollTimer) clearInterval(pollTimer);
-      let waited = 0;
       pollTimer = setInterval(() => {
-        if (step !== 'shoot' || !engine || engine.mode !== 'playing') return;
-        waited += 200;
-        const count = engine.getActiveMeteorCount ? engine.getActiveMeteorCount() : 0;
-        if (count > 0 || waited >= 2200) {
+        if (step !== 'shoot' || !engine || engine.mode !== 'playing') {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          return;
+        }
+        const info = engine.getActiveWaveInfo ? engine.getActiveWaveInfo() : null;
+        if (info && info.step >= 3) {
+          // Player already moved past Wave 2 — advance cleanly with banner hidden!
+          clearInterval(pollTimer);
+          pollTimer = null;
+          hideCommanderLine();
+          saveStep('encourage');
+          return;
+        }
+        const mr = engine.getFirstMeteorScreenRect ? engine.getFirstMeteorScreenRect() : null;
+        if (mr) {
           clearInterval(pollTimer);
           pollTimer = null;
           if (engine.setTutorialPaused) engine.setTutorialPaused(true);
           showStepSpotlight(
-            () => ({
-              left: window.innerWidth * 0.24,
-              right: window.innerWidth * 0.76,
-              top: window.innerHeight * 0.24,
-              bottom: window.innerHeight * 0.62,
-            }),
-            0,
-            'Meteor ahead! Tap the open screen to FIRE your laser and blast it!',
+            () => {
+              const r = engine.getFirstMeteorScreenRect ? engine.getFirstMeteorScreenRect() : null;
+              return r || {
+                left: window.innerWidth * 0.40,
+                right: window.innerWidth * 0.60,
+                top: window.innerHeight * 0.34,
+                bottom: window.innerHeight * 0.62,
+              };
+            },
+            14,
+            'Meteor ahead! Tap anywhere to FIRE your laser and blast it!',
             '★ STEP 6 · LASER FIRE ★',
             'bottom'
           );
         }
-      }, 200);
+      }, 100);
     }
 
     function enterHangarCheck(forceDemo) {
@@ -2203,6 +2270,10 @@
     }
 
     function onGameOver(summary) {
+      if (step && step !== 'done' && step !== 'wait_skin' && step !== 'equip_bay') {
+        clearSpotlight();
+        hideCommanderLine();
+      }
       if (step === 'encourage' || (step === 'shoot' && summary && summary.correctCount > 0)) {
         saveStep('wait_skin');
       }
@@ -2775,8 +2846,9 @@
         clearTimeout(window.__starwarpHintTimer);
         window.__starwarpHintTimer = setTimeout(() => el.controlHint.classList.add('fade-out'), 5000);
       }
-      engine.startGame(urlStep, activeGameMode, Boolean(useCustomAppearance));
-      if (TUT.getStep() === 'launch') {
+      const isTutLaunch = TUT.getStep() === 'launch' && activeGameMode === 'classic';
+      engine.startGame(urlStep, activeGameMode, Boolean(useCustomAppearance), isTutLaunch);
+      if (isTutLaunch) {
         TUT.onMissionLaunched();
       } else {
         showCommanderLine({
@@ -3470,7 +3542,7 @@
     };
 
     el.canvas.addEventListener('pointerdown', (e) => {
-      if (engine.mode !== 'playing') return;
+      if (engine.mode !== 'playing' || engine.tutorialPaused) return;
       audio.unlock();
       startX = e.clientX;
       startY = e.clientY;
@@ -3478,13 +3550,13 @@
       engine.fireLaser();
       if (!fireInterval) {
         fireInterval = setInterval(() => {
-          if (engine.mode === 'playing' && !didSwipe) engine.fireLaser();
+          if (engine.mode === 'playing' && !engine.tutorialPaused && !didSwipe) engine.fireLaser();
         }, 185);
       }
     });
 
     el.canvas.addEventListener('pointermove', (e) => {
-      if (engine.mode !== 'playing' || startX === null) return;
+      if (engine.mode !== 'playing' || engine.tutorialPaused || startX === null) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
       if (!didSwipe && Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)) {
@@ -3499,7 +3571,7 @@
     });
 
     window.addEventListener('keydown', (e) => {
-      if (engine.mode !== 'playing') return;
+      if (engine.mode !== 'playing' || engine.tutorialPaused) return;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault();
         audio.unlock();

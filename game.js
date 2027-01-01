@@ -3519,11 +3519,44 @@
 
     setTutorialPaused(paused) {
       this.tutorialPaused = Boolean(paused);
+      if (this.tutorialPaused) this.muzzleFlash = 0;
     }
 
     getActiveMeteorCount() {
       if (!this.meteors) return 0;
-      return this.meteors.filter((m) => m && m.active).length;
+      return this.meteors.filter(
+        (m) => m && m.group && !m.isBulletproof && m.group.position.z < -8 && m.group.position.z > -98
+      ).length;
+    }
+
+    getFirstMeteorScreenRect() {
+      if (!this.meteors || !this.camera) return null;
+      let best = null;
+      let bestScore = Infinity;
+      for (const m of this.meteors) {
+        if (!m || !m.group || m.isBulletproof) continue;
+        const z = m.group.position.z;
+        if (z > -12 || z < -62) continue;
+        const sameLaneBonus = m.lane === this.lane ? 0 : 120;
+        const score = sameLaneBonus + Math.abs(z + 40);
+        if (score < bestScore) {
+          bestScore = score;
+          best = m;
+        }
+      }
+      if (!best) return null;
+      this.camera.updateMatrixWorld();
+      const wp = new THREE.Vector3();
+      best.group.getWorldPosition(wp);
+      wp.project(this.camera);
+      if (wp.z < -1 || wp.z > 1) return null;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const sx = (wp.x * 0.5 + 0.5) * vw;
+      const sy = (-wp.y * 0.5 + 0.5) * vh;
+      const dist = Math.max(12, Math.abs(best.group.position.z - this.camera.position.z));
+      const half = Math.max(44, Math.min(82, (2350 / dist) * (vw / 1024)));
+      return { left: sx - half, right: sx + half, top: sy - half, bottom: sy + half };
     }
 
     isIntroActive() {
@@ -3554,14 +3587,17 @@
       if (!this.activeWave || !this.activeWave.portals || !this.camera) return null;
       const p = this.activeWave.portals[this.activeWave.correctLane];
       if (!p || !p.group) return null;
+      this.camera.updateMatrixWorld();
       const wp = new THREE.Vector3();
       p.group.getWorldPosition(wp);
       wp.project(this.camera);
+      if (wp.z < -1 || wp.z > 1) return null;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const sx = (wp.x * 0.5 + 0.5) * vw;
       const sy = (-wp.y * 0.5 + 0.5) * vh;
-      const half = Math.max(58, Math.min(92, vw * 0.082));
+      const dist = Math.max(12, Math.abs(this.activeWave.holder.position.z - this.camera.position.z));
+      const half = Math.max(28, Math.min(68, (2200 / dist) * (vw / 1024)));
       return { left: sx - half, right: sx + half, top: sy - half, bottom: sy + half };
     }
 
@@ -4267,6 +4303,7 @@
     }
 
     stopMultiplayerGame() {
+      this.tutorialRun = false;
       const wasDrone = Boolean(this.mpIsDrone);
       this._clearMpPeers();
       this.mpActive = false;
@@ -4290,8 +4327,9 @@
       if (this.cb.onMpNameTags) this.cb.onMpNameTags([]);
     }
 
-    startGame(startStepOverride, gameMode, useCustomAppearance) {
+    startGame(startStepOverride, gameMode, useCustomAppearance, tutorialRun) {
       this.stopMultiplayerGame();
+      this.tutorialRun = Boolean(tutorialRun);
       this.gameMode = gameMode === 'challenge' ? 'challenge' : 'classic';
       this.useCustomAppearance = Boolean(useCustomAppearance);
       // Always pilot Omega-X (10) in Challenge Mode unless player chose their own Custom Ship (11)!
@@ -4366,7 +4404,7 @@
     }
 
     moveLane(dir) {
-      if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
+      if (this.mode !== 'playing' || (this.intro && this.intro.active) || this.tutorialPaused) return;
       if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated)) return;
       if (this.mpActive && this.mpIsDrone && this.droneFreezeTimer > 0) return;
       const maxIdx = this.laneCount - 1;
@@ -4382,7 +4420,7 @@
     }
 
     fireLaser() {
-      if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
+      if (this.mode !== 'playing' || (this.intro && this.intro.active) || this.tutorialPaused) return;
       if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated)) return;
       if (this.mpActive && this.mpIsDrone && this.droneFreezeTimer > 0) return;
       const now = performance.now();
@@ -4516,6 +4554,62 @@
       const laneXs = this._getLaneXs();
       const numLanes = laneXs.length;
       const isChallenge = this.gameMode === 'challenge';
+
+      // v38.0: Deterministic invisible Multiple-of-2 Tutorial Run (Waves 1–10)
+      if (this.tutorialRun && !isChallenge && this.step <= 10) {
+        if (this.step === 1) {
+          // Wave 1: Zero meteors so the wormhole lesson is crystal clear!
+          return;
+        }
+        if (this.step === 2) {
+          // Wave 2: 1 guaranteed 1-HP meteor directly in the player's current lane!
+          const tLane = Math.max(0, Math.min(numLanes - 1, this.lane));
+          const m = this._createMeteorMesh(1, false);
+          m.group.position.set(laneXs[tLane], 0.35, -58);
+          this.meteorGroup.add(m.group);
+          this.meteors.push({
+            ...m,
+            lane: tLane,
+            hp: 1,
+            maxHp: 1,
+            speedMult: 1.0,
+            hitFlash: 0,
+            rx: 1.5,
+            ry: 1.2,
+          });
+          return;
+        }
+        // Waves 3–10: Gentle deterministic normal meteors inside the comfort zone
+        const tutPlan = {
+          3: [1],
+          4: [0],
+          5: [2],
+          6: [1],
+          7: [0, 2],
+          8: [1],
+          9: [2, 0],
+          10: [1],
+        };
+        const lanesToSpawn = tutPlan[this.step] || [correctLane];
+        lanesToSpawn.forEach((ln, idx) => {
+          const safeLn = Math.max(0, Math.min(numLanes - 1, ln));
+          const m = this._createMeteorMesh(1, false);
+          m.group.position.set(laneXs[safeLn], 0.35, -76 - idx * 14);
+          this.meteorGroup.add(m.group);
+          this.meteors.push({
+            ...m,
+            lane: safeLn,
+            hp: 1,
+            maxHp: 1,
+            speedMult: 1.0,
+            hitFlash: 0,
+            rx: 1.45,
+            ry: 1.15,
+          });
+        });
+        return;
+      }
+
       let normalCount = 1;
       let bulletproofCount = 0;
       let allowIce = false;
@@ -4555,8 +4649,7 @@
       }
 
       // 1) Spawn Bulletproof Fireball Meteors FIRST so their lanes are strictly reserved.
-      //    Two fireballs MAY coexist in the same lane, while leaving non-fireball lanes open
-      //    for normal/2-HP meteors and safe player dodging!
+      //    Comfort zone: fireballs always spawn far ahead (-96 to -114).
       const fireballLanes = new Set();
       const laneFireCount = new Array(numLanes).fill(0);
       const maxUniqueFireLanes =
@@ -4564,7 +4657,6 @@
       for (let f = 0; f < bulletproofCount; f++) {
         let candidates = [];
         if (fireballLanes.size < maxUniqueFireLanes) {
-          // Prefer spreading fireballs across reserved lanes, occasionally pairing two in one lane
           for (let l = 0; l < numLanes; l++) {
             if (!fireballLanes.has(l)) candidates.push(l);
           }
@@ -4573,7 +4665,6 @@
             if (paired.length > 0) candidates = paired;
           }
         } else {
-          // Max unique fireball lanes reached: coexist a second fireball on one of those lanes!
           candidates = Array.from(fireballLanes).filter((l) => laneFireCount[l] < 2);
           if (candidates.length === 0) candidates = Array.from(fireballLanes);
         }
@@ -4583,7 +4674,7 @@
         laneFireCount[fLane] += 1;
 
         const fm = this._createMeteorMesh(999, true);
-        const fz = -80 - f * 12 - stackIdx * 10;
+        const fz = Math.max(-114, -96 - f * 6 - stackIdx * 6);
         fm.group.position.set(laneXs[fLane], 0.35, fz);
         this.meteorGroup.add(fm.group);
         this.meteors.push({
@@ -4599,27 +4690,26 @@
       }
 
       // 2) Spawn blastable Normal / 2-HP Ice Meteors STRICTLY in lanes WITHOUT fireballs!
+      //    Strict comfort zone: every meteor starts in [-106, -72], never popping up in the player's face!
       const nonFireLanes = [];
       for (let l = 0; l < numLanes; l++) {
         if (!fireballLanes.has(l)) nonFireLanes.push(l);
       }
       if (nonFireLanes.length === 0) {
-        // Defensive safeguard (should never trigger since maxUniqueFireLanes <= numLanes - 1)
         nonFireLanes.push(0);
       }
 
-      const laneNormalCount = new Array(numLanes).fill(0);
+      const zSpan = 32;
+      const zStep = normalCount > 1 ? zSpan / (normalCount - 1) : 0;
       for (let i = 0; i < normalCount; i++) {
         const laneIdx =
           i === 0 && nonFireLanes.includes(correctLane) && Math.random() < 0.55
             ? correctLane
             : nonFireLanes[Math.floor(Math.random() * nonFireLanes.length)];
-        const stackIdx = laneNormalCount[laneIdx];
-        laneNormalCount[laneIdx] += 1;
 
         const hp = allowIce && (i === 0 || Math.random() < 0.4) ? 2 : 1;
         const m = this._createMeteorMesh(hp, false);
-        const mz = -44 - i * 6.5 - stackIdx * 8.0 - Math.random() * 2.5;
+        const mz = Math.max(-108, Math.min(-72, -72 - i * zStep - Math.random() * 2.5));
         m.group.position.set(laneXs[laneIdx], 0.35, mz);
         this.meteorGroup.add(m.group);
         this.meteors.push({
@@ -4639,14 +4729,15 @@
       const laneXs = this._getLaneXs();
       const mpApi = window.STARWARP_MP;
       const list = mpQ && Array.isArray(mpQ.meteors) ? mpQ.meteors : [];
-      const playerCount = Math.max(1, this.mpPeerCount || 1);
+      const playerCount = Math.max(1, this.mpInitialPlayers || this.mpPeerCount || 1);
       const laneSpacing = laneXs.length >= 2 ? Math.abs(laneXs[1] - laneXs[0]) : 3.2;
 
       list.forEach((def, idx) => {
         const laneIdx = Math.max(0, Math.min(laneXs.length - 1, Number(def.lane) || 0));
         if (def.kind === 'fireball') {
           const fm = this._createMeteorMesh(999, true);
-          fm.group.position.set(laneXs[laneIdx], 0.35, -72 - (def.depth || idx * 10));
+          const fz = Math.max(-116, -96 - Math.min(18, (def.depth || idx * 5) * 0.6));
+          fm.group.position.set(laneXs[laneIdx], 0.35, fz);
           this.meteorGroup.add(fm.group);
           this.meteors.push({
             ...fm,
@@ -4673,8 +4764,8 @@
 
         if (isSurviveRock) {
           const m = this._createMeteorMesh(isIce ? 2 : 1, false);
-          m.group.position.set(mx, 0.35, -44 - (def.depth || idx * 8));
-          // Slightly bolder rock rim, NO HP bar because Survive rocks are dodge-only!
+          const sz = Math.max(-108, Math.min(-74, -74 - (def.depth || idx * 6)));
+          m.group.position.set(mx, 0.35, sz);
           if (m.warnRingMat) m.warnRingMat.color.setHex(0xf43f5e);
           this.meteorGroup.add(m.group);
           this.meteors.push({
@@ -4716,7 +4807,8 @@
         hpBar.position.set(0, span === 2 ? 2.45 : 1.95, 0.5);
         hpBar.renderOrder = 14;
         m.group.add(hpBar);
-        m.group.position.set(mx, 0.35, -42 - (def.depth || idx * 8));
+        const mz = Math.max(-108, Math.min(-74, -74 - (def.depth || idx * 8)));
+        m.group.position.set(mx, 0.35, mz);
         this.meteorGroup.add(m.group);
         this.meteors.push({
           ...m,
@@ -4819,9 +4911,23 @@
 
       const laneXs = this._getLaneXs();
       const count = laneXs.length;
+      const TUT_WAVES = {
+        1: { values: [4, 2, 6], correctLane: 1 },
+        2: { values: [6, 4, 8], correctLane: 1 },
+        3: { values: [6, 8, 4], correctLane: 0 },
+        4: { values: [10, 6, 8], correctLane: 2 },
+        5: { values: [8, 10, 12], correctLane: 1 },
+        6: { values: [12, 14, 10], correctLane: 0 },
+        7: { values: [16, 12, 14], correctLane: 2 },
+        8: { values: [14, 16, 18], correctLane: 1 },
+        9: { values: [18, 20, 16], correctLane: 0 },
+        10: { values: [18, 22, 20], correctLane: 2 },
+      };
       const choicePack = mpQ
         ? { values: mpQ.choices, correctLane: mpQ.correctLane }
-        : this._generateChoices(base, target, count);
+        : this.tutorialRun && this.gameMode !== 'challenge' && count === 3 && TUT_WAVES[this.step]
+          ? TUT_WAVES[this.step]
+          : this._generateChoices(base, target, count);
       const { values, correctLane } = choicePack;
 
       const sectorObj = this._getActiveSectorDef(this.sector);
@@ -5283,7 +5389,7 @@
           return;
         }
         this._recalcSpeed();
-        this.waveDelay = 0.45;
+        this.waveDelay = 0.65;
       } else if (chosen && chosen.isCorrect) {
         this.correctCount += 1;
         this.streak += 1;
@@ -5326,7 +5432,7 @@
                   : `Multiple ${target}!`,
             });
           }
-          this.waveDelay = 0.25;
+          this.waveDelay = 0.55;
         }
       } else {
         const msg =
@@ -5357,7 +5463,7 @@
             return;
           }
         }
-        this.waveDelay = 0.55;
+        this.waveDelay = 0.75;
       }
 
       if (this.mpActive && this.mpQuestions && this.mpQuestions[this.step - 1]) {
@@ -7866,13 +7972,13 @@
 
       const isFireball = b.stage >= 3;
       const isMixedC2 = b.stage === 2;
-      const speedMult = isFireball ? 0.82 : isMixedC2 ? 0.72 : 0.75;
+      const speedMult = isFireball ? 0.7 : isMixedC2 ? 0.64 : 0.75;
       const mz = b.enterZ + 3.2;
 
-      // v30.0: ALL Bosses fire random lane volleys every 1.2s so players choose BLAST TOGETHER or DODGE!
-      //  - C1 (6 lanes): 3 random NORMAL meteors w/ Raid-scaled HP
-      //  - C2 (6 lanes): 3 random MIXED (normal + ice crystal) meteors w/ Raid-scaled HP
-      //  - C3 (7 lanes): 4 random bulletproof Fireballs
+      // v38.0: Balanced Boss Barrage volleys for Raid multiplayer:
+      //  - C1 (6 lanes): 2 random NORMAL meteors w/ sqrt-scaled HP
+      //  - C2 (6 lanes): 2 random MIXED (normal + ice crystal) meteors w/ sqrt-scaled HP
+      //  - C3 (7 lanes): 3 random bulletproof Fireballs
       const pool = xs.map((_, idx) => idx);
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -7880,7 +7986,7 @@
         pool[i] = pool[j];
         pool[j] = tmp;
       }
-      const wantCount = isFireball ? 4 : 3;
+      const wantCount = isFireball ? 3 : 2;
       const count = Math.min(wantCount, Math.max(1, xs.length - 2));
       let targetLanes = pool.slice(0, count);
       const sig = targetLanes.slice().sort((a, c) => a - c).join(',');
@@ -8388,7 +8494,7 @@
       if (b.phase === 'barrage') {
         b.barrageTick -= dt;
         if (b.barrageTick <= 0 && b.phaseTimer > 0.3) {
-          b.barrageTick += 1.2; // v30.0: C1/C2 3 random lanes per 1.2s; C3 4 random Fireballs per 1.2s
+          b.barrageTick += b.stage >= 2 ? 1.45 : 1.25; // v38.0: C1 2 rocks/1.25s; C2 2 mixed/1.45s; C3 3 fireballs/1.45s
           this._spawnBossBarrageMeteor();
         }
         if (b.phaseTimer <= 0) {
