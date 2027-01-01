@@ -4864,82 +4864,86 @@ body {
   box-shadow: 0 0 26px var(--house-glow, rgba(56, 189, 248, 0.5));
 }
 
-/* v33.0: Space Commander M Holographic Comms Banner & Mission Report Debrief Card */
+/* v34.0: Large Bottom-Left Space Commander M Portrait + Wide Readable Dialogue Bar */
 .cmd-comms-banner {
   position: fixed;
-  left: 16px;
-  bottom: 22px;
+  left: 134px;
+  right: 134px;
+  bottom: 18px;
   z-index: 120;
   pointer-events: none;
-  max-width: min(500px, calc(100vw - 32px));
-  animation: cmdSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-end;
+  animation: cmdSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cmd-comms-banner.pos-top {
-  bottom: auto;
-  top: 76px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(560px, calc(100vw - 28px));
-  animation: cmdSlideDown 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+.cmd-comms-banner.pos-hangar {
+  left: 20px;
+  right: 20px;
+  bottom: 222px;
 }
 
 .cmd-comms-banner.pos-unlock {
-  bottom: 158px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(560px, calc(100vw - 28px));
-  animation: cmdSlideInCenter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  left: 20px;
+  right: 20px;
+  bottom: 146px;
 }
 
 .cmd-comms-card {
   pointer-events: auto;
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px 10px 10px;
+  gap: 18px;
+  width: 100%;
+  max-width: 960px;
+  min-height: 98px;
+  padding: 12px 18px 12px 176px;
   border-radius: 18px;
   background:
-    radial-gradient(circle at 0% 50%, var(--house-soft, rgba(56, 189, 248, 0.24)), transparent 55%),
-    linear-gradient(155deg, rgba(6, 12, 28, 0.94), rgba(10, 16, 36, 0.96));
-  border: 2px solid var(--house-border, rgba(56, 189, 248, 0.72));
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), 0 0 26px var(--house-glow, rgba(56, 189, 248, 0.32));
+    linear-gradient(100deg, var(--house-soft, rgba(56, 189, 248, 0.22)) 0%, rgba(6, 12, 28, 0.92) 34%, rgba(6, 12, 28, 0.95) 100%);
+  border: 2px solid var(--house-border, rgba(56, 189, 248, 0.78));
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.74), 0 0 28px var(--house-glow, rgba(56, 189, 248, 0.36));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
+/* Large heroic bust portrait breaking cleanly UP above the dialogue bar at bottom-left! */
 .cmd-comms-portrait {
-  position: relative;
-  flex: 0 0 78px;
-  width: 78px;
-  height: 78px;
-  border-radius: 14px;
+  position: absolute;
+  left: 10px;
+  bottom: 0;
+  width: 152px;
+  height: 162px;
+  border-radius: 18px 18px 10px 10px;
   overflow: hidden;
-  border: 2px solid var(--house-bright, #93c5fd);
+  border: 2.5px solid var(--house-bright, #93c5fd);
+  border-bottom: none;
   background: #060b1c;
-  box-shadow: 0 0 14px var(--house-glow, rgba(56, 189, 248, 0.38));
+  box-shadow: 0 -4px 22px rgba(0, 0, 0, 0.55), 0 0 18px var(--house-glow, rgba(56, 189, 248, 0.45));
 }
 
 .cmd-comms-portrait img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 14%;
+  object-position: center top;
   display: block;
 }
 
 .cmd-comms-live {
   position: absolute;
-  left: 4px;
-  bottom: 4px;
-  padding: 1px 5px;
-  border-radius: 5px;
-  font-size: 8px;
+  left: 7px;
+  bottom: 7px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 9px;
   font-weight: 900;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   background: #ef4444;
   color: #fff;
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
 }
 
 .cmd-comms-body {
@@ -4948,65 +4952,67 @@ body {
 }
 
 .cmd-comms-eyebrow {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.14em;
   color: var(--house-bright, #7dd3fc);
 }
 
 .cmd-comms-name {
-  font-size: 13.5px;
+  font-size: 15.5px;
   font-weight: 900;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: #f8fafc;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .cmd-comms-msg {
-  margin: 4px 0 0;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.32;
-  color: #e2e8f0;
+  margin: 5px 0 0;
+  font-size: clamp(16px, 2vw, 19.5px);
+  font-weight: 800;
+  line-height: 1.3;
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
 }
 
 .cmd-comms-close {
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  font-size: 13px;
-  opacity: 0.78;
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+  opacity: 0.82;
 }
 
 .cmd-debrief-box {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   margin: 10px 0 6px;
-  padding: 9px 13px;
-  border-radius: 15px;
+  padding: 10px 15px;
+  border-radius: 16px;
   background:
-    radial-gradient(circle at 0% 50%, var(--house-soft, rgba(56, 189, 248, 0.2)), transparent 58%),
-    rgba(6, 12, 28, 0.86);
-  border: 1.5px solid var(--house-border, rgba(56, 189, 248, 0.58));
+    radial-gradient(circle at 0% 50%, var(--house-soft, rgba(56, 189, 248, 0.22)), transparent 58%),
+    rgba(6, 12, 28, 0.88);
+  border: 2px solid var(--house-border, rgba(56, 189, 248, 0.62));
   text-align: left;
 }
 
 .cmd-debrief-portrait {
-  flex: 0 0 58px;
-  width: 58px;
-  height: 58px;
-  border-radius: 12px;
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  border-radius: 14px;
   overflow: hidden;
-  border: 1.5px solid var(--house-bright, #93c5fd);
+  border: 2px solid var(--house-bright, #93c5fd);
   background: #060b1c;
+  box-shadow: 0 0 14px var(--house-glow, rgba(56, 189, 248, 0.35));
 }
 
 .cmd-debrief-portrait img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 14%;
+  object-position: center top;
   display: block;
 }
 
@@ -5016,31 +5022,42 @@ body {
 }
 
 .cmd-debrief-tag {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.13em;
   color: var(--house-bright, #7dd3fc);
 }
 
 .cmd-debrief-text {
-  margin: 3px 0 0;
-  font-size: 12.5px;
+  margin: 4px 0 0;
+  font-size: 14.5px;
   font-weight: 700;
-  line-height: 1.3;
-  color: #f1f5f9;
+  line-height: 1.32;
+  color: #ffffff;
 }
 
-@keyframes cmdSlideIn {
-  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+@media (max-width: 720px) {
+  .cmd-comms-banner {
+    left: 72px;
+    right: 72px;
+    bottom: 12px;
+  }
+  .cmd-comms-card {
+    min-height: 80px;
+    padding: 9px 12px 9px 118px;
+  }
+  .cmd-comms-portrait {
+    width: 102px;
+    height: 112px;
+  }
+  .cmd-comms-msg {
+    font-size: 14px;
+  }
+}
+
+@keyframes cmdSlideUp {
+  from { opacity: 0; transform: translateY(24px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes cmdSlideInCenter {
-  from { opacity: 0; transform: translate(-50%, 16px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
-@keyframes cmdSlideDown {
-  from { opacity: 0; transform: translate(-50%, -18px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
 /* Non-blocking bottom Unlock Celebration Bar (keeps 3D hangar bay & laser jail reveal 100% visible!) */

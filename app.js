@@ -1006,7 +1006,7 @@
         ? 'Fireball storm incoming! Dodge cleanly and outlast the fleet!'
         : 'Find the alien mother ship and beat it together! Blast the 2-lane rocks!',
       durationMs: 4200,
-      pos: 'top',
+      pos: 'bottom',
     });
     if (mpEl.droneFreezeBanner) mpEl.droneFreezeBanner.style.display = 'none';
   }
@@ -1681,7 +1681,7 @@
         ? String(verifiedHouseTheme.key).toLowerCase()
         : 'blue';
     const valid = ['blue', 'green', 'red', 'yellow', 'purple'].includes(key) ? key : 'blue';
-    return `./assets/commander-m-${valid}.png?v=33.0`;
+    return `./assets/commander-m-${valid}.png?v=34.0`;
   }
 
   function hideCommanderLine() {
@@ -1707,8 +1707,9 @@
     img.src = getCommanderPortraitUrl();
     if (eyebrow) eyebrow.textContent = opts.eyebrow || '★ STARFLEET TRANSMISSION ★';
     msg.textContent = opts.message;
-    banner.className = 'cmd-comms-banner' + (opts.pos === 'top' ? ' pos-top' : opts.pos === 'unlock' ? ' pos-unlock' : '');
-    banner.style.display = 'block';
+    const posCls = opts.pos === 'hangar' ? ' pos-hangar' : opts.pos === 'unlock' ? ' pos-unlock' : '';
+    banner.className = 'cmd-comms-banner' + posCls;
+    banner.style.display = 'flex';
     // Restart entrance animation cleanly
     banner.style.animation = 'none';
     void banner.offsetWidth;
@@ -2192,7 +2193,7 @@
             eyebrow: '★ WELCOME ABOARD ★',
             message: `Welcome back, ${who}! Ready to report for your next mission?`,
             durationMs: 4600,
-            pos: 'top',
+            pos: 'hangar',
           });
         }, 900);
       }
@@ -2267,7 +2268,7 @@
             ? 'Unstable Void sectors ahead! Stay sharp, blast meteors, and clear every multiple wave!'
             : `Follow the wormholes with multiples of ${checkNum} and explore as far as you could!`,
         durationMs: 4200,
-        pos: 'top',
+        pos: 'bottom',
       });
     };
 
@@ -3598,7 +3599,15 @@
             eyebrow: '★ WELCOME ABOARD ★',
             message: 'Welcome back, Pilot Demo! Ready to report for your next mission?',
             durationMs: 25000,
-            pos: 'top',
+            pos: 'hangar',
+          });
+        } else if (params.get('demo_cmd') === 'gameplay') {
+          showScreen('playing');
+          showCommanderLine({
+            eyebrow: '★ MISSION OBJECTIVE · MULTIPLES OF 9 ★',
+            message: 'Follow the wormholes with multiples of 9 and explore as far as you could!',
+            durationMs: 25000,
+            pos: 'bottom',
           });
         }
       } catch (err) {
