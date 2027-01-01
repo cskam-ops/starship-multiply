@@ -431,14 +431,15 @@
     }
     const customBtn = document.getElementById('openCustomLabBtn');
     if (customBtn) {
-      customBtn.classList.remove('locked');
-      customBtn.textContent = 'CUSTOM BAY';
+      customBtn.style.display = 'none';
     }
     if (el.hostMultiplayerBtn) {
       el.hostMultiplayerBtn.style.display = verifiedIsTeacher ? 'inline-flex' : 'none';
+      el.hostMultiplayerBtn.textContent = 'HOST';
     }
     if (el.joinMultiplayerBtn) {
-      el.joinMultiplayerBtn.style.display = verifiedIsTeacher ? 'none' : 'inline-flex';
+      el.joinMultiplayerBtn.style.display = 'inline-flex';
+      el.joinMultiplayerBtn.textContent = verifiedIsTeacher ? 'JOIN' : 'JOIN MULTIPLAYER';
     }
     if (el.launchBtn) {
       el.launchBtn.classList.toggle('btn-custom-mode', onCustomBay);
@@ -564,17 +565,19 @@
   }
 
   function flushPendingHangarDrops() {
-    if (!pendingHangarDrops.length) return;
-    if (!el.hangarScreen || !el.hangarScreen.classList.contains('active')) return;
-    if (ucEl.overlay && ucEl.overlay.classList.contains('active')) return;
-    if (el.gameOverModal && el.gameOverModal.classList.contains('active')) return;
-    if (mpEl.sumModal && mpEl.sumModal.classList.contains('active')) return;
     const dropModalEl = document.getElementById('dailyDropModal');
-    if (dropModalEl && dropModalEl.classList.contains('active')) return;
+    if (dropModalEl && dropModalEl.classList.contains('active')) return true;
+    if (!pendingHangarDrops.length) return false;
+    if (!el.hangarScreen || !el.hangarScreen.classList.contains('active')) return true;
+    if (ucEl.overlay && ucEl.overlay.classList.contains('active')) return true;
+    if (el.gameOverModal && el.gameOverModal.classList.contains('active')) return true;
+    if (mpEl.sumModal && mpEl.sumModal.classList.contains('active')) return true;
     const next = pendingHangarDrops.shift();
     if (next && window.__openDailyDropModal) {
       setTimeout(() => window.__openDailyDropModal(next), 380);
+      return true;
     }
+    return false;
   }
 
   async function maybeQueueRaidProgressDrop(stageCleared) {
@@ -1747,9 +1750,14 @@
 
   function hideCommanderLine() {
     const banner = document.getElementById('commanderBanner');
+    const nextBtn = document.getElementById('cmdBannerNextBtn');
     if (cmdTimer) {
       clearTimeout(cmdTimer);
       cmdTimer = null;
+    }
+    if (nextBtn) {
+      nextBtn.style.display = 'none';
+      nextBtn.onclick = null;
     }
     if (banner) banner.style.display = 'none';
   }
@@ -1762,6 +1770,7 @@
     const nameEl = document.getElementById('cmdBannerName');
     const msg = document.getElementById('cmdBannerMsg');
     const skipBtn = document.getElementById('tutSkipBtn');
+    const nextBtn = document.getElementById('cmdBannerNextBtn');
     const closeBtn = document.getElementById('cmdBannerClose');
     if (!banner || !img || !msg) return;
     if (cmdTimer) {
@@ -1784,6 +1793,21 @@
     banner.className = 'cmd-comms-banner' + posCls;
     banner.style.display = 'flex';
     if (skipBtn) skipBtn.style.display = opts.showSkip ? 'inline-flex' : 'none';
+    if (nextBtn) {
+      if (opts.nextLabel && typeof opts.onNext === 'function') {
+        nextBtn.textContent = opts.nextLabel;
+        nextBtn.style.display = 'inline-flex';
+        nextBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          audio.unlock();
+          audio.playTap();
+          opts.onNext();
+        };
+      } else {
+        nextBtn.style.display = 'none';
+        nextBtn.onclick = null;
+      }
+    }
     if (closeBtn) closeBtn.style.display = opts.sticky ? 'none' : 'inline-flex';
     banner.style.animation = 'none';
     void banner.offsetWidth;
@@ -2151,6 +2175,34 @@
       }, 100);
     }
 
+    function pilotDisplayName() {
+      const n = String(verifiedStudentName || '').trim();
+      if (n) return n;
+      const id = String(verifiedStudentId || '').trim();
+      return id || 'Pilot';
+    }
+
+    function showPick2Step() {
+      saveStep('pick2');
+      const who = pilotDisplayName();
+      showStepSpotlight(
+        () => {
+          const card = document.querySelector('.ship-chip[data-ship="2"]');
+          return card ? card.getBoundingClientRect() : null;
+        },
+        8,
+        `First, ${who}, tap MULTIPLE 2 to choose your starter starship!`,
+        '★ STEP 1 · PICK SHIP ★',
+        'hangar'
+      );
+    }
+
+    function isAnyDropBlocking() {
+      const dm = document.getElementById('dailyDropModal');
+      if (dm && dm.classList.contains('active')) return true;
+      return Array.isArray(pendingHangarDrops) && pendingHangarDrops.length > 0;
+    }
+
     function enterHangarCheck(forceDemo) {
       forcedDemo = Boolean(forceDemo);
       if (verifiedIsTeacher && !forcedDemo) {
@@ -2162,29 +2214,43 @@
         step = 'done';
         return false;
       }
+      // Never pop the tutorial spotlight on top of an unopened Rainbow Wormhole drop crate!
+      if (isAnyDropBlocking()) {
+        step = saved || 'wait_skin';
+        return false;
+      }
       const hasNewSkin =
         customApi && customApi.inventory && customApi.inventory.data &&
         Array.isArray(customApi.inventory.data.owned) &&
         customApi.inventory.data.owned.length > 4;
 
-      if (!saved || saved === 'pick2') {
-        saveStep('pick2');
+      if (!saved || saved === 'welcome') {
+        saveStep('welcome');
+        const who = pilotDisplayName();
         setTimeout(() => {
-          showStepSpotlight(
-            () => {
-              const card = document.querySelector('.ship-chip[data-ship="2"]');
-              return card ? card.getBoundingClientRect() : null;
-            },
-            8,
-            'Welcome, cadet! Tap MULTIPLE 2 to choose your very first starship!',
-            '★ STEP 1 · PICK SHIP ★',
-            'hangar'
-          );
+          if (step !== 'welcome' || isAnyDropBlocking()) return;
+          showCommanderLine({
+            eyebrow: '★ WELCOME ABOARD · MISSION BRIEFING ★',
+            message: `Welcome, ${who}! Your mission is to explore uncharted galaxies, fly through the right multiple wormholes, and stop alien threats. Ready for your first flight?`,
+            sticky: true,
+            showSkip: true,
+            nextLabel: "LET'S GO! ▶",
+            onNext: () => showPick2Step(),
+            pos: 'hangar',
+          });
+        }, 420);
+        return true;
+      }
+      if (saved === 'pick2') {
+        setTimeout(() => {
+          if (step !== 'pick2' || isAnyDropBlocking()) return;
+          showPick2Step();
         }, 420);
         return true;
       }
       if (saved === 'launch') {
         setTimeout(() => {
+          if (step !== 'launch' || isAnyDropBlocking()) return;
           showStepSpotlight(
             () => {
               const b = document.getElementById('launchBtn');
@@ -2201,6 +2267,7 @@
       if ((saved === 'wait_skin' || saved === 'equip_bay') && hasNewSkin) {
         saveStep('equip_bay');
         setTimeout(() => {
+          if (step !== 'equip_bay' || isAnyDropBlocking()) return;
           showStepSpotlight(
             () => {
               const card = document.querySelector('.ship-chip[data-ship="11"]');
@@ -2770,9 +2837,9 @@
     audio.startHangarBgm();
     const playingUnlocks = checkAndPlayUnlockCelebrations();
     if (!playingUnlocks) {
-      flushPendingHangarDrops();
-      const tutActive = TUT.enterHangarCheck(false);
-      if (!tutActive && animateGate && verifiedStudentId) {
+      const hasDrops = flushPendingHangarDrops();
+      const tutActive = hasDrops ? false : TUT.enterHangarCheck(false);
+      if (!hasDrops && !tutActive && animateGate && verifiedStudentId) {
         const who = verifiedStudentName || verifiedStudentId;
         setTimeout(() => {
           showCommanderLine({
@@ -4027,8 +4094,10 @@
     if (cEl.dropCloseBtn) cEl.dropCloseBtn.addEventListener('click', () => {
       audio.playTap();
       if (cEl.dropModal) cEl.dropModal.classList.remove('active');
-      flushPendingHangarDrops();
-      TUT.onDropClaimed();
+      const moreDrops = flushPendingHangarDrops();
+      if (!moreDrops) {
+        TUT.onDropClaimed();
+      }
     });
     if (cEl.dropEquipBtn) {
       cEl.dropEquipBtn.addEventListener('click', async () => {

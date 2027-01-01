@@ -385,18 +385,18 @@ body {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #0284c7, #06b6d4);
-  border-color: rgba(186, 230, 253, 0.65);
-  color: #ffffff;
+  background: var(--house-btn-grad, linear-gradient(135deg, #0284c7, #06b6d4));
+  border-color: var(--house-bright, rgba(186, 230, 253, 0.65));
+  color: var(--house-btn-text, #ffffff);
   font-size: 18px;
   letter-spacing: 0.04em;
-  box-shadow: 0 10px 28px rgba(6, 182, 212, 0.32);
+  box-shadow: 0 10px 28px var(--house-glow, rgba(6, 182, 212, 0.32));
   padding: 14px 30px;
   min-height: 54px;
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #0369a1, #0891b2);
+  background: var(--house-btn-hover, linear-gradient(135deg, #0369a1, #0891b2));
 }
 
 .btn-amber {
@@ -816,13 +816,13 @@ body {
 }
 
 .steer-btn {
-  width: clamp(78px, 13vw, 108px);
-  height: clamp(78px, 13vw, 108px);
-  border-radius: 26px;
-  border: 2px solid rgba(125, 211, 252, 0.38);
-  background: rgba(7, 17, 40, 0.48);
-  color: #e0f2fe;
-  font-size: clamp(30px, 5vw, 42px);
+  width: clamp(104px, 15vw, 148px);
+  height: clamp(128px, 21vh, 180px);
+  border-radius: 30px;
+  border: 2.5px solid var(--house-border, rgba(125, 211, 252, 0.52));
+  background: rgba(7, 17, 40, 0.54);
+  color: var(--house-bright, #e0f2fe);
+  font-size: clamp(40px, 6vw, 56px);
   font-weight: 900;
   display: inline-flex;
   align-items: center;
@@ -830,14 +830,16 @@ body {
   cursor: pointer;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 14px var(--house-soft, rgba(56, 189, 248, 0.16));
   transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
 }
 
 .steer-btn:active,
 .steer-btn.pressed {
-  transform: scale(0.91);
-  background: rgba(14, 165, 233, 0.45);
-  border-color: rgba(224, 242, 254, 0.85);
+  transform: scale(0.92);
+  background: var(--house-soft, rgba(14, 165, 233, 0.45));
+  border-color: var(--house-bright, rgba(224, 242, 254, 0.9));
+  color: #ffffff;
 }
 
 .control-hint {
@@ -1463,8 +1465,8 @@ body {
     min-height: 46px;
   }
   .steer-btn {
-    width: 76px;
-    height: 76px;
+    width: 96px;
+    height: 118px;
   }
 }
 
@@ -2526,27 +2528,27 @@ body {
 
 /* Teacher badge & Host Multiplayer button */
 .teacher-badge-pill {
-  background: linear-gradient(135deg, #0284c7, #7c3aed) !important;
+  background: var(--house-btn-grad, linear-gradient(135deg, #6d28d9, #a855f7)) !important;
   border-color: #fef08a !important;
   color: #fef08a !important;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+  box-shadow: 0 0 12px var(--house-glow, rgba(168, 85, 247, 0.5));
 }
 
 .btn-host {
-  background: linear-gradient(135deg, #0f766e, #0284c7);
-  border-color: rgba(125, 211, 252, 0.78);
-  color: #e0f2fe;
+  background: var(--house-btn-grad, linear-gradient(135deg, #6d28d9, #9333ea));
+  border-color: var(--house-bright, rgba(216, 180, 254, 0.85));
+  color: var(--house-btn-text, #ffffff);
   font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.04em;
   padding: 12px 15px;
   min-height: 54px;
   white-space: nowrap;
-  box-shadow: 0 0 18px rgba(14, 165, 233, 0.35);
+  box-shadow: 0 0 18px var(--house-glow, rgba(168, 85, 247, 0.35));
 }
 
 .btn-host:hover {
-  background: linear-gradient(135deg, #0d9488, #0369a1);
+  background: var(--house-btn-hover, linear-gradient(135deg, #7e22ce, #a855f7));
 }
 
 /* Collapsible Honor Roll toggle so students/teachers can admire the full Iron Man armory */
@@ -2652,20 +2654,20 @@ body {
 }
 
 .btn-join {
-  background: linear-gradient(135deg, #0d9488, #0284c7);
-  border-color: rgba(125, 211, 252, 0.78);
-  color: #e0f2fe;
+  background: var(--house-btn-grad, linear-gradient(135deg, #0d9488, #0284c7));
+  border-color: var(--house-bright, rgba(125, 211, 252, 0.78));
+  color: var(--house-btn-text, #e0f2fe);
   font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.04em;
   padding: 12px 16px;
   min-height: 54px;
   white-space: nowrap;
-  box-shadow: 0 0 16px rgba(13, 148, 136, 0.35);
+  box-shadow: 0 0 16px var(--house-glow, rgba(13, 148, 136, 0.35));
 }
 
 .btn-join:hover {
-  background: linear-gradient(135deg, #0f766e, #0369a1);
+  background: var(--house-btn-hover, linear-gradient(135deg, #0f766e, #0369a1));
 }
 
 .btn-primary.launch-locked {
@@ -4250,13 +4252,34 @@ body {
 
 /* Daily Supply Crate Reveal Modal */
 .daily-drop-card {
-  width: min(460px, 92vw);
+  width: min(490px, 92vw);
   text-align: center;
   background:
-    radial-gradient(circle at 50% 25%, rgba(250, 204, 21, 0.16), transparent 50%),
+    radial-gradient(circle at 50% 25%, var(--house-soft, rgba(250, 204, 21, 0.16)), transparent 52%),
     linear-gradient(165deg, rgba(15, 23, 42, 0.98), rgba(4, 8, 22, 0.99));
-  border: 2px solid rgba(251, 191, 36, 0.65);
-  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.72), 0 0 42px rgba(251, 191, 36, 0.25);
+  border: 2px solid var(--house-bright, rgba(251, 191, 36, 0.65));
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.72), 0 0 42px var(--house-glow, rgba(251, 191, 36, 0.25));
+}
+
+#dropActions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+#dropActions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 14px;
+  font-size: 14px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .drop-crate-stage {
@@ -4378,24 +4401,24 @@ body {
 }
 
 .ship-chip.custom-c {
-  background: linear-gradient(155deg, rgba(12, 74, 110, 0.88), rgba(15, 23, 42, 0.86));
-  border-color: rgba(34, 211, 238, 0.72);
-  box-shadow: 0 0 14px rgba(34, 211, 238, 0.22);
+  background: linear-gradient(155deg, var(--house-deep, rgba(12, 74, 110, 0.88)), rgba(15, 23, 42, 0.92));
+  border-color: var(--house-border, rgba(34, 211, 238, 0.72));
+  box-shadow: 0 0 14px var(--house-glow, rgba(34, 211, 238, 0.22));
 }
 
 .ship-chip.custom-c .num {
-  color: #67e8f9 !important;
-  text-shadow: 0 0 12px rgba(34, 211, 238, 0.85) !important;
+  color: var(--house-bright, #67e8f9) !important;
+  text-shadow: 0 0 12px var(--house-glow, rgba(34, 211, 238, 0.85)) !important;
 }
 
 .ship-chip.custom-c .ship-stars {
-  color: #38bdf8;
+  color: var(--house-bright, #38bdf8);
   font-size: 9px;
 }
 
 .ship-chip.custom-c.selected {
   border-color: #fde047 !important;
-  box-shadow: 0 0 18px rgba(34, 211, 238, 0.5), 0 0 0 2px rgba(253, 224, 71, 0.55) !important;
+  box-shadow: 0 0 18px var(--house-glow, rgba(34, 211, 238, 0.5)), 0 0 0 2px rgba(253, 224, 71, 0.55) !important;
 }
 
 /* v33.0: Theme Save & Fly Custom button + full-height 3-col sidebar grid (defined above) */
@@ -4445,8 +4468,8 @@ body {
   white-space: nowrap;
 }
 .cc-scope-btn.active {
-  background: linear-gradient(135deg, #0284c7, #6366f1);
-  color: #ffffff;
+  background: var(--house-btn-grad, linear-gradient(135deg, #0284c7, #6366f1));
+  color: var(--house-btn-text, #ffffff);
 }
 .cc-swatches {
   display: flex;
@@ -4609,12 +4632,12 @@ body {
   font-size: 11.5px;
   font-weight: 900;
   letter-spacing: 0.08em;
-  background: linear-gradient(135deg, #2563eb, #0284c7);
-  color: #ffffff;
+  background: var(--house-btn-grad, linear-gradient(135deg, #2563eb, #0284c7));
+  color: var(--house-btn-text, #ffffff);
 }
 
 .sc-cta.custom {
-  background: linear-gradient(135deg, #0891b2, #7c3aed);
+  background: var(--house-btn-hover, linear-gradient(135deg, #0891b2, #7c3aed));
 }
 
 .ship-choice-actions {
@@ -4960,6 +4983,24 @@ body {
 
 .tut-skip-btn:active {
   transform: scale(0.95);
+}
+
+.cmd-next-btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  border-radius: 12px;
+  white-space: nowrap;
+  background: var(--house-btn-grad, linear-gradient(135deg, #2563eb, #38bdf8));
+  border: 2px solid var(--house-bright, #bae6fd);
+  color: var(--house-btn-text, #ffffff);
+  box-shadow: 0 0 18px var(--house-glow, rgba(56, 189, 248, 0.45));
+}
+
+.cmd-next-btn:hover {
+  background: var(--house-btn-hover, linear-gradient(135deg, #1d4ed8, #0ea5e9));
 }
 
 /* Classic Spotlight Tutorial Backdrop (4-bar dark frame keeps target hole 100% full color & clickable!) */
