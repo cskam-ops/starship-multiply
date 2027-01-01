@@ -45,20 +45,20 @@
     { id: 'wings_c2', slot: 'wings', rarity: 'common', name: 'Stub Deltas' },
     { id: 'wings_c3', slot: 'wings', rarity: 'common', name: 'Swept Blades' },
     { id: 'wings_c4', slot: 'wings', rarity: 'common', name: 'Twin Tabs' },
-    { id: 'wings_c5', slot: 'wings', rarity: 'common', name: 'Fork Tips' },
+    { id: 'wings_c5', slot: 'wings', rarity: 'common', name: 'Bat-Fork Delta' },
     { id: 'wings_c6', slot: 'wings', rarity: 'common', name: 'Clipped Arrows' },
     { id: 'wings_c7', slot: 'wings', rarity: 'common', name: 'Twin Fins' },
-    { id: 'wings_c8', slot: 'wings', rarity: 'common', name: 'Box Wingtips' },
+    { id: 'wings_c8', slot: 'wings', rarity: 'common', name: 'Valkyrie Twin-Pod' },
     { id: 'wings_r1', slot: 'wings', rarity: 'rare', name: 'Raptor Sweep' },
-    { id: 'wings_r2', slot: 'wings', rarity: 'rare', name: 'Split Canards' },
+    { id: 'wings_r2', slot: 'wings', rarity: 'rare', name: 'Stealth Twin-Intake' },
     { id: 'wings_r3', slot: 'wings', rarity: 'rare', name: 'Armored Gull' },
     { id: 'wings_r4', slot: 'wings', rarity: 'rare', name: 'Forward Scythes' },
-    { id: 'wings_r5', slot: 'wings', rarity: 'rare', name: 'Batwing Sweep' },
-    { id: 'wings_r6', slot: 'wings', rarity: 'rare', name: 'Tri-Blade Fan' },
+    { id: 'wings_r5', slot: 'wings', rarity: 'rare', name: 'SpaceShipTwo Booms' },
+    { id: 'wings_r6', slot: 'wings', rarity: 'rare', name: 'Hammerhead Quad-Jet' },
     { id: 'wings_e1', slot: 'wings', rarity: 'epic', name: 'X-Vanguard Quad' },
     { id: 'wings_e2', slot: 'wings', rarity: 'epic', name: 'Crescent Arc' },
     { id: 'wings_e3', slot: 'wings', rarity: 'epic', name: 'Valkyrie Tri-Fins' },
-    { id: 'wings_e4', slot: 'wings', rarity: 'epic', name: 'Omega-X Prime' },
+    { id: 'wings_e4', slot: 'wings', rarity: 'epic', name: 'Twin-Boom Gunship' },
     { id: 'wings_e5', slot: 'wings', rarity: 'epic', name: 'Solar Flare Arcs' },
     { id: 'wings_l1', slot: 'wings', rarity: 'legendary', name: 'Seraph Lightwings' },
     { id: 'wings_l2', slot: 'wings', rarity: 'legendary', name: 'Prismatic Crown' },
@@ -70,20 +70,20 @@
     { id: 'engine_c3', slot: 'engine', rarity: 'common', name: 'Box Vent' },
     { id: 'engine_c4', slot: 'engine', rarity: 'common', name: 'Wide Exhaust' },
     { id: 'engine_c5', slot: 'engine', rarity: 'common', name: 'Dual Micro' },
-    { id: 'engine_c6', slot: 'engine', rarity: 'common', name: 'Hex Duct' },
+    { id: 'engine_c6', slot: 'engine', rarity: 'common', name: 'Tri-Cowl Main' },
     { id: 'engine_c7', slot: 'engine', rarity: 'common', name: 'Side Thrusters' },
-    { id: 'engine_c8', slot: 'engine', rarity: 'common', name: 'Split Twin' },
+    { id: 'engine_c8', slot: 'engine', rarity: 'common', name: 'Stealth Vent Twin' },
     { id: 'engine_r1', slot: 'engine', rarity: 'rare', name: 'Triple Ion' },
     { id: 'engine_r2', slot: 'engine', rarity: 'rare', name: 'Vector Pods' },
     { id: 'engine_r3', slot: 'engine', rarity: 'rare', name: 'Turbo Ring' },
-    { id: 'engine_r4', slot: 'engine', rarity: 'rare', name: 'Twin Turbine' },
+    { id: 'engine_r4', slot: 'engine', rarity: 'rare', name: 'VTOL Twin-Drum' },
     { id: 'engine_r5', slot: 'engine', rarity: 'rare', name: 'Tri-Ring Array' },
-    { id: 'engine_r6', slot: 'engine', rarity: 'rare', name: 'Pulse Vector' },
+    { id: 'engine_r6', slot: 'engine', rarity: 'rare', name: 'Quad-Pod T-Tail' },
     { id: 'engine_e1', slot: 'engine', rarity: 'epic', name: 'Quad Nova Drive' },
     { id: 'engine_e2', slot: 'engine', rarity: 'epic', name: 'Plasma Tri-Core' },
     { id: 'engine_e3', slot: 'engine', rarity: 'epic', name: 'Chrono Ring Array' },
-    { id: 'engine_e4', slot: 'engine', rarity: 'epic', name: 'Hex Nova Bank' },
-    { id: 'engine_e5', slot: 'engine', rarity: 'epic', name: 'Twin Halo Jets' },
+    { id: 'engine_e4', slot: 'engine', rarity: 'epic', name: 'Twin-Boom Burners' },
+    { id: 'engine_e5', slot: 'engine', rarity: 'epic', name: 'Chrome Tail-Boom' },
     { id: 'engine_l1', slot: 'engine', rarity: 'legendary', name: 'Penta Hyperdrive' },
     { id: 'engine_l2', slot: 'engine', rarity: 'legendary', name: 'Infinity Halo Drive' },
     { id: 'engine_l3', slot: 'engine', rarity: 'legendary', name: 'Supernova Throne' },
@@ -124,10 +124,89 @@
 
   const DEFAULT_EQUIPPED = { hull: 'hull_c1', wings: 'wings_c1', engine: 'engine_c1', aura: 'aura_c1' };
   const STARTER_OWNED = ['hull_c1', 'wings_c1', 'engine_c1', 'aura_c1'];
+  const DEFAULT_COLORS = { all: null, hull: null, wings: null, engine: null, aura: null };
+  const SKIN_COLOR_PALETTE = [
+    { hex: null, label: 'HOUSE' },
+    { hex: '#ef4444', label: 'Crimson' },
+    { hex: '#f97316', label: 'Sunset' },
+    { hex: '#fbbf24', label: 'Gold' },
+    { hex: '#22c55e', label: 'Emerald' },
+    { hex: '#14b8a6', label: 'Teal' },
+    { hex: '#0ea5e9', label: 'Sky' },
+    { hex: '#3b82f6', label: 'Cobalt' },
+    { hex: '#8b5cf6', label: 'Violet' },
+    { hex: '#ec4899', label: 'Magenta' },
+    { hex: '#f1f5f9', label: 'Pearl' },
+    { hex: '#64748b', label: 'Titanium' },
+    { hex: '#1e293b', label: 'Stealth' },
+  ];
 
-  function hashEquipped(eq) {
+  function _cleanHex(val) {
+    if (!val || typeof val !== 'string') return null;
+    const s = val.trim().toLowerCase();
+    return /^#[0-9a-f]{6}$/.test(s) ? s : null;
+  }
+
+  function normalizeColors(raw) {
+    const out = Object.assign({}, DEFAULT_COLORS);
+    if (!raw || typeof raw !== 'object') return out;
+    out.all = _cleanHex(raw.all);
+    SLOTS.forEach((sl) => {
+      out[sl] = _cleanHex(raw[sl]);
+    });
+    return out;
+  }
+
+  function hasAnyCustomColor(colors) {
+    const c = normalizeColors(colors);
+    return Boolean(c.all || c.hull || c.wings || c.engine || c.aura);
+  }
+
+  function snapshotEquipped(eq, colors) {
     const e = eq || DEFAULT_EQUIPPED;
-    return `${e.hull || 'hull_c1'}|${e.wings || 'wings_c1'}|${e.engine || 'engine_c1'}|${e.aura || 'aura_c1'}`;
+    const snap = {
+      hull: e.hull || 'hull_c1',
+      wings: e.wings || 'wings_c1',
+      engine: e.engine || 'engine_c1',
+      aura: e.aura || 'aura_c1',
+    };
+    const norm = normalizeColors(colors || (eq && eq.colors));
+    if (hasAnyCustomColor(norm)) {
+      snap.colors = norm;
+    }
+    return snap;
+  }
+
+  function resolveSlotPalette(slot, colors, houseTheme) {
+    const basePrimary = (houseTheme && houseTheme.primary) || '#38bdf8';
+    const baseSecondary = (houseTheme && houseTheme.secondary) || '#60a5fa';
+    const baseGlow = (houseTheme && houseTheme.glow) || '#38bdf8';
+    const c = normalizeColors(colors);
+    const pick = c[slot] || c.all || null;
+    if (!pick) {
+      return { primary: basePrimary, secondary: baseSecondary, glow: baseGlow, isCustom: false };
+    }
+    const pCol = new THREE.Color(pick);
+    const hsl = {};
+    pCol.getHSL(hsl);
+    // Craft crisp secondary & luminous glow accents harmoniously from any picked hex!
+    const sCol = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 0.95), Math.min(0.86, hsl.l + (hsl.l < 0.25 ? 0.24 : 0.14)));
+    const gCol = new THREE.Color().setHSL(hsl.h, Math.min(1, Math.max(hsl.s, 0.72)), Math.max(0.56, Math.min(0.76, hsl.l + 0.18)));
+    return {
+      primary: '#' + pCol.getHexString(),
+      secondary: '#' + sCol.getHexString(),
+      glow: '#' + (hsl.s < 0.14 && hsl.l < 0.22 ? 0x38bdf8 : gCol.getHex()).toString(16).padStart(6, '0'),
+      isCustom: true,
+    };
+  }
+
+  function hashEquipped(eq, colors) {
+    const e = eq || DEFAULT_EQUIPPED;
+    const c = normalizeColors(colors || (eq && eq.colors));
+    const cKey = hasAnyCustomColor(c)
+      ? `|c:${c.all || '-'},${c.hull || '-'},${c.wings || '-'},${c.engine || '-'},${c.aura || '-'}`
+      : '';
+    return `${e.hull || 'hull_c1'}|${e.wings || 'wings_c1'}|${e.engine || 'engine_c1'}|${e.aura || 'aura_c1'}${cKey}`;
   }
 
   function sanitizeKey(raw) {
@@ -1169,19 +1248,30 @@
           root.add(strut);
         });
         break;
-      case 'wings_c5': // Fork Tips (armored twin-boom fighter)
+      case 'wings_c5': // Bat-Fork Delta (inspired by reference image.png: sweeping anhedral delta + long forward outer prongs!)
         addSide((s) => {
-          addWingBlade(root, s, 1.48, -0.04, 0.34, 2.02, 0.13, 1.24, 0, -0.1, dMat, pMat, glowMat, dMat);
-          const boom = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 2.2), pMat);
-          boom.position.set(s * 2.46, -0.02, 0.05);
-          root.add(boom);
-          const prong = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.0, 6), sMat);
-          prong.rotation.x = -Math.PI / 2;
-          prong.position.set(s * 2.46, -0.02, -1.52);
-          root.add(prong);
-          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.9), glowMat);
-          strip.position.set(s * 2.46, 0.14, -0.05);
-          root.add(strip);
+          // Broad main swept-back delta blade with sleek slight anhedral droop
+          addWingBlade(root, s, 1.88, -0.06, 0.36, 2.75, 0.14, 1.72, -0.09, -0.42, pMat, sMat, glowMat, dMat);
+          // Stepped inner shoulder fairing bridging fuselage to forward prong
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 1.42), sMat);
+          bridge.position.set(s * 1.12, -0.02, -0.04);
+          root.add(bridge);
+          // Iconic long forward-projecting outer prong blade flanking the nose!
+          const prongBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 2.85), pMat);
+          prongBody.position.set(s * 1.68, -0.04, -0.68);
+          prongBody.rotation.y = s * 0.04;
+          root.add(prongBody);
+          const prongTip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.25, 4), sMat);
+          prongTip.rotation.x = -Math.PI / 2;
+          prongTip.scale.set(0.95, 1.0, 0.48);
+          prongTip.position.set(s * 1.74, -0.04, -2.52);
+          root.add(prongTip);
+          const outerEdge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 2.35), glowMat);
+          outerEdge.position.set(s * 1.84, 0.06, -0.68);
+          root.add(outerEdge);
+          const aftLip = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.1, 0.18), dMat);
+          aftLip.position.set(s * 1.86, -0.14, 1.02);
+          root.add(aftLip);
         });
         break;
       case 'wings_r1': // Raptor Sweep (stealth twin-edge blade!)
@@ -1192,19 +1282,37 @@
           addTailFin(root, s, 2.45, 0.38, 1.0, 0.68, 0.92, -0.3, sMat, glowMat);
         });
         break;
-      case 'wings_r2': // Split Canards (aggressive multi-wing!)
+      case 'wings_r2': // Stealth Twin-Intake (inspired by reference image_3.png: dual glowing round intake pods + outboard teardrops + canted twin fins!)
         addSide((s) => {
-          addWingBlade(root, s, 1.72, -0.04, 0.54, 2.48, 0.13, 1.32, 0, -0.26, pMat, sMat, glowMat, dMat);
-          addWingBlade(root, s, 1.18, 0.08, -1.25, 1.48, 0.1, 0.56, 0.06, -0.38, sMat, dMat, cyanGlow, null);
-          const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.84, 1.12), dMat);
-          winglet.position.set(s * 2.86, 0.24, 0.82);
-          winglet.rotation.z = s * -0.18;
-          root.add(winglet);
-          const wGlow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.14), glowMat);
-          wGlow.position.set(s * 2.86, 0.26, 0.28);
-          wGlow.rotation.z = s * -0.18;
-          root.add(wGlow);
-          addRailCannon(root, s * 2.88, -0.12, 0.42, 0.11, 1.95, dMat, sMat, 0x22d3ee, 2);
+          // Broad stealth shoulder intake housing
+          const intakeBox = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.34, 1.42), dMat);
+          intakeBox.position.set(s * 1.24, 0.02, -0.32);
+          root.add(intakeBox);
+          // Two signature glowing round intake vents per side!
+          [-0.22, 0.22].forEach((ox) => {
+            const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.1, 14), sMat);
+            bezel.rotation.x = Math.PI / 2;
+            bezel.position.set(s * (1.24 + ox), 0.02, -1.04);
+            root.add(bezel);
+            const vent = new THREE.Mesh(new THREE.CircleGeometry(0.115, 14), cyanGlow);
+            vent.position.set(s * (1.24 + ox), 0.02, -1.1);
+            vent.rotation.y = Math.PI;
+            root.add(vent);
+          });
+          // Outboard teardrop side pod flanking intake
+          const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.85, 12), pMat);
+          pod.rotation.x = Math.PI / 2;
+          pod.scale.set(0.88, 1, 1.0);
+          pod.position.set(s * 2.02, 0.0, -0.22);
+          root.add(pod);
+          const podCone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 12), sMat);
+          podCone.rotation.x = -Math.PI / 2;
+          podCone.scale.set(0.88, 1, 1.0);
+          podCone.position.set(s * 2.02, 0.0, -1.5);
+          root.add(podCone);
+          // Swept rear wing + tall canted stealth vertical fin
+          addWingBlade(root, s, 1.98, 0.04, 0.92, 2.25, 0.11, 0.92, 0.08, -0.26, pMat, dMat, glowMat, dMat);
+          addTailFin(root, s, 1.06, 0.62, 1.02, 0.66, 1.18, -0.18, pMat, cyanGlow);
         });
         break;
       case 'wings_r3': // Armored Gull (bent heavy assault wings!)
@@ -1375,52 +1483,109 @@
           addTailFin(root, s, 2.38, 0.38, 0.72, 0.56, 0.76, -0.12, dMat, glowMat);
         });
         break;
-      case 'wings_c8': // Box Wingtips (heavy escort wing!)
+      case 'wings_c8': // Valkyrie Twin-Pod (inspired by reference image_2.png: stepped gull wings + downward winglets + twin gun pods!)
         addSide((s) => {
-          addWingBlade(root, s, 1.52, -0.04, 0.34, 2.15, 0.14, 1.24, 0, -0.12, pMat, sMat, glowMat, dMat);
-          const pod = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 1.72), dMat);
-          pod.position.set(s * 2.56, -0.02, 0.24);
-          root.add(pod);
-          const glow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.12), glowMat);
-          glow.position.set(s * 2.56, -0.02, -0.64);
-          root.add(glow);
-        });
-        break;
-      case 'wings_r5': // Batwing Sweep (razor scalloped wing!)
-        addSide((s) => {
-          addWingBlade(root, s, 1.56, 0.06, 0.18, 2.25, 0.13, 1.12, 0.14, -0.32, dMat, pMat, magGlow, dMat);
-          addWingBlade(root, s, 2.48, -0.08, 0.62, 1.65, 0.12, 0.92, -0.22, -0.52, pMat, sMat, cyanGlow, dMat);
-          addRailCannon(root, s * 3.05, -0.2, 0.78, 0.11, 2.05, dMat, sMat, 0xe879f9, 2);
-          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.1, 4), sMat);
-          claw.rotation.x = -Math.PI / 2;
-          claw.position.set(s * 2.05, 0.12, -0.55);
-          root.add(claw);
-        });
-        break;
-      case 'wings_r6': // Tri-Blade Fan (three swept armor blades!)
-        addSide((s) => {
-          [
-            { y: 0.36, z: 0.18, sp: 2.55, rz: 0.26, ry: -0.28 },
-            { y: 0.0, z: 0.44, sp: 2.28, rz: 0.0, ry: -0.36 },
-            { y: -0.34, z: 0.7, sp: 1.98, rz: -0.24, ry: -0.42 },
-          ].forEach((cfg, idx) => {
-            addWingBlade(root, s, 0.9 + cfg.sp * 0.34, cfg.y, cfg.z, cfg.sp, 0.11, 0.74, cfg.rz, cfg.ry, idx === 1 ? sMat : pMat, dMat, idx === 0 ? cyanGlow : glowMat, dMat);
+          // Inner cranked shoulder wing + stepped outer gull plate
+          addWingBlade(root, s, 1.44, 0.08, 0.28, 1.56, 0.14, 1.28, 0.1, -0.22, pMat, sMat, glowMat, dMat);
+          addWingBlade(root, s, 2.46, 0.02, 0.44, 1.22, 0.12, 0.96, -0.14, -0.1, sMat, dMat, glowMat, dMat);
+          // Aggressive downward-canted outer bladelet
+          const downTip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.92), dMat);
+          downTip.position.set(s * 2.98, -0.32, 0.56);
+          downTip.rotation.z = s * 0.34;
+          root.add(downTip);
+          // Forward wing-mounted twin-barrel gun pod
+          const gunPod = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 1.42), dMat);
+          gunPod.position.set(s * 1.92, -0.16, -0.18);
+          root.add(gunPod);
+          [-0.12, 0.12].forEach((bx) => {
+            addRailCannon(root, s * (1.92 + bx), -0.18, -1.02, 0.065, 1.05, dMat, sMat, 0x38bdf8, 1);
           });
-          const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 1.15), dMat);
-          hinge.position.set(s * 0.92, 0.02, 0.5);
-          root.add(hinge);
         });
         break;
-      case 'wings_e4': // Omega-X Prime (ultimate reinforced X-Wing!)
+      case 'wings_r5': // SpaceShipTwo Booms (inspired by reference image_5.png: sweeping chrome delta + tall upturned twin tail booms!)
         addSide((s) => {
-          const brace = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.72, 1.38), goldMat);
-          brace.position.set(s * 0.94, 0.04, 0.58);
-          root.add(brace);
-          addWingBlade(root, s, 1.98, 0.8, 0.26, 3.22, 0.15, 1.6, 0.38, -0.26, pMat, goldMat, cyanGlow, dMat);
-          addWingBlade(root, s, 1.84, -0.7, 0.38, 2.98, 0.14, 1.48, -0.38, -0.24, pMat, goldMat, goldGlow, dMat);
-          addWingBlade(root, s, 1.35, 0.04, 0.62, 1.75, 0.12, 0.84, 0, -0.18, dMat, prismMat, magGlow, null);
-          addRailCannon(root, s * 3.28, 1.38, 0.08, 0.14, 2.85, dMat, goldMat, 0x22d3ee, 3);
-          addRailCannon(root, s * 3.06, -1.24, 0.22, 0.13, 2.55, dMat, goldMat, 0xfde047, 3);
+          // Smooth swept delta main wing
+          addWingBlade(root, s, 1.78, -0.06, 0.22, 2.58, 0.13, 1.58, 0.04, -0.44, pMat, sMat, cyanGlow, dMat);
+          // Long sleek outer fairing beam curving aft into the upturned boom
+          const outerBeam = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 2.65), pMat);
+          outerBeam.position.set(s * 2.38, 0.04, 0.92);
+          root.add(outerBeam);
+          const noseCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.85, 8), sMat);
+          noseCap.rotation.x = -Math.PI / 2;
+          noseCap.position.set(s * 2.38, 0.04, -0.82);
+          root.add(noseCap);
+          // Signature diagonal upturned SpaceShipTwo twin tail-boom rudder fin!
+          const boomFin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.92, 1.18), pMat);
+          boomFin.position.set(s * 2.62, 0.98, 1.82);
+          boomFin.rotation.z = s * -0.26;
+          boomFin.rotation.x = -0.32;
+          root.add(boomFin);
+          const finEdge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.78, 0.12), cyanGlow);
+          finEdge.position.set(s * 2.62, 1.0, 1.24);
+          finEdge.rotation.z = s * -0.26;
+          finEdge.rotation.x = -0.32;
+          root.add(finEdge);
+          // Small horizontal outboard stabilizer perched on boom
+          const hStab = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.09, 0.56), sMat);
+          hStab.position.set(s * 3.1, 1.32, 2.02);
+          root.add(hStab);
+        });
+        break;
+      case 'wings_r6': // Hammerhead Quad-Jet (inspired by reference image_6.png: forward gull wings + 4 orange-intake jet pods + rear T-tail!)
+        addSide((s) => {
+          // Broad forward-mounted tapered gull wing
+          addWingBlade(root, s, 2.02, 0.06, -0.18, 2.86, 0.15, 1.18, 0.08, -0.18, pMat, sMat, glowMat, dMat);
+          // Dual underslung forward-angled jet pods with glowing amber-orange intakes!
+          [1.46, 2.28].forEach((px, idx) => {
+            const pz = idx === 0 ? -0.38 : -0.12;
+            const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.48, 12), dMat);
+            pod.rotation.x = Math.PI / 2;
+            pod.position.set(s * px, -0.26, pz);
+            root.add(pod);
+            const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.23, 0.34, 12), sMat);
+            cowl.rotation.x = Math.PI / 2;
+            cowl.position.set(s * px, -0.26, pz - 0.62);
+            root.add(cowl);
+            const intake = new THREE.Mesh(new THREE.CircleGeometry(0.18, 12), mGlow(0xf97316));
+            intake.position.set(s * px, -0.26, pz - 0.8);
+            intake.rotation.y = Math.PI;
+            root.add(intake);
+          });
+          // Wide rear T-tail stabilizer arm
+          const tArm = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.22, 0.68), sMat);
+          tArm.position.set(s * 0.96, 0.22, 1.72);
+          root.add(tArm);
+          const tBlock = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.95), dMat);
+          tBlock.position.set(s * 1.44, 0.22, 1.82);
+          root.add(tBlock);
+        });
+        break;
+      case 'wings_e4': // Twin-Boom Gunship (inspired by reference image_2.png: massive twin dorsal rear booms + cranked gunship wings + quad wing guns!)
+        addSide((s) => {
+          // Colossal elongated armored dorsal rear boom flanking the hull
+          const boom = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.62, 4.1), dMat);
+          boom.position.set(s * 1.24, 0.14, 0.56);
+          root.add(boom);
+          const boomArmor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.18, 3.65), pMat);
+          boomArmor.position.set(s * 1.24, 0.48, 0.52);
+          root.add(boomArmor);
+          const boomFin = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.6, 4), sMat);
+          boomFin.rotation.x = Math.PI / 2;
+          boomFin.scale.set(0.48, 1.0, 1.15);
+          boomFin.position.set(s * 1.24, 0.24, 3.05);
+          root.add(boomFin);
+          const boomStripe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 3.2), goldGlow);
+          boomStripe.position.set(s * 1.24, 0.59, 0.48);
+          root.add(boomStripe);
+          // Stepped cranked white/obsidian outer assault wings + downward bladelet
+          addWingBlade(root, s, 2.28, 0.08, 0.24, 1.88, 0.16, 1.56, 0.08, -0.14, pMat, goldMat, cyanGlow, dMat);
+          addWingBlade(root, s, 3.28, -0.08, 0.58, 1.16, 0.13, 1.12, -0.34, -0.26, dMat, sMat, goldGlow, dMat);
+          // Twin heavy forward cannon pods per side
+          const podHousing = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.34, 1.75), dMat);
+          podHousing.position.set(s * 2.26, -0.18, -0.26);
+          root.add(podHousing);
+          addRailCannon(root, s * 2.06, -0.18, -1.28, 0.095, 1.65, dMat, goldMat, 0x22d3ee, 2);
+          addRailCannon(root, s * 2.48, -0.18, -1.08, 0.085, 1.35, dMat, goldMat, 0xfbbf24, 2);
         });
         break;
       case 'wings_e5': // Solar Flare Arcs (curved golden energy blades!)
@@ -1535,10 +1700,42 @@
         spinners.push({ mesh: ring, axis: 'z', speed: 2.8 });
         break;
       }
-      case 'engine_r4':
-        [-0.58, 0.58].forEach((ox) => {
-          addThrusterUnit(root, flames, ox, 0, 1.76, 0.3, 1.98, 0x22d3ee, arm, trim);
-          addBox(0.1, 0.68, 0.78, ox * 1.48, 0.16, 1.52, body);
+      case 'engine_r4': // VTOL Twin-Drum (inspired by reference image_4.png: massive ribbed radial turbine drums + canted tail fins!)
+        [-1, 1].forEach((s) => {
+          const ox = s * 1.12;
+          // Armored mounting strut connecting drum above rear flank
+          addBox(0.56, 0.24, 0.85, s * 0.64, 0.16, 1.38, body);
+          // Massive exposed cylindrical turbine drum
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 1.12, 16), body);
+          drum.rotation.x = Math.PI / 2;
+          drum.position.set(ox, 0.34, 1.48);
+          root.add(drum);
+          // Ribbed outer cooling rings + glowing neon green stator ring
+          [-0.36, 0, 0.36].forEach((rz) => {
+            const rib = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.055, 8, 20), rz === 0 ? mGlow(0x22c55e) : trim);
+            rib.position.set(ox, 0.34, 1.48 + rz);
+            root.add(rib);
+          });
+          // Spinning inner radial fan blades
+          const fan = new THREE.Group();
+          fan.position.set(ox, 0.34, 1.0);
+          for (let i = 0; i < 6; i++) {
+            const bl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.94, 0.08), trim);
+            bl.rotation.z = (i * Math.PI) / 3;
+            fan.add(bl);
+          }
+          root.add(fan);
+          spinners.push({ mesh: fan, axis: 'z', speed: s * 5.2 });
+          // Bold canted razor tail fin perched atop each turbine drum!
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.06, 0.92), arm);
+          fin.position.set(ox + s * 0.18, 1.24, 1.62);
+          fin.rotation.z = s * -0.28;
+          root.add(fin);
+          const finEdge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.96, 0.1), mGlow(0x22c55e));
+          finEdge.position.set(ox + s * 0.18, 1.24, 1.14);
+          finEdge.rotation.z = s * -0.28;
+          root.add(finEdge);
+          addThrusterUnit(root, flames, ox, 0.34, 1.98, 0.38, 2.05, 0x22c55e, body, trim);
         });
         break;
       case 'engine_e1':
@@ -1601,11 +1798,24 @@
         spinners.push({ mesh: h2, axis: 'z', speed: -1.8 });
         break;
       }
-      case 'engine_c6': // Hex Duct
-        addThrusterUnit(root, flames, 0, 0, 1.78, 0.36, 1.76, glowHex, body, trim);
-        [-0.58, 0.58].forEach((ox) => addThrusterUnit(root, flames, ox, -0.06, 1.66, 0.16, 1.32, 0x38bdf8, body, trim));
-        addBox(1.48, 0.22, 0.44, 0, 0.14, 1.5, arm);
+      case 'engine_c6': { // Tri-Cowl Main (inspired by reference image.png: huge central stepped bell + two sleek cheek nacelles!)
+        const mainCowl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.92, 16), arm);
+        mainCowl.rotation.x = Math.PI / 2;
+        mainCowl.position.set(0, 0.02, 1.56);
+        root.add(mainCowl);
+        const mainCollar = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.06, 8, 20), trim);
+        mainCollar.position.set(0, 0.02, 1.98);
+        root.add(mainCollar);
+        addThrusterUnit(root, flames, 0, 0.02, 2.02, 0.4, 2.05, glowHex, body, trim);
+        [-0.78, 0.78].forEach((ox) => {
+          const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.02, 12), arm);
+          cowl.rotation.x = Math.PI / 2;
+          cowl.position.set(ox, -0.02, 1.48);
+          root.add(cowl);
+          addThrusterUnit(root, flames, ox, -0.02, 1.94, 0.19, 1.45, 0x38bdf8, body, trim);
+        });
         break;
+      }
       case 'engine_c7': // Side Thrusters
         addThrusterUnit(root, flames, 0, 0.02, 1.74, 0.28, 1.62, glowHex, body, trim);
         [-0.95, 0.95].forEach((ox) => {
@@ -1613,12 +1823,26 @@
           addBox(0.55, 0.14, 0.48, ox * 0.58, -0.04, 1.46, body);
         });
         break;
-      case 'engine_c8': // Split Twin
-        [-0.46, 0.46].forEach((ox) => {
-          addThrusterUnit(root, flames, ox, 0.08, 1.72, 0.22, 1.58, glowHex, arm, trim);
-          addBox(0.14, 0.42, 0.58, ox * 1.42, 0.18, 1.56, trim);
+      case 'engine_c8': // Stealth Vent Twin (inspired by reference image_3.png: dorsal nacelle twins w/ tall fins + dual cyan vents!)
+        [-1, 1].forEach((s) => {
+          const ox = s * 0.62;
+          const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.18, 12), body);
+          nacelle.rotation.x = Math.PI / 2;
+          nacelle.position.set(ox, 0.22, 1.58);
+          root.add(nacelle);
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.98, 0.88), arm);
+          fin.position.set(ox + s * 0.06, 0.86, 1.68);
+          fin.rotation.z = s * -0.14;
+          root.add(fin);
+          addThrusterUnit(root, flames, ox, 0.22, 2.08, 0.22, 1.68, 0x38bdf8, body, trim);
+          // Lower twin glowing round micro vents
+          [-0.18, 0.18].forEach((vx) => {
+            const v = new THREE.Mesh(new THREE.CircleGeometry(0.11, 12), mGlow(0x22d3ee));
+            v.position.set(s * (0.68 + vx), -0.18, 1.92);
+            root.add(v);
+          });
         });
-        addBox(1.22, 0.18, 0.46, 0, -0.1, 1.52, body);
+        addBox(1.52, 0.18, 0.64, 0, -0.18, 1.56, arm);
         break;
       case 'engine_r5': { // Tri-Ring Array
         addThrusterUnit(root, flames, 0, 0.18, 1.82, 0.28, 2.02, 0xc084fc, arm, trim);
@@ -1629,39 +1853,73 @@
         spinners.push({ mesh: r, axis: 'z', speed: 2.2 });
         break;
       }
-      case 'engine_r6': // Pulse Vector
-        [-0.62, 0.62].forEach((ox) => {
-          addThrusterUnit(root, flames, ox, 0.0, 1.82, 0.32, 2.15, 0x22d3ee, arm, trim);
-          addBox(0.14, 0.72, 0.82, ox * 1.42, 0.14, 1.5, trim);
-          const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.04, 6, 18), mGlow(0xc084fc));
-          coreRing.position.set(ox, 0, 1.96);
-          root.add(coreRing);
+      case 'engine_r6': // Quad-Pod T-Tail (inspired by reference image_6.png: 4 angled orange-core jet nacelles + wide rear T-tail twin block!)
+        [-1, 1].forEach((s) => {
+          [0.92, 1.62].forEach((ox, idx) => {
+            const px = s * ox;
+            const py = idx === 0 ? 0.1 : -0.12;
+            const pz = idx === 0 ? 1.56 : 1.38;
+            const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.35, 12), body);
+            pod.rotation.x = Math.PI / 2;
+            pod.position.set(px, py, pz);
+            root.add(pod);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.04, 6, 16), mGlow(0xf97316));
+            ring.position.set(px, py, pz + 0.62);
+            root.add(ring);
+            addThrusterUnit(root, flames, px, py, pz + 0.64, 0.21, 1.85, 0xf97316, body, trim);
+          });
+          // Wide rear T-tail block thruster
+          addBox(0.56, 0.34, 0.96, s * 0.72, 0.36, 2.38, arm);
+          addBox(0.42, 0.18, 0.12, s * 0.72, 0.36, 2.86, mGlow(0xfbbf24));
         });
-        addBox(1.6, 0.24, 0.56, 0, 0, 1.48, body);
+        addBox(0.46, 0.36, 1.5, 0, 0.18, 1.88, body);
+        addBox(1.88, 0.2, 0.56, 0, 0.36, 2.36, trim);
         break;
-      case 'engine_e4': // Hex Nova Bank (6-nozzle heavy battleship array!)
-        [-0.96, -0.34, 0.34, 0.96].forEach((ox, i) => {
-          addThrusterUnit(root, flames, ox, 0.16, 1.78, i === 1 || i === 2 ? 0.24 : 0.2, 2.18, i === 1 || i === 2 ? 0xfbbf24 : 0x22d3ee, body, goldMat);
+      case 'engine_e4': // Twin-Boom Burners (inspired by reference image_2.png: massive armored dorsal exhaust booms w/ gold cooling ribs!)
+        [-1, 1].forEach((s) => {
+          const ox = s * 0.92;
+          // Elongated heavy rear boom casing
+          addBox(0.68, 0.56, 2.25, ox, 0.14, 1.78, body);
+          addBox(0.58, 0.14, 2.15, ox, 0.45, 1.74, arm);
+          // Gold cooling ribs along each boom
+          [1.2, 1.75, 2.3].forEach((rz) => addBox(0.76, 0.1, 0.12, ox, 0.26, rz, goldMat));
+          // Vertical stabilizer vane
+          addBox(0.1, 0.76, 1.15, ox + s * 0.28, 0.62, 2.28, trim);
+          // Recessed glowing rectangular vector exhausts
+          addBox(0.46, 0.24, 0.12, ox, 0.1, 2.92, mGlow(0xfbbf24));
+          addThrusterUnit(root, flames, ox, 0.1, 2.75, 0.28, 2.55, 0xfbbf24, body, goldMat);
         });
-        [-0.62, 0.62].forEach((ox) => addThrusterUnit(root, flames, ox, -0.24, 1.7, 0.2, 1.92, 0xe879f9, arm, goldMat));
-        addBox(2.42, 0.22, 0.58, 0, -0.02, 1.46, goldMat);
+        addBox(1.65, 0.22, 0.58, 0, 0.04, 1.48, goldMat);
         break;
-      case 'engine_e5': { // Twin Halo Jets
-        [-0.78, 0.78].forEach((ox, i) => {
-          addThrusterUnit(root, flames, ox, 0.02, 1.88, 0.32, 2.35, i === 0 ? 0xfbbf24 : 0x22d3ee, arm, goldMat);
-          const h = new THREE.Group();
-          h.position.set(ox, 0.02, 1.96);
-          h.add(new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 8, 24), mHolo(i === 0 ? 0xfde047 : 0x22d3ee, 0.88)));
-          for (let k = 0; k < 4; k++) {
-            const a = (k * Math.PI) / 2;
-            const n = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), goldMat);
-            n.position.set(Math.cos(a) * 0.68, Math.sin(a) * 0.68, 0);
-            h.add(n);
-          }
-          root.add(h);
-          spinners.push({ mesh: h, axis: 'z', speed: i === 0 ? 2.8 : -2.8 });
+      case 'engine_e5': { // Chrome Tail-Boom (inspired by reference image_5.png: central orbital bell + dramatic upturned SpaceShipTwo booms!)
+        const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 1.1, 18), arm);
+        bell.rotation.x = Math.PI / 2;
+        bell.position.set(0, 0.02, 1.72);
+        root.add(bell);
+        const bellRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.06, 8, 24), goldMat);
+        bellRing.position.set(0, 0.02, 2.2);
+        root.add(bellRing);
+        addThrusterUnit(root, flames, 0, 0.02, 2.12, 0.42, 2.65, 0x22d3ee, body, goldMat);
+        [-1, 1].forEach((s) => {
+          // Upturned twin SpaceShipTwo tail booms with glowing plasma fins
+          const boom = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 1.92), arm);
+          boom.position.set(s * 1.12, 0.12, 1.56);
+          root.add(boom);
+          const tallFin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.72, 1.05), arm);
+          tallFin.position.set(s * 1.38, 0.96, 2.18);
+          tallFin.rotation.z = s * -0.26;
+          tallFin.rotation.x = -0.28;
+          root.add(tallFin);
+          const finStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.62, 0.12), mGlow(0x22d3ee));
+          finStrip.position.set(s * 1.38, 0.98, 1.64);
+          finStrip.rotation.z = s * -0.26;
+          finStrip.rotation.x = -0.28;
+          root.add(finStrip);
+          const hTail = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.09, 0.48), goldMat);
+          hTail.position.set(s * 1.82, 1.24, 2.34);
+          root.add(hTail);
+          addThrusterUnit(root, flames, s * 1.12, 0.12, 2.48, 0.16, 1.65, 0x38bdf8, body, goldMat);
         });
-        addBox(1.88, 0.22, 0.52, 0, 0, 1.48, body);
         break;
       }
       case 'engine_l3': { // Supernova Throne (GOD-TIER 7-nozzle + Twin Golden Solar Halos!)
@@ -2004,22 +2262,25 @@
     }
   }
 
-  function buildCustomShipMesh(equipped, houseTheme) {
+  function buildCustomShipMesh(equipped, houseTheme, customColors) {
     const eq = Object.assign({}, DEFAULT_EQUIPPED, equipped || {});
+    const colorMap = normalizeColors(customColors || (equipped && equipped.colors));
     const hullPart = PART_MAP[eq.hull] || PART_MAP.hull_c1;
     const rarityHex = (RARITY_META[hullPart.rarity] || RARITY_META.common).hex;
-    const primary = (houseTheme && houseTheme.primary) || '#38bdf8';
-    const secondary = (houseTheme && houseTheme.secondary) || '#60a5fa';
-    const glow = (houseTheme && houseTheme.glow) || '#38bdf8';
+
+    const palHull = resolveSlotPalette('hull', colorMap, houseTheme);
+    const palWings = resolveSlotPalette('wings', colorMap, houseTheme);
+    const palEngine = resolveSlotPalette('engine', colorMap, houseTheme);
+    const palAura = resolveSlotPalette('aura', colorMap, houseTheme);
 
     const def = {
       num: 11,
       name: 'Custom Forge',
       short: 'CUSTOM',
-      primary,
-      secondary,
+      primary: palHull.primary,
+      secondary: palHull.secondary,
       accent: '#cbd5e1',
-      glow,
+      glow: palEngine.glow,
       cockpit: '#0b1120',
     };
 
@@ -2028,24 +2289,31 @@
     const spinners = [];
     const navLights = [];
 
-    const pMat = mHull(primary, primary, 0.04, true);
-    const sMat = mHull(secondary, glow, 0.04, true);
     const dMat = mMetal(0x0f172a, true);
     const goldMat = mGold(true);
-    const glowMat = mGlow(glow);
     const prismMat = mHull(0xa855f7, 0x22d3ee, 0.04, true);
 
-    buildHullPart(root, eq.hull, pMat, sMat, dMat, goldMat, glowMat, prismMat, rarityHex);
-    buildWingsPart(root, eq.wings, pMat, sMat, dMat, goldMat, glowMat, prismMat);
-    buildEnginePart(root, flames, spinners, eq.engine, glow, goldMat, pMat, sMat, dMat, prismMat);
-    buildAuraPart(root, spinners, navLights, eq.aura, glow, goldMat, pMat, sMat, dMat, prismMat);
+    const makeSlotMats = (pal) => ({
+      pMat: mHull(pal.primary, pal.primary, 0.04, true),
+      sMat: mHull(pal.secondary, pal.glow, 0.04, true),
+      glowMat: mGlow(pal.glow),
+    });
+    const mh = makeSlotMats(palHull);
+    const mw = makeSlotMats(palWings);
+    const me = makeSlotMats(palEngine);
+    const ma = makeSlotMats(palAura);
+
+    buildHullPart(root, eq.hull, mh.pMat, mh.sMat, dMat, goldMat, mh.glowMat, prismMat, rarityHex);
+    buildWingsPart(root, eq.wings, mw.pMat, mw.sMat, dMat, goldMat, mw.glowMat, prismMat);
+    buildEnginePart(root, flames, spinners, eq.engine, palEngine.glow, goldMat, me.pMat, me.sMat, dMat, prismMat);
+    buildAuraPart(root, spinners, navLights, eq.aura, palAura.glow, goldMat, ma.pMat, ma.sMat, dMat, prismMat);
 
     // Safe hex shield bubble matching buildShipMesh contract
     const shield = new THREE.Mesh(
       new THREE.SphereGeometry(2.55, 22, 16),
       new THREE.MeshBasicMaterial({
         map: window._swHexShieldTex || null,
-        color: glow,
+        color: palHull.glow,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -2061,12 +2329,13 @@
   }
 
   /** Builds a single isolated modular part (hull, wings, engine, or aura) for crisp 3D preview thumbnails! */
-  function buildIsolatedPartMesh(partId, houseTheme) {
+  function buildIsolatedPartMesh(partId, houseTheme, customColors) {
     const part = PART_MAP[partId] || PART_MAP.hull_c1;
     const rarityHex = (RARITY_META[part.rarity] || RARITY_META.common).hex;
-    const primary = (houseTheme && houseTheme.primary) || '#38bdf8';
-    const secondary = (houseTheme && houseTheme.secondary) || '#60a5fa';
-    const glow = (houseTheme && houseTheme.glow) || '#38bdf8';
+    const pal = resolveSlotPalette(part.slot, customColors, houseTheme);
+    const primary = pal.primary;
+    const secondary = pal.secondary;
+    const glow = pal.glow;
 
     const root = new THREE.Group();
     const flames = [];
@@ -2109,7 +2378,7 @@
   class CustomInventoryManager {
     constructor() {
       this.studentId = '';
-      this.unlockAll = false; // Teacher accounts automatically get all 56 skins!
+      this.unlockAll = false; // Teacher accounts automatically get all 88 skins!
       this.data = this._defaultData();
     }
 
@@ -2121,6 +2390,7 @@
       return {
         owned: STARTER_OWNED.slice(),
         equipped: Object.assign({}, DEFAULT_EQUIPPED),
+        colors: Object.assign({}, DEFAULT_COLORS),
         dust: 0,
         lastDropDate: '',
         bestChallengeScore: 0,
@@ -2186,6 +2456,7 @@
       return {
         owned: Array.from(ownedSet),
         equipped: eq,
+        colors: normalizeColors(raw.colors),
         dust: Math.max(0, Number(raw.dust) || 0),
         lastDropDate: String(raw.lastDropDate || ''),
         bestChallengeScore: Math.max(0, Number(raw.bestChallengeScore) || 0),
@@ -2210,6 +2481,7 @@
       return {
         owned: Array.from(ownedSet),
         equipped: Object.assign({}, newer.equipped),
+        colors: Object.assign({}, newer.colors || DEFAULT_COLORS),
         dust: Math.max(loc.dust || 0, rem.dust || 0),
         lastDropDate,
         bestChallengeScore: Math.max(loc.bestChallengeScore || 0, rem.bestChallengeScore || 0),
@@ -2217,6 +2489,26 @@
         clearedShips: Array.from(clearedSet),
         updatedAt: Math.max(loc.updatedAt || 0, rem.updatedAt || 0),
       };
+    }
+
+    async setColor(scope, hexOrNull) {
+      const clean = _cleanHex(hexOrNull);
+      this.data.colors = normalizeColors(this.data.colors);
+      if (scope === 'all') {
+        this.data.colors.all = clean;
+        // Applying a global color clears individual overrides so ALL parts paint uniformly together!
+        SLOTS.forEach((sl) => {
+          this.data.colors[sl] = null;
+        });
+      } else if (SLOTS.includes(scope)) {
+        this.data.colors[scope] = clean;
+      }
+      await this.save();
+      return this.data.colors;
+    }
+
+    getSnapshot() {
+      return snapshotEquipped(this.data.equipped, this.data.colors);
     }
 
     async load(studentId) {
@@ -2464,6 +2756,11 @@
     PARTS_BY_SLOT,
     PARTS_BY_RARITY,
     DEFAULT_EQUIPPED,
+    DEFAULT_COLORS,
+    SKIN_COLOR_PALETTE,
+    normalizeColors,
+    resolveSlotPalette,
+    snapshotEquipped,
     hashEquipped,
     computeDropRarity,
     computeRaidDropRarity,

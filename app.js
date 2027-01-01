@@ -983,7 +983,7 @@
       localPlayerId: mp.client.playerId,
       roomPin: room.pin || '',
       shipNum: mpShipNum,
-      customParts: customApi ? customApi.inventory.data.equipped : null,
+      customParts: customApi ? customApi.inventory.getSnapshot() : null,
       questions: room.questions,
       players: mp.client.getPlayersArray(),
       initialPlayerCount: room.initialPlayerCount || mp.client.getPlayersArray().length,
@@ -1182,7 +1182,7 @@
         name: verifiedStudentName || verifiedStudentId || 'Pilot',
         house: verifiedHouse || 'Blue',
         shipNum: 11,
-        customParts: customApi ? customApi.inventory.data.equipped : null,
+        customParts: customApi ? customApi.inventory.getSnapshot() : null,
       });
       if (!res || !res.ok) {
         if (mpEl.joinError) mpEl.joinError.textContent = (res && res.error) || 'Could not join room.';
@@ -2329,7 +2329,7 @@
       const thumbUrl = engine.getShipThumbDataUrl(
         portraitNum,
         house || (verifiedIsTeacher ? 'Purple' : 'Blue'),
-        portraitNum === 11 && customApi ? customApi.inventory.data.equipped : null
+        portraitNum === 11 && customApi ? customApi.inventory.getSnapshot() : null
       );
       if (thumbUrl) {
         goPortrait.src = thumbUrl;
@@ -2593,7 +2593,7 @@
         const cUrl = engine.getShipThumbDataUrl(
           11,
           hName,
-          customApi && customApi.inventory ? customApi.inventory.data.equipped : null
+          customApi && customApi.inventory ? customApi.inventory.getSnapshot() : null
         );
         if (defImg) defImg.src = dUrl || '';
         if (custImg) custImg.src = cUrl || '';
@@ -2896,6 +2896,7 @@
     if (!customApi) return;
     const inv = customApi.inventory;
     let activeSlot = 'hull';
+    let colorScope = 'part'; // 'part' | 'all'
     let pendingDrop = null;
 
     const cEl = {
@@ -2908,6 +2909,9 @@
       grid: document.getElementById('customPartsGrid'),
       hint: document.getElementById('customHintText'),
       flyBtn: document.getElementById('customEquipFlyBtn'),
+      ccScopePartBtn: document.getElementById('ccScopePartBtn'),
+      ccScopeAllBtn: document.getElementById('ccScopeAllBtn'),
+      ccSwatches: document.getElementById('ccSwatches'),
       dropModal: document.getElementById('dailyDropModal'),
       dropEyebrow: document.getElementById('dropEyebrow'),
       dropTitle: document.getElementById('dropTitle'),
@@ -2945,9 +2949,84 @@
       inv.setUnlockAll(Boolean(verifiedIsTeacher && !forceStudentPreview));
       await inv.load(verifiedStudentId || (verifiedIsTeacher ? 'Teacher1' : 'guest'));
       inv.setUnlockAll(Boolean(verifiedIsTeacher && !forceStudentPreview));
-      if (engine.setCustomEquipped) engine.setCustomEquipped(inv.data.equipped);
+      if (engine.setCustomEquipped) engine.setCustomEquipped(inv.getSnapshot());
       syncCustomBayLocks();
-      if (cEl.modal && cEl.modal.classList.contains('active')) renderPartsGrid();
+      if (cEl.modal && cEl.modal.classList.contains('active')) {
+        renderColorBar();
+        renderPartsGrid();
+      }
+    }
+
+    function renderColorBar() {
+      if (!cEl.ccSwatches) return;
+      if (cEl.ccScopePartBtn) {
+        cEl.ccScopePartBtn.classList.toggle('active', colorScope === 'part');
+        cEl.ccScopePartBtn.textContent = activeSlot === 'aura' ? 'THIS POD' : `THIS ${activeSlot.toUpperCase()}`;
+      }
+      if (cEl.ccScopeAllBtn) cEl.ccScopeAllBtn.classList.toggle('active', colorScope === 'all');
+
+      const palette = customApi.SKIN_COLOR_PALETTE || [];
+      const curColors = customApi.normalizeColors(inv.data.colors);
+      const activeHex = colorScope === 'all' ? curColors.all : curColors[activeSlot];
+      const hTheme = verifiedHouseTheme || { primary: '#38bdf8', glow: '#60a5fa' };
+      const houseBg = hTheme.primary || '#38bdf8';
+
+      cEl.ccSwatches.innerHTML =
+        palette
+          .map((sw) => {
+            const isHouse = sw.hex === null;
+            const isActive = isHouse ? !activeHex : activeHex === sw.hex;
+            const style = isHouse
+              ? `background:linear-gradient(135deg,${houseBg},${hTheme.glow || houseBg});`
+              : `background:${sw.hex};`;
+            return `<button type="button" class="cc-swatch${isHouse ? ' house-btn' : ''}${isActive ? ' active' : ''}" data-color="${sw.hex || ''}" title="${sw.label}" aria-label="${sw.label}" style="${style}">${isHouse ? 'HOUSE' : ''}</button>`;
+          })
+          .join('') +
+        `<label class="cc-picker-wrap" title="Custom Color" aria-label="Pick Custom Color"><input id="ccCustomColorInput" type="color" value="${activeHex || houseBg}" /></label>`;
+
+      const applyPaint = async (hexVal) => {
+        const scope = colorScope === 'all' ? 'all' : activeSlot;
+        await inv.setColor(scope, hexVal || null);
+        if (engine.setCustomEquipped) engine.setCustomEquipped(inv.getSnapshot());
+        if (cEl.hint) {
+          cEl.hint.textContent = hexVal
+            ? `Painted ${scope === 'all' ? 'ALL parts' : scope.toUpperCase()} (${hexVal.toUpperCase()})!`
+            : `Reset ${scope === 'all' ? 'ALL parts' : scope.toUpperCase()} to House Color!`;
+        }
+        renderColorBar();
+        renderPartsGrid();
+      };
+
+      cEl.ccSwatches.querySelectorAll('[data-color]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          audio.unlock();
+          audio.playTap();
+          applyPaint(btn.dataset.color || null);
+        });
+      });
+      const colorInput = document.getElementById('ccCustomColorInput');
+      if (colorInput) {
+        colorInput.addEventListener('change', () => {
+          audio.unlock();
+          audio.playTap();
+          applyPaint(colorInput.value);
+        });
+      }
+    }
+
+    if (cEl.ccScopePartBtn) {
+      cEl.ccScopePartBtn.addEventListener('click', () => {
+        audio.playTap();
+        colorScope = 'part';
+        renderColorBar();
+      });
+    }
+    if (cEl.ccScopeAllBtn) {
+      cEl.ccScopeAllBtn.addEventListener('click', () => {
+        audio.playTap();
+        colorScope = 'all';
+        renderColorBar();
+      });
     }
 
     function renderPartsGrid() {
@@ -2984,7 +3063,7 @@
           const statusTxt = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `✦ ${rm.craftCost}`;
           const displayName = owned ? p.name : '????';
           const imgUrl = engine && engine.getCustomPartThumbDataUrl
-            ? engine.getCustomPartThumbDataUrl(p.id, thumbHouse)
+            ? engine.getCustomPartThumbDataUrl(p.id, thumbHouse, inv.data.colors)
             : '';
           const thumbHtml = imgUrl
             ? `<div class="cp-thumb-wrap"><img class="cp-thumb${owned ? '' : ' locked-sil'}" src="${imgUrl}" alt="" />${owned ? '' : '<span class="cp-qmark">?</span>'}</div>`
@@ -3007,14 +3086,14 @@
           if (inv.isOwned(pid)) {
             audio.playTap();
             await inv.equip(pid);
-            if (engine.setCustomEquipped) engine.setCustomEquipped(inv.data.equipped);
+            if (engine.setCustomEquipped) engine.setCustomEquipped(inv.getSnapshot());
             if (cEl.hint) cEl.hint.textContent = `Equipped ${part.name}! Live preview updated on Bay C.`;
             renderPartsGrid();
           } else {
             const res = await inv.craft(pid);
             if (res.ok) {
               audio.playTierUp();
-              if (engine.setCustomEquipped) engine.setCustomEquipped(inv.data.equipped);
+              if (engine.setCustomEquipped) engine.setCustomEquipped(inv.getSnapshot());
               if (cEl.hint) cEl.hint.textContent = `Unlocked & equipped ${part.name}!`;
               renderPartsGrid();
             } else {
@@ -3032,8 +3111,9 @@
       currentShipNum = 11;
       engine.setShip(11);
       engine.setHangarOverview(false);
-      if (engine.setCustomEquipped) engine.setCustomEquipped(inv.data.equipped);
+      if (engine.setCustomEquipped) engine.setCustomEquipped(inv.getSnapshot());
       syncCustomBayLocks();
+      renderColorBar();
       renderPartsGrid();
       if (el.hangarScreen) el.hangarScreen.classList.add('custom-lab-open');
       if (cEl.modal) cEl.modal.classList.add('active');
@@ -3092,7 +3172,10 @@
         cEl.dropRarityBadge.style.borderColor = rarityMeta.border;
       }
       if (cEl.dropPartThumb && engine.getShipThumbDataUrl) {
-        const previewEq = Object.assign({}, inv.data.equipped, { [part.slot]: part.id });
+        const previewEq = customApi.snapshotEquipped(
+          Object.assign({}, inv.data.equipped, { [part.slot]: part.id }),
+          inv.data.colors
+        );
         const thumbUrl = engine.getShipThumbDataUrl(11, verifiedHouse || 'Blue', previewEq);
         cEl.dropPartThumb.src = thumbUrl;
       }
@@ -3147,7 +3230,7 @@
             t.classList.toggle('active', t.dataset.slot === activeSlot);
           });
           await inv.equip(pendingDrop.part.id);
-          if (engine.setCustomEquipped) engine.setCustomEquipped(inv.data.equipped);
+          if (engine.setCustomEquipped) engine.setCustomEquipped(inv.getSnapshot());
         }
         if (cEl.dropModal) cEl.dropModal.classList.remove('active');
         if (el.gameOverModal) el.gameOverModal.classList.remove('active');
@@ -3168,6 +3251,7 @@
         document.querySelectorAll('.custom-slot-tab').forEach((t) => {
           t.classList.toggle('active', t.dataset.slot === activeSlot);
         });
+        renderColorBar();
         renderPartsGrid();
       });
     });
@@ -3240,5 +3324,41 @@
         console.error('demo_boss error:', err);
       }
     }, 350);
+  }
+
+  // QA shortcut: ?mp_demo=1&demo_custom_lab=1 (&slot=wings|engine&part=wings_r5) opens Custom Bay Lab with all 88 parts
+  if (params.get('mp_demo') === '1' && params.get('demo_custom_lab') === '1' && customApi) {
+    setTimeout(() => {
+      try {
+        if (el.splashScreen) el.splashScreen.style.display = 'none';
+        if (el.posterScreen) el.posterScreen.style.display = 'none';
+        if (el.hangarGate) el.hangarGate.classList.add('open');
+        verifiedStudentId = 'TeacherDemo';
+        verifiedStudentName = 'Pilot Demo';
+        verifiedHouse = 'Blue';
+        verifiedHouseTheme = sheet && sheet.resolveHouse ? sheet.resolveHouse('Blue') : { primary: '#2563eb', secondary: '#60a5fa', glow: '#38bdf8', label: 'Blue' };
+        verifiedIsTeacher = true;
+        customApi.inventory.setUnlockAll(true);
+        const wPart = params.get('part');
+        if (wPart && customApi.PART_MAP[wPart]) {
+          customApi.inventory.data.equipped[customApi.PART_MAP[wPart].slot] = wPart;
+        }
+        const ePart = params.get('engine');
+        if (ePart && customApi.PART_MAP[ePart]) {
+          customApi.inventory.data.equipped.engine = ePart;
+        }
+        engine.setHouseColor(verifiedHouseTheme);
+        engine.setMode('hangar');
+        showScreen('hangar');
+        const slotParam = params.get('slot');
+        if (slotParam) {
+          const btn = document.querySelector(`.custom-slot-tab[data-slot="${slotParam}"]`);
+          if (btn) btn.click();
+        }
+        if (window.__openCustomLab) window.__openCustomLab();
+      } catch (err) {
+        console.error('demo_custom_lab error:', err);
+      }
+    }, 380);
   }
 })();

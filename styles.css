@@ -4371,9 +4371,100 @@ body {
 
 .custom-parts-grid {
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  max-height: 24.5vh;
+  max-height: 22.5vh;
   gap: 5px;
   -webkit-overflow-scrolling: touch;
+}
+
+/* v31.0: Per-part / All-parts Custom Skin Paint Bar */
+.custom-color-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.cc-scope-group {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+.cc-scope-btn {
+  appearance: none;
+  cursor: pointer;
+  border: none;
+  background: rgba(15, 23, 42, 0.9);
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+.cc-scope-btn.active {
+  background: linear-gradient(135deg, #0284c7, #6366f1);
+  color: #ffffff;
+}
+.cc-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.cc-swatch {
+  appearance: none;
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+.cc-swatch.house-btn {
+  width: auto;
+  min-width: 52px;
+  padding: 0 8px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+.cc-swatch.active {
+  border-color: #ffffff;
+  transform: scale(1.14);
+  box-shadow: 0 0 0 2px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.55);
+}
+.cc-picker-wrap {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 2px dashed rgba(255, 255, 255, 0.55);
+  background: conic-gradient(#ef4444, #fbbf24, #22c55e, #0ea5e9, #8b5cf6, #ec4899, #ef4444);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.cc-picker-wrap input[type='color'] {
+  position: absolute;
+  inset: -6px;
+  opacity: 0;
+  cursor: pointer;
+  width: 40px;
+  height: 40px;
 }
 
 /* Mission Ship Picker Modal (Default Ship vs Custom Bay with 3D photos!) */

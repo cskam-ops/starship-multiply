@@ -3537,7 +3537,12 @@
     }
 
     setCustomEquipped(eq) {
-      this.customEquipped = eq ? Object.assign({}, eq) : null;
+      if (eq) {
+        this.customEquipped = Object.assign({}, eq);
+        if (eq.colors) this.customEquipped.colors = Object.assign({}, eq.colors);
+      } else {
+        this.customEquipped = null;
+      }
       const b11 = this.armoryBayMap && this.armoryBayMap[11];
       if (b11 && b11.shipHolder && window.STARWARP_CUSTOM) {
         if (b11.shipData && b11.shipData.root) b11.shipHolder.remove(b11.shipData.root);
@@ -3795,9 +3800,15 @@
     }
 
     /** Renders a crisp cached 128x96 transparent PNG preview of a SINGLE isolated custom part (ZERO extra WebGL contexts!) */
-    getCustomPartThumbDataUrl(partId, houseName) {
+    getCustomPartThumbDataUrl(partId, houseName, customColors) {
       const hKey = String(houseName || 'Blue').trim().toLowerCase();
-      const cacheKey = `${partId}_${hKey}`;
+      const partObj = window.STARWARP_CUSTOM && window.STARWARP_CUSTOM.PART_MAP && window.STARWARP_CUSTOM.PART_MAP[partId];
+      const partSlot = partObj ? partObj.slot : 'hull';
+      const cMap = window.STARWARP_CUSTOM && window.STARWARP_CUSTOM.normalizeColors
+        ? window.STARWARP_CUSTOM.normalizeColors(customColors)
+        : null;
+      const cKey = cMap ? (cMap[partSlot] || cMap.all || 'house') : 'house';
+      const cacheKey = `${partId}_${hKey}_${cKey}`;
       if (this._partThumbCache && this._partThumbCache[cacheKey]) {
         return this._partThumbCache[cacheKey];
       }
@@ -3809,7 +3820,7 @@
         }
         if (!this._thumbRT || !this._thumbScene || !this._thumbCam) return '';
         const hTheme = this._houseThemeForName(houseName);
-        const built = window.STARWARP_CUSTOM.buildIsolatedPartMesh(partId, hTheme);
+        const built = window.STARWARP_CUSTOM.buildIsolatedPartMesh(partId, hTheme, cMap);
         const holder = new THREE.Group();
         holder.add(built.root);
         const slot = built.part ? built.part.slot : 'hull';
