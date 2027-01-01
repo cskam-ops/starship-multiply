@@ -3530,6 +3530,83 @@
       return Boolean(this.intro && this.intro.active);
     }
 
+    clearHazardsForIntermission() {
+      this._clearMeteors();
+      this._clearLasers();
+      this._clearWave();
+      this.bossBeamDim = 0;
+      this.invulnTimer = Math.max(this.invulnTimer || 0, 2.5);
+    }
+
+    getActiveWaveInfo() {
+      if (!this.activeWave) return null;
+      return {
+        z: this.activeWave.holder ? this.activeWave.holder.position.z : -999,
+        correctLane: this.activeWave.correctLane,
+        lane: this.lane,
+        target: this.activeWave.target,
+        base: this.selectedShipNum,
+        step: this.step,
+      };
+    }
+
+    getCorrectPortalScreenRect() {
+      if (!this.activeWave || !this.activeWave.portals || !this.camera) return null;
+      const p = this.activeWave.portals[this.activeWave.correctLane];
+      if (!p || !p.group) return null;
+      const wp = new THREE.Vector3();
+      p.group.getWorldPosition(wp);
+      wp.project(this.camera);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const sx = (wp.x * 0.5 + 0.5) * vw;
+      const sy = (-wp.y * 0.5 + 0.5) * vh;
+      const half = Math.max(58, Math.min(92, vw * 0.082));
+      return { left: sx - half, right: sx + half, top: sy - half, bottom: sy + half };
+    }
+
+    syncTeacherCatchUp(room) {
+      if (!this.mpActive || this.mpRole !== 'teacher' || !room) return;
+      // Finish entry intro immediately if real wall-clock duration has already elapsed!
+      if (this.intro && this.intro.active) {
+        const refStart = this.intro.startWallMs || Number(room.startTime) || 0;
+        if (refStart && (Date.now() - refStart) >= (this.intro.duration || 3.6) * 1000) {
+          this.intro.active = false;
+          this.intro.launched = true;
+          this.intro.timer = this.intro.duration || 3.6;
+        }
+      }
+      // If students moved on to intermission while Teacher tab was backgrounded, snap cleanly!
+      if (room.hostCmd && room.hostCmd.type === 'intermission') {
+        this.mpPaused = true;
+        this.clearHazardsForIntermission();
+        return;
+      }
+      // If a boss is active in the room and Teacher window hasn't spawned it yet, spawn & sync!
+      if (room.boss && room.boss.active && (!this.mpBoss || !this.mpBoss.active)) {
+        const bStage = Number(room.boss.stage) || 1;
+        this.mpStage = bStage;
+        this.step = bStage * 10;
+        this._clearWave();
+        this._clearMeteors();
+        this._clearLasers();
+        this.startMpBoss(bStage, room.boss);
+        if (room.bossHits !== undefined) this.syncRemoteBossHits(room.bossHits);
+        return;
+      }
+      // If students advanced waves while Teacher tab was throttled, fast-forward wave step!
+      if (room.waveNum && Number(room.waveNum) > this.step && (!room.boss || !room.boss.active)) {
+        const targetStep = Math.min(30, Number(room.waveNum));
+        this.step = targetStep;
+        this.mpStage = targetStep >= 21 ? 3 : targetStep >= 11 ? 2 : 1;
+        this._recalcSpeed();
+        this._clearWave();
+        this._clearMeteors();
+        this._spawnWave();
+        this._emitHud();
+      }
+    }
+
     setCustomLabMode(enabled) {
       this.customLabMode = Boolean(enabled);
       if (this.customLabMode) {
@@ -4159,10 +4236,11 @@
       this._clearWave();
       this._clearMeteors();
       this._clearLasers();
+      this._localRaidQCache = {};
       this._spawnWave();
 
       // Cinematic fleet entry animation showcasing ALL real players' chosen ships!
-      this.intro = { active: true, timer: 0, duration: 3.6, launched: false };
+      this.intro = { active: true, timer: 0, duration: 3.6, launched: false, startWallMs: Date.now() };
       this.shipContainer.position.set(this.shipX, 0.25, 22);
       this.camera.position.set(0, this.mpRole === 'teacher' ? 6.8 : 2.8, this.mpRole === 'teacher' ? 19.0 : -11.5);
       this.camera.lookAt(0, 0.25, this.mpRole === 'teacher' ? -10 : 18);
@@ -4660,13 +4738,66 @@
       });
     }
 
+    _getLocalRaidQuestion(stepNum, mpQ) {
+      if (!mpQ) return null;
+      if (!this._localRaidQCache) this._localRaidQCache = {};
+      if (this._localRaidQCache[stepNum]) return this._localRaidQCache[stepNum];
+      const lanes = mpQ.lanes || 6;
+      const sharedLane = Math.max(0, Math.min(lanes - 1, Number(mpQ.correctLane) || 0));
+      const aMin = stepNum <= 10 ? 2 : 6;
+      const aMax = 9;
+      const bMin = 2;
+      const bMax = stepNum <= 10 ? 9 : 12;
+      const a = aMin + Math.floor(Math.random() * (aMax - aMin + 1));
+      const b = bMin + Math.floor(Math.random() * (bMax - bMin + 1));
+      const target = a * b;
+      const used = new Set([target]);
+      const wrongs = [];
+      let tries = 0;
+      while (wrongs.length < lanes - 1 && tries < 80) {
+        tries++;
+        let cand;
+        if (tries < 40) {
+          const off = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? -1 : 1);
+          cand = a * Math.max(1, b + off);
+        } else {
+          cand = Math.max(2, target + (Math.floor(Math.random() * 14) + 1) * (Math.random() < 0.5 ? -1 : 1));
+        }
+        if (cand > 0 && !used.has(cand)) {
+          used.add(cand);
+          wrongs.push(cand);
+        }
+      }
+      let fallback = target + 1;
+      while (wrongs.length < lanes - 1) {
+        if (!used.has(fallback)) { used.add(fallback); wrongs.push(fallback); }
+        fallback++;
+      }
+      const choices = [];
+      let wi = 0;
+      for (let i = 0; i < lanes; i++) choices.push(i === sharedLane ? target : wrongs[wi++]);
+      const q = {
+        a,
+        b,
+        target,
+        lanes,
+        choices,
+        correctLane: sharedLane,
+        meteors: mpQ.meteors,
+        speedMult: mpQ.speedMult,
+      };
+      this._localRaidQCache[stepNum] = q;
+      return q;
+    }
+
     _spawnWave() {
       this._clearWave();
       let base = this.selectedShipNum;
       let target = base * this.step;
       let mpQ = null;
       if (this.mpActive && this.mpQuestions && this.mpQuestions[this.step - 1]) {
-        mpQ = this.mpQuestions[this.step - 1];
+        const rawMpQ = this.mpQuestions[this.step - 1];
+        mpQ = this.mpMode === 'coop' ? this._getLocalRaidQuestion(this.step, rawMpQ) : rawMpQ;
         this.challengeA = mpQ.a;
         this.challengeB = mpQ.b;
         base = mpQ.a;
@@ -5230,7 +5361,8 @@
       }
 
       if (this.mpActive && this.mpQuestions && this.mpQuestions[this.step - 1]) {
-        const nextQ = this.mpQuestions[this.step - 1];
+        const rawNext = this.mpQuestions[this.step - 1];
+        const nextQ = this.mpMode === 'coop' ? this._getLocalRaidQuestion(this.step, rawNext) : rawNext;
         this.challengeA = nextQ.a;
         this.challengeB = nextQ.b;
       } else if (isChallenge) {
@@ -5403,7 +5535,11 @@
 
       // Single unbroken one-shot cinematic launch intro (4.0s, zero hard cuts or snaps!)
       if (this.intro && this.intro.active) {
-        this.intro.timer += dt;
+        if (this.mpActive && this.intro.startWallMs) {
+          this.intro.timer = Math.max(this.intro.timer + dt, (Date.now() - this.intro.startWallMs) / 1000);
+        } else {
+          this.intro.timer += dt;
+        }
         const ti = this.intro.timer;
         const dur = this.intro.duration;
         const u = Math.min(1, ti / dur);
@@ -5780,6 +5916,7 @@
 
     _updateLasersAndMeteors(dt) {
       if (this.mode !== 'playing' || (this.intro && this.intro.active)) return;
+      if (this.mpActive && (this.mpPaused || (this.mpBoss && this.mpBoss.defeating))) return;
 
       for (let i = this.lasers.length - 1; i >= 0; i--) {
         const l = this.lasers[i];
@@ -7993,6 +8130,7 @@
 
       this._setBossBeams([], false);
       this._updateBossLaneNumbers([]);
+      this.clearHazardsForIntermission();
       if (audio.setBossEnrage) audio.setBossEnrage(false);
       if (audio.playBossDefeat) audio.playBossDefeat();
       else {

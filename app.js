@@ -844,6 +844,7 @@
     const clearedStage = Math.max(mpHighestBossCleared, Number(stats.highestBossCleared) || 0);
     mpMatchFinished = true;
     engine.mpPaused = true;
+    if (engine.clearHazardsForIntermission) engine.clearHazardsForIntermission();
     closeAllMpModals();
     if (!isSurvive && clearedStage >= 1) {
       maybeQueueRaidProgressDrop(clearedStage);
@@ -1019,6 +1020,9 @@
         renderMpHostLobby(room);
       }
       if (engine.mpActive) {
+        if (mp.client.role === 'teacher' && engine.syncTeacherCatchUp) {
+          engine.syncTeacherCatchUp(room);
+        }
         engine.updateMpPeers(players);
         engine.syncMpMeteorHits(room.meteorHits || {});
         if (room.bossHits !== undefined && engine.mpBoss && engine.mpBoss.active) {
@@ -1074,9 +1078,23 @@
           engine.resumeMpStage(Number(cmd.stage) || 2);
         } else if (cmd.type === 'intermission' && engine.mpActive && mp.client.role === 'student') {
           engine.mpPaused = true;
+          if (engine.clearHazardsForIntermission) engine.clearHazardsForIntermission();
           showMpIntermission(Number(cmd.stage) || 1);
         } else if (cmd.type === 'finish' && engine.mpActive) {
+          if (engine.clearHazardsForIntermission) engine.clearHazardsForIntermission();
           showMpFinalSummary(cmd.reason);
+        }
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!engine.mpActive || mp.client.role !== 'teacher') return;
+      const room = mp.client.room;
+      if (room && engine.syncTeacherCatchUp) {
+        engine.syncTeacherCatchUp(room);
+        if (room.hostCmd && room.hostCmd.type === 'intermission') {
+          showMpIntermission(Number(room.hostCmd.stage) || engine.mpStage || 1);
         }
       }
     });
@@ -1866,33 +1884,69 @@
       });
     }
 
-    // Capture arrow taps during 'steer' step so unpause happens cleanly right as the ship moves!
-    ['leftBtn', 'rightBtn'].forEach((id) => {
-      const btn = document.getElementById(id);
-      if (!btn) return;
-      btn.addEventListener(
+    // Capture Left & Right arrow taps step-by-step during steering tutorial!
+    const leftBtnEl = document.getElementById('leftBtn');
+    const rightBtnEl = document.getElementById('rightBtn');
+    if (leftBtnEl) {
+      leftBtnEl.addEventListener(
         'pointerdown',
         () => {
-          if (step === 'steer' && engine && engine.mode === 'playing') {
+          if (step === 'steer_left' && engine && engine.mode === 'playing') {
             clearSpotlight();
-            saveStep('shoot');
-            watchForMeteor();
+            saveStep('steer_right');
+            setTimeout(() => {
+              if (step !== 'steer_right' || !engine || engine.mode !== 'playing') return;
+              if (engine.setTutorialPaused) engine.setTutorialPaused(true);
+              showStepSpotlight(
+                () => {
+                  const rb = document.getElementById('rightBtn');
+                  return rb ? rb.getBoundingClientRect() : null;
+                },
+                10,
+                'Great move! Now tap the RIGHT arrow (▶) to steer right!',
+                '★ STEP 4 · STEER RIGHT ★',
+                'bottom'
+              );
+            }, 260);
           }
         },
         true
       );
-    });
+    }
+    if (rightBtnEl) {
+      rightBtnEl.addEventListener(
+        'pointerdown',
+        () => {
+          if (step === 'steer_right' && engine && engine.mode === 'playing') {
+            clearSpotlight();
+            saveStep('wormhole');
+            watchForWormhole();
+          }
+        },
+        true
+      );
+    }
 
-    // Capture open-screen tap / spacebar during 'shoot' step to unpause & fire immediately!
+    // Capture tap during 'wormhole' or 'shoot' step to unpause & continue cleanly!
     document.addEventListener(
       'pointerdown',
       (ev) => {
-        if (step !== 'shoot' || !engine || engine.mode !== 'playing') return;
+        if (!engine || engine.mode !== 'playing') return;
         const tgt = ev.target;
-        if (tgt && tgt.closest && tgt.closest('button, .cmd-comms-card, .tut-dim-pane')) return;
-        clearSpotlight();
-        saveStep('encourage');
-        if (engine.fireLaser) engine.fireLaser();
+        if (tgt && tgt.closest && tgt.closest('.cmd-comms-card, .tut-dim-pane')) return;
+        if (step === 'wormhole') {
+          if (tgt && tgt.closest && tgt.closest('button')) return;
+          clearSpotlight();
+          saveStep('shoot');
+          watchForMeteor();
+          return;
+        }
+        if (step === 'shoot') {
+          if (tgt && tgt.closest && tgt.closest('button')) return;
+          clearSpotlight();
+          saveStep('encourage');
+          if (engine.fireLaser) engine.fireLaser();
+        }
       },
       true
     );
@@ -1900,7 +1954,7 @@
     function watchForIntroEnd() {
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(() => {
-        if (step !== 'steer' || !engine || engine.mode !== 'playing') return;
+        if (step !== 'steer_left' || !engine || engine.mode !== 'playing') return;
         if (!engine.isIntroActive || !engine.isIntroActive()) {
           clearInterval(pollTimer);
           pollTimer = null;
@@ -1911,8 +1965,41 @@
               return lb ? lb.getBoundingClientRect() : null;
             },
             10,
-            'Tap the LEFT or RIGHT arrow to steer into the matching wormhole!',
-            '★ STEP 3 · STEERING ★',
+            'First, tap the LEFT arrow (◀) to steer your ship left!',
+            '★ STEP 3 · STEER LEFT ★',
+            'bottom'
+          );
+        }
+      }, 180);
+    }
+
+    function watchForWormhole() {
+      if (pollTimer) clearInterval(pollTimer);
+      let waited = 0;
+      pollTimer = setInterval(() => {
+        if (step !== 'wormhole' || !engine || engine.mode !== 'playing') return;
+        waited += 180;
+        const info = engine.getActiveWaveInfo ? engine.getActiveWaveInfo() : null;
+        if ((info && info.z >= -52) || waited >= 2400) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          const b = (info && info.base) || 2;
+          const s = (info && info.step) || 1;
+          const ans = (info && info.target) || b * s;
+          if (engine.setTutorialPaused) engine.setTutorialPaused(true);
+          showStepSpotlight(
+            () => {
+              const pr = engine.getCorrectPortalScreenRect ? engine.getCorrectPortalScreenRect() : null;
+              return pr || {
+                left: window.innerWidth * 0.32,
+                right: window.innerWidth * 0.68,
+                top: window.innerHeight * 0.24,
+                bottom: window.innerHeight * 0.56,
+              };
+            },
+            12,
+            `Look! ${b} × ${s} = ${ans}! Aim for this glowing wormhole — tap it to continue!`,
+            '★ STEP 5 · MATCH WORMHOLE ★',
             'bottom'
           );
         }
@@ -1926,7 +2013,7 @@
         if (step !== 'shoot' || !engine || engine.mode !== 'playing') return;
         waited += 200;
         const count = engine.getActiveMeteorCount ? engine.getActiveMeteorCount() : 0;
-        if (count > 0 || waited >= 2600) {
+        if (count > 0 || waited >= 2200) {
           clearInterval(pollTimer);
           pollTimer = null;
           if (engine.setTutorialPaused) engine.setTutorialPaused(true);
@@ -1939,7 +2026,7 @@
             }),
             0,
             'Meteor ahead! Tap the open screen to FIRE your laser and blast it!',
-            '★ STEP 4 · LASER FIRE ★',
+            '★ STEP 6 · LASER FIRE ★',
             'bottom'
           );
         }
@@ -2047,7 +2134,7 @@
     function onMissionLaunched() {
       if (step === 'launch') {
         clearSpotlight();
-        saveStep('steer');
+        saveStep('steer_left');
         watchForIntroEnd();
       }
     }
@@ -3093,6 +3180,10 @@
     }
 
     function openShipChoiceModal(shipNum) {
+      if (TUT && TUT.getStep && TUT.getStep() === 'launch') {
+        beginGameplay('classic', false, false);
+        return;
+      }
       const modal = document.getElementById('shipChoiceModal');
       if (!modal) {
         beginGameplay('classic', false, false);
