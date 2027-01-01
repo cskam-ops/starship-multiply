@@ -998,10 +998,8 @@
     lastCmdBossStage = 0;
     showCommanderLine({
       eyebrow: isSurvive ? '★ SURVIVE MISSION BRIEFING ★' : '★ RAID MISSION BRIEFING ★',
-      message: isSurvive
-        ? 'Fireball storm incoming! Dodge cleanly and outlast the fleet!'
-        : 'Find the alien mother ship and beat it together! Blast the 2-lane rocks!',
-      durationMs: 4200,
+      message: pickMissionBriefing(isSurvive ? 'survive' : 'coop', 0),
+      durationMs: 4400,
       pos: 'bottom',
     });
     if (mpEl.droneFreezeBanner) mpEl.droneFreezeBanner.style.display = 'none';
@@ -1688,13 +1686,63 @@
   let cmdTimer = null;
   let lastCmdBossStage = 0;
 
-  function getCommanderPortraitUrl() {
+  function getCommanderHouseKey() {
     const key =
       verifiedHouseTheme && verifiedHouseTheme.key
         ? String(verifiedHouseTheme.key).toLowerCase()
         : 'blue';
-    const valid = ['blue', 'green', 'red', 'yellow', 'purple'].includes(key) ? key : 'blue';
-    return `./assets/commander-m-${valid}.png?v=35.0`;
+    return ['blue', 'green', 'red', 'yellow', 'purple'].includes(key) ? key : 'blue';
+  }
+
+  function getCommanderName() {
+    const MAP = {
+      red: 'COMMANDER K',
+      yellow: 'COMMANDER M',
+      green: 'COMMANDER G',
+      blue: 'COMMANDER L',
+      purple: 'COMMANDER M',
+    };
+    return MAP[getCommanderHouseKey()] || 'COMMANDER M';
+  }
+
+  let lastBriefIdx = -1;
+  function pickMissionBriefing(mode, num) {
+    const n = num || 2;
+    const pools = {
+      classic: [
+        `Lock onto the multiples of ${n} and chart a course deep into the galaxy!`,
+        `Target the wormholes showing multiples of ${n} — let's see how far you can fly!`,
+        `Trust your math instincts! Steer through every multiple of ${n} and break your record!`,
+        `Engines hot! Follow the trail of ${n}'s multiples and explore uncharted star systems!`,
+        `Eyes sharp, pilot — only multiples of ${n} open the safe warp gates ahead!`,
+        `Power up your lasers and guide your ship through the multiples of ${n}!`,
+        `Ready for liftoff! Chase down every multiple of ${n} and claim glory for your House!`,
+      ],
+      challenge: [
+        'Unstable Void sectors ahead! Stay sharp, blast meteors, and clear every multiple wave!',
+        'Alert! Random equations incoming — trust your speed and conquer the Purple Void!',
+        'Maximum difficulty engaged! Solve fast, dodge clean, and push past Sector 4!',
+      ],
+      coop: [
+        'Find the alien mother ship and beat it together! Blast the 2-lane rocks!',
+        'Squadron Raid launched! Team up to shatter the boulders and bring down the Boss!',
+        'Stay coordinated, pilots — cover every lane and strike the alien mothership!',
+      ],
+      survive: [
+        'Fireball storm incoming! Dodge cleanly and outlast the fleet!',
+        'No shielding against fireballs — sharp reflexes win Survival Mode!',
+        'Stay calm under fire! Keep weaving through the right wormholes to survive!',
+      ],
+    };
+    const arr = pools[mode] || pools.classic;
+    let idx = Math.floor(Math.random() * arr.length);
+    if (arr.length > 1 && idx === lastBriefIdx) idx = (idx + 1) % arr.length;
+    lastBriefIdx = idx;
+    return arr[idx];
+  }
+
+  function getCommanderPortraitUrl() {
+    return `./assets/commander-m-${getCommanderHouseKey()}.png?v=37.0`;
   }
 
   function hideCommanderLine() {
@@ -1711,6 +1759,7 @@
     const banner = document.getElementById('commanderBanner');
     const img = document.getElementById('cmdBannerImg');
     const eyebrow = document.getElementById('cmdBannerEyebrow');
+    const nameEl = document.getElementById('cmdBannerName');
     const msg = document.getElementById('cmdBannerMsg');
     const skipBtn = document.getElementById('tutSkipBtn');
     const closeBtn = document.getElementById('cmdBannerClose');
@@ -1720,6 +1769,8 @@
       cmdTimer = null;
     }
     img.src = getCommanderPortraitUrl();
+    img.alt = getCommanderName();
+    if (nameEl) nameEl.textContent = getCommanderName();
     if (eyebrow) eyebrow.textContent = opts.eyebrow || '★ STARFLEET TRANSMISSION ★';
     msg.textContent = opts.message;
     const posCls =
@@ -2730,11 +2781,8 @@
       } else {
         showCommanderLine({
           eyebrow: activeGameMode === 'challenge' ? '★ CHALLENGE BRIEFING ★' : `★ MISSION OBJECTIVE · MULTIPLES OF ${checkNum} ★`,
-          message:
-            activeGameMode === 'challenge'
-              ? 'Unstable Void sectors ahead! Stay sharp, blast meteors, and clear every multiple wave!'
-              : `Follow the wormholes with multiples of ${checkNum} and explore as far as you could!`,
-          durationMs: 4200,
+          message: pickMissionBriefing(activeGameMode === 'challenge' ? 'challenge' : 'classic', checkNum),
+          durationMs: 4400,
           pos: 'bottom',
         });
       }
@@ -2957,9 +3005,12 @@
     el.goSector.textContent = isChallenge ? `Void S${summary.sectorReached || 1}` : `Galaxy ${summary.sectorReached || 1}`;
     const goCmdBox = document.getElementById('goCommanderBox');
     const goCmdImg = document.getElementById('goCmdImg');
+    const goCmdTag = document.getElementById('goCmdTag');
     const goCmdText = document.getElementById('goCmdText');
     if (goCmdBox && goCmdImg && goCmdText) {
       goCmdImg.src = getCommanderPortraitUrl();
+      goCmdImg.alt = getCommanderName();
+      if (goCmdTag) goCmdTag.textContent = `★ ${getCommanderName()}`;
       goCmdText.textContent = buildCommanderDebrief(summary, isChallenge);
       goCmdBox.style.display = 'flex';
     }
@@ -4082,7 +4133,7 @@
           showScreen('playing');
           showCommanderLine({
             eyebrow: '★ MISSION OBJECTIVE · MULTIPLES OF 9 ★',
-            message: 'Follow the wormholes with multiples of 9 and explore as far as you could!',
+            message: pickMissionBriefing('classic', 9),
             durationMs: 25000,
             pos: 'bottom',
           });

@@ -90,7 +90,7 @@
       stage: 2,
       name: 'DIVISOR MK.II',
       title: 'Twin-Blade Siege Warship',
-      hpPerPlayer: 298, // 238 * 1.25
+      hpPerPlayer: 470, // Exactly 2x of C1 (235 * 2)
       minFactor: 4,
       maxFactor: 9,
       maxNum: 90,
@@ -105,7 +105,7 @@
       stage: 3,
       name: 'PRIME OVERLORD',
       title: 'Singularity Dreadnought',
-      hpPerPlayer: 375, // 300 * 1.25
+      hpPerPlayer: 705, // Exactly 3x of C1 (235 * 3)
       minFactor: 6,
       maxFactor: 12,
       maxNum: 120,
@@ -121,8 +121,8 @@
   function computeBossHp(stage, initialPlayerCount) {
     const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
     const n = Math.max(1, Number(initialPlayerCount) || 1);
-    // Strictly based on INITIAL total players in the room (not surviving count!)
-    return Math.max(469, Math.round(n * def.hpPerPlayer));
+    // Strictly based on INITIAL total players (min 2-player floor preserving exact 1x : 2x : 3x ratio!)
+    return Math.round(Math.max(2, n) * def.hpPerPlayer);
   }
 
   // Deterministic PRNG (Mulberry32) so EVERY device in a Raid room gets the EXACT SAME dangerLanes
