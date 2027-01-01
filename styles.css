@@ -254,63 +254,11 @@ body {
   transition: opacity 0.05s ease-in, transform 0.05s ease-in;
 }
 
-/* v27.0: Immersive anime-style blinding energy glare when Boss fires its Mega Particle Cannon! */
+/* v35.0: Radial spread glare disabled — clean beamDimScene dims all other objects while keeping the beam full brightness! */
 #bossBeamGlare {
-  position: fixed;
-  inset: 0;
+  display: none !important;
+  opacity: 0 !important;
   pointer-events: none;
-  z-index: 16;
-  opacity: 0;
-  transform: scale(0.92);
-  transition: opacity 0.35s ease-out, transform 0.35s ease-out;
-  --g-core: rgba(255, 255, 255, 0.98);
-  --g-inner: rgba(125, 211, 252, 0.88);
-  --g-outer: rgba(14, 116, 244, 0.52);
-  --g-rim: rgba(2, 6, 38, 0.44);
-  background:
-    radial-gradient(ellipse 68% 58% at 50% 44%,
-      var(--g-core) 0%,
-      rgba(255, 255, 255, 0.92) 22%,
-      var(--g-inner) 42%,
-      var(--g-outer) 64%,
-      var(--g-rim) 88%,
-      rgba(2, 4, 24, 0.62) 100%),
-    repeating-conic-gradient(
-      from 0deg at 50% 42%,
-      rgba(255, 255, 255, 0.34) 0deg 1.8deg,
-      rgba(255, 255, 255, 0) 1.8deg 9deg
-    );
-  box-shadow: inset 0 0 110px var(--g-outer), inset 0 0 42px var(--g-inner);
-}
-
-#bossBeamGlare.glare-stage-2 {
-  --g-inner: rgba(253, 224, 71, 0.88);
-  --g-outer: rgba(234, 88, 12, 0.54);
-  --g-rim: rgba(34, 10, 4, 0.42);
-}
-
-#bossBeamGlare.glare-stage-3 {
-  --g-inner: rgba(251, 113, 133, 0.88);
-  --g-outer: rgba(190, 18, 60, 0.58);
-  --g-rim: rgba(24, 2, 22, 0.48);
-}
-
-#bossBeamGlare.glare-burst {
-  opacity: 0.94;
-  transform: scale(1.06);
-  transition: opacity 0.05s ease-in, transform 0.08s ease-out;
-}
-
-#bossBeamGlare.glare-sustain {
-  opacity: 0.62;
-  transform: scale(1.01);
-  transition: opacity 0.22s ease-out, transform 0.22s ease-out;
-  animation: beamGlarePulse 0.14s ease-in-out infinite alternate;
-}
-
-@keyframes beamGlarePulse {
-  from { filter: brightness(0.95); opacity: 0.54; }
-  to { filter: brightness(1.18); opacity: 0.7; }
 }
 
 /* Star Wars Lightspeed radial glow & speed-lines vignette */
@@ -4864,13 +4812,13 @@ body {
   box-shadow: 0 0 26px var(--house-glow, rgba(56, 189, 248, 0.5));
 }
 
-/* v34.0: Large Bottom-Left Space Commander M Portrait + Wide Readable Dialogue Bar */
+/* v35.0: Space Commander M +40% Bigger Portrait & Dialogue Bar + Classic Spotlight Tutorial */
 .cmd-comms-banner {
   position: fixed;
   left: 134px;
   right: 134px;
-  bottom: 18px;
-  z-index: 120;
+  bottom: 16px;
+  z-index: 165;
   pointer-events: none;
   display: flex;
   justify-content: flex-start;
@@ -4881,13 +4829,19 @@ body {
 .cmd-comms-banner.pos-hangar {
   left: 20px;
   right: 20px;
-  bottom: 222px;
+  bottom: 224px;
 }
 
 .cmd-comms-banner.pos-unlock {
   left: 20px;
   right: 20px;
-  bottom: 146px;
+  bottom: 150px;
+}
+
+.cmd-comms-banner.pos-lab {
+  left: 20px;
+  right: 425px;
+  bottom: 22px;
 }
 
 .cmd-comms-card {
@@ -4895,33 +4849,33 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
   width: 100%;
-  max-width: 960px;
-  min-height: 98px;
-  padding: 12px 18px 12px 176px;
-  border-radius: 18px;
+  max-width: 1060px;
+  min-height: 136px;
+  padding: 16px 22px 16px 242px;
+  border-radius: 22px;
   background:
-    linear-gradient(100deg, var(--house-soft, rgba(56, 189, 248, 0.22)) 0%, rgba(6, 12, 28, 0.92) 34%, rgba(6, 12, 28, 0.95) 100%);
-  border: 2px solid var(--house-border, rgba(56, 189, 248, 0.78));
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.74), 0 0 28px var(--house-glow, rgba(56, 189, 248, 0.36));
+    linear-gradient(100deg, var(--house-soft, rgba(56, 189, 248, 0.24)) 0%, rgba(6, 12, 28, 0.93) 34%, rgba(6, 12, 28, 0.96) 100%);
+  border: 2.5px solid var(--house-border, rgba(56, 189, 248, 0.82));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78), 0 0 32px var(--house-glow, rgba(56, 189, 248, 0.42));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
-/* Large heroic bust portrait breaking cleanly UP above the dialogue bar at bottom-left! */
+/* +40% Larger heroic bust portrait breaking UP above the dialogue bar at bottom-left! */
 .cmd-comms-portrait {
   position: absolute;
-  left: 10px;
+  left: 12px;
   bottom: 0;
-  width: 152px;
-  height: 162px;
-  border-radius: 18px 18px 10px 10px;
+  width: 214px;
+  height: 228px;
+  border-radius: 22px 22px 12px 12px;
   overflow: hidden;
-  border: 2.5px solid var(--house-bright, #93c5fd);
+  border: 3px solid var(--house-bright, #93c5fd);
   border-bottom: none;
   background: #060b1c;
-  box-shadow: 0 -4px 22px rgba(0, 0, 0, 0.55), 0 0 18px var(--house-glow, rgba(56, 189, 248, 0.45));
+  box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.6), 0 0 22px var(--house-glow, rgba(56, 189, 248, 0.5));
 }
 
 .cmd-comms-portrait img {
@@ -4934,16 +4888,16 @@ body {
 
 .cmd-comms-live {
   position: absolute;
-  left: 7px;
-  bottom: 7px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-size: 9px;
+  left: 9px;
+  bottom: 9px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.1em;
   background: #ef4444;
   color: #fff;
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.88);
 }
 
 .cmd-comms-body {
@@ -4952,60 +4906,113 @@ body {
 }
 
 .cmd-comms-eyebrow {
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 900;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   color: var(--house-bright, #7dd3fc);
 }
 
 .cmd-comms-name {
-  font-size: 15.5px;
+  font-size: 21px;
   font-weight: 900;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: #f8fafc;
   margin-top: 2px;
 }
 
 .cmd-comms-msg {
-  margin: 5px 0 0;
-  font-size: clamp(16px, 2vw, 19.5px);
+  margin: 6px 0 0;
+  font-size: clamp(20px, 2.4vw, 25px);
   font-weight: 800;
-  line-height: 1.3;
+  line-height: 1.28;
   color: #ffffff;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+}
+
+.cmd-comms-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
 }
 
 .cmd-comms-close {
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  font-size: 14px;
-  opacity: 0.82;
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+  opacity: 0.85;
+}
+
+.tut-skip-btn {
+  appearance: none;
+  cursor: pointer;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 250, 252, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.tut-skip-btn:active {
+  transform: scale(0.95);
+}
+
+/* Classic Spotlight Tutorial Backdrop (4-bar dark frame keeps target hole 100% full color & clickable!) */
+.tut-spotlight-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 148;
+  pointer-events: none;
+}
+
+.tut-dim-pane {
+  position: fixed;
+  background: rgba(2, 5, 16, 0.74);
+  pointer-events: auto;
+}
+
+.tut-ring {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 16px;
+  border: 3.5px solid #fde047;
+  box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.35), 0 0 32px rgba(253, 224, 71, 0.88);
+  animation: tutRingPulse 1.05s ease-in-out infinite alternate;
+}
+
+@keyframes tutRingPulse {
+  from { transform: scale(1); opacity: 0.86; }
+  to { transform: scale(1.045); opacity: 1; }
 }
 
 .cmd-debrief-box {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   margin: 10px 0 6px;
-  padding: 10px 15px;
-  border-radius: 16px;
+  padding: 12px 16px;
+  border-radius: 18px;
   background:
-    radial-gradient(circle at 0% 50%, var(--house-soft, rgba(56, 189, 248, 0.22)), transparent 58%),
-    rgba(6, 12, 28, 0.88);
-  border: 2px solid var(--house-border, rgba(56, 189, 248, 0.62));
+    radial-gradient(circle at 0% 50%, var(--house-soft, rgba(56, 189, 248, 0.24)), transparent 58%),
+    rgba(6, 12, 28, 0.9);
+  border: 2px solid var(--house-border, rgba(56, 189, 248, 0.66));
   text-align: left;
 }
 
 .cmd-debrief-portrait {
-  flex: 0 0 88px;
-  width: 88px;
-  height: 88px;
-  border-radius: 14px;
+  flex: 0 0 124px;
+  width: 124px;
+  height: 124px;
+  border-radius: 16px;
   overflow: hidden;
-  border: 2px solid var(--house-bright, #93c5fd);
+  border: 2.5px solid var(--house-bright, #93c5fd);
   background: #060b1c;
-  box-shadow: 0 0 14px var(--house-glow, rgba(56, 189, 248, 0.35));
+  box-shadow: 0 0 16px var(--house-glow, rgba(56, 189, 248, 0.4));
 }
 
 .cmd-debrief-portrait img {
@@ -5022,36 +5029,45 @@ body {
 }
 
 .cmd-debrief-tag {
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 900;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.12em;
   color: var(--house-bright, #7dd3fc);
 }
 
 .cmd-debrief-text {
-  margin: 4px 0 0;
-  font-size: 14.5px;
+  margin: 5px 0 0;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.32;
+  line-height: 1.3;
   color: #ffffff;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .cmd-comms-banner {
     left: 72px;
     right: 72px;
-    bottom: 12px;
+    bottom: 10px;
+  }
+  .cmd-comms-banner.pos-lab {
+    left: 10px;
+    right: 10px;
+    bottom: auto;
+    top: 10px;
   }
   .cmd-comms-card {
-    min-height: 80px;
-    padding: 9px 12px 9px 118px;
+    min-height: 98px;
+    padding: 10px 14px 10px 154px;
   }
   .cmd-comms-portrait {
-    width: 102px;
-    height: 112px;
+    width: 136px;
+    height: 146px;
+  }
+  .cmd-comms-name {
+    font-size: 16px;
   }
   .cmd-comms-msg {
-    font-size: 14px;
+    font-size: 15.5px;
   }
 }
 

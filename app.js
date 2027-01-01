@@ -652,21 +652,16 @@
   }
 
   let bossBeamGlareTimer = null;
-  function triggerBossBeamGlare(stage, durSec) {
+  function triggerBossBeamGlare() {
+    // v35.0: Radial spread glare removed per teacher feedback; Three.js beamDimScene cleanly dims everything else!
     const glare = document.getElementById('bossBeamGlare');
-    if (!glare) return;
     if (bossBeamGlareTimer) {
       clearTimeout(bossBeamGlareTimer);
       bossBeamGlareTimer = null;
     }
-    glare.classList.remove('glare-burst', 'glare-sustain', 'glare-stage-1', 'glare-stage-2', 'glare-stage-3');
-    if (!stage || durSec <= 0) return;
-    const st = Math.max(1, Math.min(3, Number(stage) || 1));
-    glare.classList.add(`glare-stage-${st}`, 'glare-burst');
-    bossBeamGlareTimer = setTimeout(() => {
-      glare.classList.remove('glare-burst');
-      glare.classList.add('glare-sustain');
-    }, 220);
+    if (glare) {
+      glare.classList.remove('glare-burst', 'glare-sustain', 'glare-stage-1', 'glare-stage-2', 'glare-stage-3');
+    }
   }
 
   function getShipThumbHtml(shipNum, houseName, clsName, customParts) {
@@ -1671,7 +1666,7 @@
     selectShip(currentShipNum);
   }
 
-  // ---- v33.0: Space Commander M Holographic Comms & Debriefing ----
+  // ---- v35.0: Space Commander M Holographic Comms & Classic Spotlight Tutorial ----
   let cmdTimer = null;
   let lastCmdBossStage = 0;
 
@@ -1681,7 +1676,7 @@
         ? String(verifiedHouseTheme.key).toLowerCase()
         : 'blue';
     const valid = ['blue', 'green', 'red', 'yellow', 'purple'].includes(key) ? key : 'blue';
-    return `./assets/commander-m-${valid}.png?v=34.0`;
+    return `./assets/commander-m-${valid}.png?v=35.0`;
   }
 
   function hideCommanderLine() {
@@ -1699,6 +1694,8 @@
     const img = document.getElementById('cmdBannerImg');
     const eyebrow = document.getElementById('cmdBannerEyebrow');
     const msg = document.getElementById('cmdBannerMsg');
+    const skipBtn = document.getElementById('tutSkipBtn');
+    const closeBtn = document.getElementById('cmdBannerClose');
     if (!banner || !img || !msg) return;
     if (cmdTimer) {
       clearTimeout(cmdTimer);
@@ -1707,18 +1704,28 @@
     img.src = getCommanderPortraitUrl();
     if (eyebrow) eyebrow.textContent = opts.eyebrow || '★ STARFLEET TRANSMISSION ★';
     msg.textContent = opts.message;
-    const posCls = opts.pos === 'hangar' ? ' pos-hangar' : opts.pos === 'unlock' ? ' pos-unlock' : '';
+    const posCls =
+      opts.pos === 'hangar'
+        ? ' pos-hangar'
+        : opts.pos === 'unlock'
+          ? ' pos-unlock'
+          : opts.pos === 'lab'
+            ? ' pos-lab'
+            : '';
     banner.className = 'cmd-comms-banner' + posCls;
     banner.style.display = 'flex';
-    // Restart entrance animation cleanly
+    if (skipBtn) skipBtn.style.display = opts.showSkip ? 'inline-flex' : 'none';
+    if (closeBtn) closeBtn.style.display = opts.sticky ? 'none' : 'inline-flex';
     banner.style.animation = 'none';
     void banner.offsetWidth;
     banner.style.animation = '';
-    const dur = Math.max(2200, Number(opts.durationMs) || 4400);
-    cmdTimer = setTimeout(() => {
-      banner.style.display = 'none';
-      cmdTimer = null;
-    }, dur);
+    if (!opts.sticky) {
+      const dur = Math.max(2400, Number(opts.durationMs) || 4600);
+      cmdTimer = setTimeout(() => {
+        banner.style.display = 'none';
+        cmdTimer = null;
+      }, dur);
+    }
   }
 
   function buildCommanderDebrief(summary, isChallenge) {
@@ -1751,6 +1758,373 @@
       hideCommanderLine();
     });
   }
+
+  // ---- Classic Spotlight Interactive First-Time Player Tutorial ----
+  const TUT = (function () {
+    const layer = document.getElementById('tutSpotlightLayer');
+    const pTop = document.getElementById('tutPaneTop');
+    const pBot = document.getElementById('tutPaneBot');
+    const pLeft = document.getElementById('tutPaneLeft');
+    const pRight = document.getElementById('tutPaneRight');
+    const ring = document.getElementById('tutRing');
+    const skipBtn = document.getElementById('tutSkipBtn');
+
+    let step = 'done';
+    let pollTimer = null;
+    let activeTargetGetter = null;
+    let activePad = 8;
+    let forcedDemo = false;
+
+    function storageKey() {
+      const id = String(verifiedStudentId || 'guest').replace(/[^a-zA-Z0-9_-]/g, '_');
+      return `starship_tut_v1_${id}`;
+    }
+
+    function readStep() {
+      try {
+        return localStorage.getItem(storageKey()) || '';
+      } catch (e) {
+        return 'done';
+      }
+    }
+
+    function saveStep(val) {
+      step = val;
+      try {
+        if (!forcedDemo) localStorage.setItem(storageKey(), val);
+      } catch (e) {}
+    }
+
+    function clearSpotlight() {
+      activeTargetGetter = null;
+      if (layer) layer.style.display = 'none';
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      if (engine && engine.setTutorialPaused) engine.setTutorialPaused(false);
+    }
+
+    function positionSpotlight(rect, pad) {
+      if (!layer || !pTop || !pBot || !pLeft || !pRight || !ring || !rect) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const p = pad !== undefined ? pad : 8;
+      const x1 = Math.max(0, Math.round(rect.left - p));
+      const y1 = Math.max(0, Math.round(rect.top - p));
+      const x2 = Math.min(vw, Math.round(rect.right + p));
+      const y2 = Math.min(vh, Math.round(rect.bottom + p));
+
+      layer.style.display = 'block';
+      pTop.style.cssText = `left:0;top:0;width:${vw}px;height:${y1}px;`;
+      pBot.style.cssText = `left:0;top:${y2}px;width:${vw}px;height:${Math.max(0, vh - y2)}px;`;
+      pLeft.style.cssText = `left:0;top:${y1}px;width:${x1}px;height:${Math.max(0, y2 - y1)}px;`;
+      pRight.style.cssText = `left:${x2}px;top:${y1}px;width:${Math.max(0, vw - x2)}px;height:${Math.max(0, y2 - y1)}px;`;
+      ring.style.cssText = `left:${x1}px;top:${y1}px;width:${Math.max(0, x2 - x1)}px;height:${Math.max(0, y2 - y1)}px;`;
+    }
+
+    function showStepSpotlight(getRect, pad, msg, eyebrow, pos) {
+      activeTargetGetter = getRect;
+      activePad = pad !== undefined ? pad : 8;
+      const r = getRect();
+      if (r) positionSpotlight(r, activePad);
+      showCommanderLine({
+        eyebrow: eyebrow || '★ CADET TRAINING ★',
+        message: msg,
+        sticky: true,
+        showSkip: true,
+        pos: pos || 'hangar',
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (activeTargetGetter && layer && layer.style.display === 'block') {
+        const r = activeTargetGetter();
+        if (r) positionSpotlight(r, activePad);
+      }
+    });
+
+    function finishAll() {
+      clearSpotlight();
+      saveStep('done');
+      showCommanderLine({
+        eyebrow: '★ TRAINING COMPLETE ★',
+        message: 'Fantastic job! You are ready to explore the galaxy and beat every record!',
+        durationMs: 4500,
+        pos: 'lab',
+      });
+    }
+
+    if (skipBtn) {
+      skipBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        audio.unlock();
+        audio.playTap();
+        clearSpotlight();
+        saveStep('done');
+        hideCommanderLine();
+      });
+    }
+
+    // Capture arrow taps during 'steer' step so unpause happens cleanly right as the ship moves!
+    ['leftBtn', 'rightBtn'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener(
+        'pointerdown',
+        () => {
+          if (step === 'steer' && engine && engine.mode === 'playing') {
+            clearSpotlight();
+            saveStep('shoot');
+            watchForMeteor();
+          }
+        },
+        true
+      );
+    });
+
+    // Capture open-screen tap / spacebar during 'shoot' step to unpause & fire immediately!
+    document.addEventListener(
+      'pointerdown',
+      (ev) => {
+        if (step !== 'shoot' || !engine || engine.mode !== 'playing') return;
+        const tgt = ev.target;
+        if (tgt && tgt.closest && tgt.closest('button, .cmd-comms-card, .tut-dim-pane')) return;
+        clearSpotlight();
+        saveStep('encourage');
+        if (engine.fireLaser) engine.fireLaser();
+      },
+      true
+    );
+
+    function watchForIntroEnd() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => {
+        if (step !== 'steer' || !engine || engine.mode !== 'playing') return;
+        if (!engine.isIntroActive || !engine.isIntroActive()) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          if (engine.setTutorialPaused) engine.setTutorialPaused(true);
+          showStepSpotlight(
+            () => {
+              const lb = document.getElementById('leftBtn');
+              return lb ? lb.getBoundingClientRect() : null;
+            },
+            10,
+            'Tap the LEFT or RIGHT arrow to steer into the matching wormhole!',
+            '★ STEP 3 · STEERING ★',
+            'bottom'
+          );
+        }
+      }, 180);
+    }
+
+    function watchForMeteor() {
+      if (pollTimer) clearInterval(pollTimer);
+      let waited = 0;
+      pollTimer = setInterval(() => {
+        if (step !== 'shoot' || !engine || engine.mode !== 'playing') return;
+        waited += 200;
+        const count = engine.getActiveMeteorCount ? engine.getActiveMeteorCount() : 0;
+        if (count > 0 || waited >= 2600) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          if (engine.setTutorialPaused) engine.setTutorialPaused(true);
+          showStepSpotlight(
+            () => ({
+              left: window.innerWidth * 0.24,
+              right: window.innerWidth * 0.76,
+              top: window.innerHeight * 0.24,
+              bottom: window.innerHeight * 0.62,
+            }),
+            0,
+            'Meteor ahead! Tap the open screen to FIRE your laser and blast it!',
+            '★ STEP 4 · LASER FIRE ★',
+            'bottom'
+          );
+        }
+      }, 200);
+    }
+
+    function enterHangarCheck(forceDemo) {
+      forcedDemo = Boolean(forceDemo);
+      if (verifiedIsTeacher && !forcedDemo) {
+        step = 'done';
+        return false;
+      }
+      const saved = forcedDemo ? '' : readStep();
+      if (saved === 'done') {
+        step = 'done';
+        return false;
+      }
+      const hasNewSkin =
+        customApi && customApi.inventory && customApi.inventory.data &&
+        Array.isArray(customApi.inventory.data.owned) &&
+        customApi.inventory.data.owned.length > 4;
+
+      if (!saved || saved === 'pick2') {
+        saveStep('pick2');
+        setTimeout(() => {
+          showStepSpotlight(
+            () => {
+              const card = document.querySelector('.ship-chip[data-ship="2"]');
+              return card ? card.getBoundingClientRect() : null;
+            },
+            8,
+            'Welcome, cadet! Tap MULTIPLE 2 to choose your very first starship!',
+            '★ STEP 1 · PICK SHIP ★',
+            'hangar'
+          );
+        }, 420);
+        return true;
+      }
+      if (saved === 'launch') {
+        setTimeout(() => {
+          showStepSpotlight(
+            () => {
+              const b = document.getElementById('launchBtn');
+              return b ? b.getBoundingClientRect() : null;
+            },
+            10,
+            'Great choice! Tap LAUNCH MISSION to begin your flight!',
+            '★ STEP 2 · LAUNCH ★',
+            'hangar'
+          );
+        }, 380);
+        return true;
+      }
+      if ((saved === 'wait_skin' || saved === 'equip_bay') && hasNewSkin) {
+        saveStep('equip_bay');
+        setTimeout(() => {
+          showStepSpotlight(
+            () => {
+              const card = document.querySelector('.ship-chip[data-ship="11"]');
+              return card ? card.getBoundingClientRect() : null;
+            },
+            8,
+            'You won a new ship skin! Tap CUSTOM BAY C to equip it on your ship!',
+            '★ FINAL STEP · HANGAR ★',
+            'hangar'
+          );
+        }, 480);
+        return true;
+      }
+      step = saved;
+      return false;
+    }
+
+    function onShipSelected(shipNum) {
+      if (step === 'pick2' && Number(shipNum) === 2) {
+        saveStep('launch');
+        setTimeout(() => {
+          showStepSpotlight(
+            () => {
+              const b = document.getElementById('launchBtn');
+              return b ? b.getBoundingClientRect() : null;
+            },
+            10,
+            'Awesome! Now tap LAUNCH MISSION to start your training flight!',
+            '★ STEP 2 · LAUNCH ★',
+            'hangar'
+          );
+        }, 120);
+      } else if (step === 'equip_bay' && Number(shipNum) === 11) {
+        setTimeout(() => {
+          showStepSpotlight(
+            () => {
+              const b = document.getElementById('launchBtn');
+              return b ? b.getBoundingClientRect() : null;
+            },
+            10,
+            'Now tap CUSTOM SPACECRAFT to open the Assembly Lab!',
+            '★ FINAL STEP · OPEN LAB ★',
+            'hangar'
+          );
+        }, 120);
+      }
+    }
+
+    function onMissionLaunched() {
+      if (step === 'launch') {
+        clearSpotlight();
+        saveStep('steer');
+        watchForIntroEnd();
+      }
+    }
+
+    function onCorrectCount(correctCount) {
+      if (step === 'encourage' && Number(correctCount) >= 10) {
+        saveStep('wait_skin');
+        showCommanderLine({
+          eyebrow: '★ WAY TO GO! ★',
+          message: 'Brilliant flying! You cleared 10 gates — now go as far as you can in Multiple 2!',
+          durationMs: 4800,
+          pos: 'bottom',
+        });
+      }
+    }
+
+    function onGameOver(summary) {
+      if (step === 'encourage' || (step === 'shoot' && summary && summary.correctCount > 0)) {
+        saveStep('wait_skin');
+      }
+    }
+
+    function onDropClaimed() {
+      if (step === 'wait_skin' || step === 'encourage') {
+        saveStep('equip_bay');
+        setTimeout(() => {
+          showStepSpotlight(
+            () => {
+              const card = document.querySelector('.ship-chip[data-ship="11"]');
+              return card ? card.getBoundingClientRect() : null;
+            },
+            8,
+            'You earned a brand-new skin! Tap CUSTOM BAY C to equip it on your ship!',
+            '★ FINAL STEP · CUSTOMIZE ★',
+            'hangar'
+          );
+        }, 420);
+      }
+    }
+
+    function onCustomLabOpened() {
+      if (step === 'equip_bay') {
+        saveStep('equip_part');
+        setTimeout(() => {
+          showStepSpotlight(
+            () => {
+              const cards = Array.from(document.querySelectorAll('#customPartsGrid .custom-part-card:not(.locked)'));
+              const nonStarter = cards.find((c) => !c.classList.contains('equipped')) || cards[0];
+              return nonStarter ? nonStarter.getBoundingClientRect() : null;
+            },
+            6,
+            'Tap your new ship part on the right to equip it — training complete!',
+            '★ FINAL STEP · EQUIP SKIN ★',
+            'lab'
+          );
+        }, 280);
+      }
+    }
+
+    function onPartEquipped() {
+      if (step === 'equip_part') {
+        finishAll();
+      }
+    }
+
+    return {
+      enterHangarCheck,
+      onShipSelected,
+      onMissionLaunched,
+      onCorrectCount,
+      onGameOver,
+      onDropClaimed,
+      onCustomLabOpened,
+      onPartEquipped,
+      getStep: () => step,
+    };
+  })();
 
   function renderHomeBoard() {
     const isUlt = currentShipNum === 10;
@@ -1820,6 +2194,7 @@
       } catch (e) {}
     }
     engine.setShip(num);
+    TUT.onShipSelected(num);
 
     const def =
       window.STARWARP_SHIPS.getEffectiveDef
@@ -1919,6 +2294,7 @@
   }
 
   function renderHud(data) {
+    if (data && data.correctCount !== undefined) TUT.onCorrectCount(data.correctCount);
     const isMp = Boolean(data.mpActive);
     const isChallenge = data.gameMode === 'challenge';
     el.hudScreen.classList.toggle('challenge-mode', isChallenge);
@@ -2186,7 +2562,8 @@
     const playingUnlocks = checkAndPlayUnlockCelebrations();
     if (!playingUnlocks) {
       flushPendingHangarDrops();
-      if (animateGate && verifiedStudentId) {
+      const tutActive = TUT.enterHangarCheck(false);
+      if (!tutActive && animateGate && verifiedStudentId) {
         const who = verifiedStudentName || verifiedStudentId;
         setTimeout(() => {
           showCommanderLine({
@@ -2261,15 +2638,19 @@
         window.__starwarpHintTimer = setTimeout(() => el.controlHint.classList.add('fade-out'), 5000);
       }
       engine.startGame(urlStep, activeGameMode, Boolean(useCustomAppearance));
-      showCommanderLine({
-        eyebrow: activeGameMode === 'challenge' ? '★ CHALLENGE BRIEFING ★' : `★ MISSION OBJECTIVE · MULTIPLES OF ${checkNum} ★`,
-        message:
-          activeGameMode === 'challenge'
-            ? 'Unstable Void sectors ahead! Stay sharp, blast meteors, and clear every multiple wave!'
-            : `Follow the wormholes with multiples of ${checkNum} and explore as far as you could!`,
-        durationMs: 4200,
-        pos: 'bottom',
-      });
+      if (TUT.getStep() === 'launch') {
+        TUT.onMissionLaunched();
+      } else {
+        showCommanderLine({
+          eyebrow: activeGameMode === 'challenge' ? '★ CHALLENGE BRIEFING ★' : `★ MISSION OBJECTIVE · MULTIPLES OF ${checkNum} ★`,
+          message:
+            activeGameMode === 'challenge'
+              ? 'Unstable Void sectors ahead! Stay sharp, blast meteors, and clear every multiple wave!'
+              : `Follow the wormholes with multiples of ${checkNum} and explore as far as you could!`,
+          durationMs: 4200,
+          pos: 'bottom',
+        });
+      }
     };
 
     if (!skipTakeoff && engine.mode === 'hangar' && el.hangarScreen.classList.contains('active')) {
@@ -2438,6 +2819,7 @@
   }
 
   async function handleGameOver(summary) {
+    TUT.onGameOver(summary);
     const studentId = verifiedStudentId || getCleanStudentId() || 'guest';
     const studentName = verifiedStudentName || '';
     const house = verifiedHouse || '';
@@ -3228,6 +3610,7 @@
             if (engine.setCustomEquipped) engine.setCustomEquipped(inv.getSnapshot());
             if (cEl.hint) cEl.hint.textContent = `Equipped ${part.name}! Live preview updated on Bay C.`;
             renderPartsGrid();
+            TUT.onPartEquipped();
           } else {
             const res = await inv.craft(pid);
             if (res.ok) {
@@ -3257,6 +3640,7 @@
       renderPartsGrid();
       if (el.hangarScreen) el.hangarScreen.classList.add('custom-lab-open');
       if (cEl.modal) cEl.modal.classList.add('active');
+      TUT.onCustomLabOpened();
     }
 
     function closeCustomLab() {
@@ -3430,6 +3814,7 @@
       audio.playTap();
       if (cEl.dropModal) cEl.dropModal.classList.remove('active');
       flushPendingHangarDrops();
+      TUT.onDropClaimed();
     });
     if (cEl.dropEquipBtn) {
       cEl.dropEquipBtn.addEventListener('click', async () => {
@@ -3451,6 +3836,7 @@
         audio.startHangarBgm();
         renderPilotProfile();
         openCustomLab();
+        TUT.onPartEquipped();
       });
     }
 
@@ -3609,6 +3995,8 @@
             durationMs: 25000,
             pos: 'bottom',
           });
+        } else if (params.get('demo_tutorial') === '1') {
+          TUT.enterHangarCheck(true);
         }
       } catch (err) {
         console.error('demo_custom_lab error:', err);

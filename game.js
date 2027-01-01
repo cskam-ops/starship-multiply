@@ -3517,6 +3517,19 @@
       this.hangarOverview = Boolean(isOverview);
     }
 
+    setTutorialPaused(paused) {
+      this.tutorialPaused = Boolean(paused);
+    }
+
+    getActiveMeteorCount() {
+      if (!this.meteors) return 0;
+      return this.meteors.filter((m) => m && m.active).length;
+    }
+
+    isIntroActive() {
+      return Boolean(this.intro && this.intro.active);
+    }
+
     setCustomLabMode(enabled) {
       this.customLabMode = Boolean(enabled);
       if (this.customLabMode) {
@@ -7280,25 +7293,129 @@
         bore.position.set(0, 0, 1.12);
         cGrp.add(bore);
 
-        // Full-lane charge effect (hidden until dodge phase — ALL lanes charge equally!)
-        const chargeOrb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.55, 12, 12),
+        // v35.0: Inward energy-gathering charging sphere (inspired by user reference image_3.png!)
+        if (!this._bossChargeCoreTex) {
+          const c = document.createElement('canvas');
+          c.width = 256;
+          c.height = 256;
+          const ctx = c.getContext('2d');
+          const cx = 128;
+          const cy = 128;
+          // Translucent glowing plasma shell dome
+          const domeG = ctx.createRadialGradient(cx, cy, 12, cx, cy, 114);
+          domeG.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+          domeG.addColorStop(0.26, 'rgba(255,255,255,0.92)');
+          domeG.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+          domeG.addColorStop(0.76, 'rgba(255,255,255,0.22)');
+          domeG.addColorStop(0.88, 'rgba(255,255,255,0.48)');
+          domeG.addColorStop(0.95, 'rgba(255,255,255,0.0)');
+          ctx.fillStyle = domeG;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 116, 0, Math.PI * 2);
+          ctx.fill();
+          this._bossChargeCoreTex = new THREE.CanvasTexture(c);
+        }
+        if (!this._bossChargeStreakTex) {
+          const c = document.createElement('canvas');
+          c.width = 256;
+          c.height = 256;
+          const ctx = c.getContext('2d');
+          const cx = 128;
+          const cy = 128;
+          ctx.clearRect(0, 0, 256, 256);
+          // 18 sharp radial light spikes pulling straight INTO center
+          for (let i = 0; i < 18; i++) {
+            const ang = (i / 18) * Math.PI * 2 + (i % 2 === 0 ? 0.08 : -0.05);
+            const rOuter = i % 3 === 0 ? 124 : i % 2 === 0 ? 102 : 82;
+            const rInner = 16 + (i % 3) * 6;
+            const sg = ctx.createLinearGradient(
+              cx + Math.cos(ang) * rInner,
+              cy + Math.sin(ang) * rInner,
+              cx + Math.cos(ang) * rOuter,
+              cy + Math.sin(ang) * rOuter
+            );
+            sg.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+            sg.addColorStop(0.45, 'rgba(255,255,255,0.72)');
+            sg.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+            ctx.strokeStyle = sg;
+            ctx.lineWidth = i % 3 === 0 ? 5.5 : 3.2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner);
+            ctx.lineTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
+            ctx.stroke();
+          }
+          // 4 crackling electric lightning arcs converging into the core
+          ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+          ctx.lineWidth = 2.6;
+          for (let k = 0; k < 4; k++) {
+            const baseA = k * (Math.PI / 2) + 0.35;
+            ctx.beginPath();
+            for (let s = 0; s <= 5; s++) {
+              const t = s / 5;
+              const rad = 18 + t * 88;
+              const jitter = s === 0 ? 0 : (Math.sin(s * 7.3 + k * 2.1) * 0.16);
+              const px = cx + Math.cos(baseA + jitter) * rad;
+              const py = cy + Math.sin(baseA + jitter) * rad;
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          }
+          this._bossChargeStreakTex = new THREE.CanvasTexture(c);
+        }
+
+        const chargeDome = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.35, 2.35),
           new THREE.MeshBasicMaterial({
-            color: def.coreHex || 0xffffff,
+            map: this._bossChargeCoreTex,
+            color: def.accentHex,
             transparent: true,
             opacity: 0.92,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
+            side: THREE.DoubleSide,
           })
         );
-        chargeOrb.position.set(0, 0, 1.35);
+        chargeDome.position.set(0, 0, 1.38);
+        chargeDome.visible = false;
+        cGrp.add(chargeDome);
+
+        const chargeOrb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.46, 12, 12),
+          new THREE.MeshBasicMaterial({
+            color: def.coreHex || 0xffffff,
+            transparent: true,
+            opacity: 0.98,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        chargeOrb.position.set(0, 0, 1.42);
         chargeOrb.visible = false;
         cGrp.add(chargeOrb);
 
         const chargeGlow = new THREE.Mesh(
-          new THREE.RingGeometry(0.65, 1.02, 20),
+          new THREE.PlaneGeometry(2.9, 2.9),
           new THREE.MeshBasicMaterial({
+            map: this._bossChargeStreakTex,
             color: def.accentHex,
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        chargeGlow.position.set(0, 0, 1.44);
+        chargeGlow.visible = false;
+        cGrp.add(chargeGlow);
+
+        const chargeStreaks = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.45, 2.45),
+          new THREE.MeshBasicMaterial({
+            map: this._bossChargeStreakTex,
+            color: 0xffffff,
             transparent: true,
             opacity: 0.85,
             blending: THREE.AdditiveBlending,
@@ -7306,12 +7423,33 @@
             side: THREE.DoubleSide,
           })
         );
-        chargeGlow.position.set(0, 0, 1.42);
-        chargeGlow.visible = false;
-        cGrp.add(chargeGlow);
+        chargeStreaks.position.set(0, 0, 1.46);
+        chargeStreaks.visible = false;
+        cGrp.add(chargeStreaks);
+
+        // 8 sharp energy shards visibly rushing straight INTO the cannon core!
+        const chargeSparks = [];
+        for (let si = 0; si < 8; si++) {
+          const ang = (si / 8) * Math.PI * 2;
+          const spMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.75, 0.085),
+            new THREE.MeshBasicMaterial({
+              color: si % 2 === 0 ? 0xffffff : def.accentHex,
+              transparent: true,
+              opacity: 0.9,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+            })
+          );
+          spMesh.rotation.z = ang;
+          spMesh.visible = false;
+          cGrp.add(spMesh);
+          chargeSparks.push({ mesh: spMesh, angle: ang, phase: si / 8 });
+        }
 
         grp.add(cGrp);
-        chargeCannons.push({ grp: cGrp, chargeOrb, chargeGlow, bore, flashTimer: 0 });
+        chargeCannons.push({ grp: cGrp, chargeOrb, chargeGlow, chargeDome, chargeStreaks, chargeSparks, bore, flashTimer: 0 });
       });
 
       // Floating glowing ENERGY HOLOGRAM banner ABOVE the Boss (NO dark rectangle box! Keeps Boss face 100% visible!)
@@ -7533,19 +7671,49 @@
         const show = Boolean(active) || cn.flashTimer > 0;
         cn.chargeOrb.visible = show;
         cn.chargeGlow.visible = show;
+        if (cn.chargeDome) cn.chargeDome.visible = show;
+        if (cn.chargeStreaks) cn.chargeStreaks.visible = show;
+        if (cn.chargeSparks) {
+          cn.chargeSparks.forEach((sp) => { sp.mesh.visible = Boolean(active) || cn.flashTimer > 0; });
+        }
         if (cn.flashTimer > 0) {
-          cn.chargeOrb.scale.setScalar(1.35);
-          cn.chargeGlow.scale.setScalar(1.55);
+          cn.chargeOrb.scale.setScalar(1.45);
+          cn.chargeGlow.scale.setScalar(1.75);
+          if (cn.chargeDome) cn.chargeDome.scale.setScalar(1.55);
+          if (cn.chargeStreaks) cn.chargeStreaks.scale.setScalar(1.85);
           cn.bore.material.opacity = 1.0;
         } else if (active) {
-          const wobble = 0.92 + Math.sin(this.elapsed * 24 + idx * 0.9) * 0.14;
-          const orbS = (0.35 + p * 1.1) * wobble;
+          const wobble = 0.92 + Math.sin(this.elapsed * 26 + idx * 0.9) * 0.14;
+          const orbS = (0.38 + p * 1.18) * wobble;
           cn.chargeOrb.scale.setScalar(orbS);
-          // Converging ring shrinks inward tightly as the cannon reaches full charge!
-          const ringS = Math.max(0.45, (2.2 - p * 1.45)) * wobble;
-          cn.chargeGlow.scale.setScalar(ringS);
-          cn.chargeGlow.rotation.z += 0.08;
-          cn.bore.material.opacity = 0.65 + p * 0.35;
+          const domeS = (0.72 + p * 1.05) * (0.95 + Math.cos(this.elapsed * 18 + idx) * 0.08);
+          if (cn.chargeDome) {
+            cn.chargeDome.scale.setScalar(domeS);
+            cn.chargeDome.rotation.z += 0.045;
+          }
+          // Glowing radial energy flare gathering inward toward center!
+          cn.chargeGlow.scale.setScalar((1.05 + p * 0.92) * wobble);
+          cn.chargeGlow.rotation.z += 0.11;
+          if (cn.chargeStreaks) {
+            cn.chargeStreaks.scale.setScalar((1.2 + p * 0.8) * (1.0 - Math.sin(this.elapsed * 22 + idx) * 0.08));
+            cn.chargeStreaks.rotation.z -= 0.14;
+          }
+          // 8 sharp energy streaks pulled straight INTO the center of the cannon!
+          if (cn.chargeSparks) {
+            cn.chargeSparks.forEach((sp, si) => {
+              const cycle = (this.elapsed * (1.55 + p * 1.35) + sp.phase + idx * 0.17) % 1;
+              const dist = (1.0 - cycle) * (1.75 + p * 0.65) + 0.12;
+              sp.mesh.position.set(
+                Math.cos(sp.angle) * dist,
+                Math.sin(sp.angle) * dist,
+                1.44
+              );
+              const stretch = 0.55 + (1.0 - cycle) * 0.85;
+              sp.mesh.scale.set(stretch, 1, 1);
+              sp.mesh.material.opacity = Math.sin(cycle * Math.PI) * (0.75 + p * 0.25);
+            });
+          }
+          cn.bore.material.opacity = 0.72 + p * 0.28;
         } else {
           cn.bore.material.opacity = 0.6;
         }
@@ -8213,16 +8381,17 @@
         this.rafId = requestAnimationFrame(tick);
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrame) / 1000));
         this.lastFrame = now;
-        this.elapsed += dt;
-
-        this._updateShip(dt);
-        this._updateMpPeers(dt);
-        this._updateLightspeed(dt);
-        this._updateLasersAndMeteors(dt);
-        this._updateMpBoss(dt);
-        this._updateEnvironment(dt);
-        this._updateWave(dt);
-        this._updateCamera(dt);
+        if (!(this.tutorialPaused && this.mode === 'playing')) {
+          this.elapsed += dt;
+          this._updateShip(dt);
+          this._updateMpPeers(dt);
+          this._updateLightspeed(dt);
+          this._updateLasersAndMeteors(dt);
+          this._updateMpBoss(dt);
+          this._updateEnvironment(dt);
+          this._updateWave(dt);
+          this._updateCamera(dt);
+        }
 
         // v29.0: When Boss fires laser beams, hide beams during the main pass so they render ultra-bright
         // ABOVE the Street Fighter Super-style dimmed backdrop!
