@@ -179,11 +179,44 @@
     return chosen.sort((a, b) => a - b);
   }
 
+  function generateBossBarrageVolley(roomPin, stage, volleyIdx, laneCount) {
+    const st = Number(stage) || 1;
+    const lanes = Math.max(4, st >= 3 ? 7 : Number(laneCount) || 6);
+    const vIdx = Math.max(1, Number(volleyIdx) || 1);
+    const isFireball = st >= 3;
+    const isMixedC2 = st === 2;
+    const wantCount = isFireball ? 3 : 2;
+    const count = Math.min(wantCount, Math.max(1, lanes - 2));
+    const rng = _mulberry32(_hashSeed(`${String(roomPin || '0000').trim()}:BARRAGE:S${st}:V${vIdx}:L${lanes}`));
+    const pool = [];
+    for (let i = 0; i < lanes; i++) pool.push(i);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    const targetLanes = pool.slice(0, count).sort((a, b) => a - b);
+    const isIceFlags = targetLanes.map((_, idx) =>
+      isMixedC2 ? (idx === 0 ? true : idx === 1 ? false : rng() < 0.5) : false
+    );
+    return { targetLanes, isIceFlags, isFireball, isMixedC2, volleyIdx: vIdx };
+  }
+
   function generateBossWave(stage, laneCount, hpRatio, fixedDangerLanes, roomPin, waveNum, mustIncludeLane) {
     const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
     const st = Number(stage) || 1;
     const lanes = Math.max(4, st >= 3 ? 7 : Number(laneCount) || 6);
-    const factor = randInt(def.minFactor, def.maxFactor);
+    let factor = randInt(def.minFactor, def.maxFactor);
+    // v41.0: Multiples of 10 are too easy for the final Boss (C3 Prime Overlord) — exclude 10!
+    if (st >= 3) {
+      let fGuard = 0;
+      while (factor === 10 && fGuard < 25) {
+        fGuard++;
+        factor = randInt(def.minFactor, def.maxFactor);
+      }
+      if (factor === 10) factor = 12;
+    }
     const ratio = Math.max(0, Math.min(1, Number(hpRatio !== undefined ? hpRatio : 1)));
 
     // v29.0: Preview strictly 1.5s; cooldown (回氣期) reduced by 35% (×0.65) for faster tempo!
@@ -1215,6 +1248,7 @@
     computeBossHp,
     computeSharedDangerLanes,
     generateBossWave,
+    generateBossBarrageVolley,
     getStageForQuestion,
     scaleMeteorHp,
     getFirebaseDbUrl,

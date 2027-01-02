@@ -937,6 +937,26 @@
     }
     if (mpEl.sumModal) mpEl.sumModal.classList.add('active');
     renderMpNameTags([]);
+    const rawName = String(verifiedStudentName || '').trim();
+    const who =
+      rawName && rawName === rawName.toUpperCase() && /[A-Z]{2}/.test(rawName)
+        ? rawName.toLowerCase().replace(/\b[a-z]/g, (ch) => ch.toUpperCase())
+        : rawName || verifiedStudentId || 'Pilot';
+    const raidMsg = isSurvive
+      ? `Great flying, ${who}! You faced the fireball storm and represented your House with pride!`
+      : isAllDrones
+        ? `Brave effort, ${who}! Your squad pushed through ${clearedStage >= 1 ? `Boss C${clearedStage}` : 'the Raid waves'}. Regroup and strike again!`
+        : clearedStage >= 3
+          ? `Outstanding victory, ${who}! Your team defeated the Prime Overlord together — the galaxy is safe!`
+          : `Awesome teamwork, ${who}! Great job blasting meteors and damaging the Boss together!`;
+    setTimeout(() => {
+      showCommanderLine({
+        eyebrow: isSurvive ? '★ SURVIVAL DEBRIEFING ★' : isAllDrones ? '★ SQUAD ENCOURAGEMENT ★' : '★ RAID VICTORY DEBRIEF ★',
+        message: raidMsg,
+        durationMs: 8500,
+        pos: 'bottom',
+      });
+    }, 320);
   }
 
   function handleMpStageComplete(stageNum) {
@@ -1368,7 +1388,7 @@
         const pbEl = btn.querySelector('.ship-pb');
         const gateEl = btn.querySelector('.ship-gate-tag');
         const inv = customApi && customApi.inventory;
-        const tot = inv ? inv.getTotalPartsCount() : 88;
+        const tot = inv ? inv.getTotalPartsCount() : 92;
         const owned = inv ? inv.getTotalOwnedCount() : 4;
         if (pbEl) {
           pbEl.className = 'ship-pb best';
@@ -1465,7 +1485,7 @@
 
     if (currentShipNum === 11) {
       const cnt = customApi && customApi.inventory ? customApi.inventory.getTotalOwnedCount() : 4;
-      const tot = customApi && customApi.inventory ? customApi.inventory.getTotalPartsCount() : 88;
+      const tot = customApi && customApi.inventory ? customApi.inventory.getTotalPartsCount() : 92;
       el.shipPbBadge.className = 'ship-pb-pill status-passed';
       el.shipPbBadge.textContent = `✦ ${cnt}/${tot} Parts`;
       if (el.gradeCheckBadge) {
@@ -1749,7 +1769,7 @@
   }
 
   function getCommanderPortraitUrl() {
-    return `./assets/commander-m-${getCommanderHouseKey()}.png?v=37.0`;
+    return `./assets/commander-m-${getCommanderHouseKey()}.png?v=41.0`;
   }
 
   function hideCommanderLine() {
@@ -2589,7 +2609,7 @@
         <span class="num" style="color:${s.glow};">${isUlt ? 'X' : isCustom ? 'C' : s.num}</span>
         <span class="ship-stars" aria-label="${isUlt ? 'Apex Flagship' : isCustom ? 'Custom Forge' : `Difficulty ${stars} of 3`}">${isUlt ? '✦✦✦' : isCustom ? 'CUSTOM' : '★'.repeat(stars)}</span>
         <span class="mini-name">${s.name}</span>
-        <span class="ship-pb new">${isUlt ? 'LOCKED' : isCustom ? '4/88' : 'NEW'}</span>
+        <span class="ship-pb new">${isUlt ? 'LOCKED' : isCustom ? '4/92' : 'NEW'}</span>
         <span class="ship-gate-tag">${isCustom ? 'BUILD' : ''}</span>
       `;
       btn.addEventListener('click', () => {
@@ -3435,16 +3455,19 @@
     }
 
     function openShipChoiceModal(shipNum) {
-      if (TUT && TUT.getStep && TUT.getStep() === 'launch') {
+      const isChal = shipNum === 10;
+      const mode = isChal ? 'challenge' : 'classic';
+      if (!isChal && TUT && TUT.getStep && TUT.getStep() === 'launch') {
         beginGameplay('classic', false, false);
         return;
       }
       const modal = document.getElementById('shipChoiceModal');
       if (!modal) {
-        beginGameplay('classic', false, false);
+        beginGameplay(mode, false, false);
         return;
       }
-      const def = ships.find((d) => d.num === shipNum) || ships[0];
+      modal.dataset.mode = mode;
+      const def = ships.find((d) => d.num === shipNum) || { num: 10, name: 'Omega-X' };
       const titleEl = document.getElementById('shipChoiceTitle');
       const defName = document.getElementById('choiceDefaultName');
       const custName = document.getElementById('choiceCustomName');
@@ -3452,8 +3475,8 @@
       const custImg = document.getElementById('choiceCustomImg');
       const hName = verifiedHouse || (verifiedIsTeacher ? 'Purple' : 'Blue');
 
-      if (titleEl) titleEl.textContent = `Multiples of ${def.num}`;
-      if (defName) defName.textContent = `#${def.num} ${def.name}`;
+      if (titleEl) titleEl.textContent = isChal ? 'Challenge · Unit X' : `Multiples of ${def.num}`;
+      if (defName) defName.textContent = isChal ? 'X · Omega-X' : `#${def.num} ${def.name}`;
       if (custName) custName.textContent = 'Custom Forge';
       if (engine && engine.getShipThumbDataUrl) {
         const dUrl = engine.getShipThumbDataUrl(def.num, hName, null);
@@ -3477,16 +3500,18 @@
       scDefault.addEventListener('click', () => {
         audio.unlock();
         audio.playTap();
+        const mode = scModal && scModal.dataset.mode === 'challenge' ? 'challenge' : 'classic';
         if (scModal) scModal.classList.remove('active');
-        beginGameplay('classic', false, false);
+        beginGameplay(mode, false, false);
       });
     }
     if (scCustom) {
       scCustom.addEventListener('click', () => {
         audio.unlock();
         audio.playTap();
+        const mode = scModal && scModal.dataset.mode === 'challenge' ? 'challenge' : 'classic';
         if (scModal) scModal.classList.remove('active');
-        beginGameplay('classic', false, true);
+        beginGameplay(mode, false, true);
       });
     }
     if (scEdit) {
@@ -3506,10 +3531,6 @@
 
     el.launchBtn.addEventListener('click', () => {
       audio.unlock();
-      if (currentShipNum === 10) {
-        beginGameplay('challenge', false, false);
-        return;
-      }
       if (currentShipNum === 11) {
         audio.playTap();
         if (window.__openCustomLab) window.__openCustomLab();

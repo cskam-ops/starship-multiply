@@ -7884,6 +7884,7 @@
       b.phase = 'barrage';
       b.phaseTimer = 12.0;
       b.barrageTick = 0.25;
+      b.barrageVolleyIdx = 0;
       b.lastBarrageLane = -1;
       if (this.mpRole === 'teacher' && this.cb.onMpHostBossSync) {
         this.cb.onMpHostBossSync({
@@ -7897,9 +7898,9 @@
       if (audio.playBossPhaseBreak) audio.playBossPhaseBreak(b.stage);
       const label =
         b.stage === 1
-          ? { title: 'METEOR BARRAGE!', sub: 'BOSS SHIELDED · 3-LANE VOLLEY (12s)!' }
+          ? { title: 'METEOR BARRAGE!', sub: 'BOSS SHIELDED · 2-LANE VOLLEY (12s)!' }
           : b.stage === 2
-            ? { title: 'ICE & METEOR BARRAGE!', sub: 'BOSS SHIELDED · 3-LANE MIX (12s)!' }
+            ? { title: 'ICE & METEOR BARRAGE!', sub: 'BOSS SHIELDED · 2-LANE MIX (12s)!' }
             : { title: 'FIREBALL BARRAGE!', sub: 'BOSS SHIELDED · DODGE (12s)!' };
       if (this.cb.onFeedback) {
         this.cb.onFeedback({ type: 'sector', scoreText: label.title, subText: label.sub });
@@ -7970,34 +7971,28 @@
       const xs = this._getLaneXs();
       if (!xs.length) return;
       const mpApi = window.STARWARP_MP;
+      const roomPin = String(this.mpRoomPin || (mpApi && mpApi.client && mpApi.client.pin) || '0000').trim();
 
-      const isFireball = b.stage >= 3;
-      const isMixedC2 = b.stage === 2;
+      b.barrageVolleyIdx = (Number(b.barrageVolleyIdx) || 0) + 1;
+      const vIdx = b.barrageVolleyIdx;
+
+      // v41.0: Deterministic room-seeded barrage volley so EVERY device spawns the EXACT same lanes & rock types!
+      const volley =
+        mpApi && mpApi.generateBossBarrageVolley
+          ? mpApi.generateBossBarrageVolley(roomPin, b.stage, vIdx, xs.length)
+          : {
+              targetLanes: [0, Math.min(xs.length - 1, 2)],
+              isIceFlags: [false, false],
+              isFireball: b.stage >= 3,
+              isMixedC2: b.stage === 2,
+            };
+
+      const { targetLanes, isIceFlags, isFireball, isMixedC2 } = volley;
       const speedMult = isFireball ? 0.7 : isMixedC2 ? 0.64 : 0.75;
       const mz = b.enterZ + 3.2;
 
-      // v38.0: Balanced Boss Barrage volleys for Raid multiplayer:
-      //  - C1 (6 lanes): 2 random NORMAL meteors w/ sqrt-scaled HP
-      //  - C2 (6 lanes): 2 random MIXED (normal + ice crystal) meteors w/ sqrt-scaled HP
-      //  - C3 (7 lanes): 3 random bulletproof Fireballs
-      const pool = xs.map((_, idx) => idx);
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const tmp = pool[i];
-        pool[i] = pool[j];
-        pool[j] = tmp;
-      }
-      const wantCount = isFireball ? 3 : 2;
-      const count = Math.min(wantCount, Math.max(1, xs.length - 2));
-      let targetLanes = pool.slice(0, count);
-      const sig = targetLanes.slice().sort((a, c) => a - c).join(',');
-      if (sig === b.lastBarrageSig && pool.length > count) {
-        targetLanes = pool.slice(1, 1 + count);
-      }
-      b.lastBarrageSig = targetLanes.slice().sort((a, c) => a - c).join(',');
-
       targetLanes.forEach((laneIdx, idx) => {
-        const isIceLane = isMixedC2 ? (idx === 0 ? true : idx === 1 ? false : Math.random() < 0.5) : false;
+        const isIceLane = Boolean(isIceFlags[idx]);
         const maxHp = isFireball
           ? 999
           : mpApi && mpApi.scaleMeteorHp
@@ -8005,6 +8000,7 @@
             : isIceLane
               ? 4
               : 3;
+        const mpIdx = `b_${b.stage}_${vIdx}_${idx}`;
         // Pass visual tier (2 for Ice Crystal, 1 for Normal Stone) so C1 NEVER looks like Ice Crystal!
         const m = this._createMeteorMesh(isFireball ? 999 : isIceLane ? 2 : 1, isFireball);
         let hpBar = null;
@@ -8024,6 +8020,8 @@
         this.meteorGroup.add(m.group);
         this.meteors.push({
           ...m,
+          mpIdx,
+          isBossBarrage: true,
           isIce: isIceLane,
           hpBar,
           hpBarMat,
@@ -8032,8 +8030,8 @@
           maxHp,
           speedMult,
           hitFlash: 0,
-          rx: isFireball ? 3.2 : 1.5 + Math.random() * 1.2,
-          ry: isFireball ? 2.4 : 1.2 + Math.random() * 1.1,
+          rx: isFireball ? 3.2 : 1.8,
+          ry: isFireball ? 2.4 : 1.4,
         });
         if (b.chargeCannons && b.chargeCannons[laneIdx]) {
           b.chargeCannons[laneIdx].flashTimer = 0.28;

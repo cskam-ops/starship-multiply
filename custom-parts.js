@@ -16,7 +16,7 @@
   };
 
   const PARTS = [
-    // ---- HULL (22: 8 Common, 6 Rare, 5 Epic, 3 Legendary) ----
+    // ---- HULL (23: 9 Common, 6 Rare, 5 Epic, 3 Legendary) ----
     { id: 'hull_c1', slot: 'hull', rarity: 'common', name: 'Scout Dart' },
     { id: 'hull_c2', slot: 'hull', rarity: 'common', name: 'Twin Rail' },
     { id: 'hull_c3', slot: 'hull', rarity: 'common', name: 'Flat Wedge' },
@@ -25,6 +25,7 @@
     { id: 'hull_c6', slot: 'hull', rarity: 'common', name: 'Arrowhead' },
     { id: 'hull_c7', slot: 'hull', rarity: 'common', name: 'Tri-Hull' },
     { id: 'hull_c8', slot: 'hull', rarity: 'common', name: 'Stealth Wedge' },
+    { id: 'hull_c9', slot: 'hull', rarity: 'common', name: 'Sky Interceptor' },
     { id: 'hull_r1', slot: 'hull', rarity: 'rare', name: 'Viper Fang' },
     { id: 'hull_r2', slot: 'hull', rarity: 'rare', name: 'Shield Bastion' },
     { id: 'hull_r3', slot: 'hull', rarity: 'rare', name: 'Talon Mk.II' },
@@ -40,7 +41,7 @@
     { id: 'hull_l2', slot: 'hull', rarity: 'legendary', name: 'Void Leviathan' },
     { id: 'hull_l3', slot: 'hull', rarity: 'legendary', name: 'Solaris Emperor' },
 
-    // ---- WINGS (22: 8 Common, 6 Rare, 5 Epic, 3 Legendary) ----
+    // ---- WINGS (23: 9 Common, 6 Rare, 5 Epic, 3 Legendary) ----
     { id: 'wings_c1', slot: 'wings', rarity: 'common', name: 'Straight Fins' },
     { id: 'wings_c2', slot: 'wings', rarity: 'common', name: 'Stub Deltas' },
     { id: 'wings_c3', slot: 'wings', rarity: 'common', name: 'Swept Blades' },
@@ -49,6 +50,7 @@
     { id: 'wings_c6', slot: 'wings', rarity: 'common', name: 'Clipped Arrows' },
     { id: 'wings_c7', slot: 'wings', rarity: 'common', name: 'Twin Fins' },
     { id: 'wings_c8', slot: 'wings', rarity: 'common', name: 'Valkyrie Twin-Pod' },
+    { id: 'wings_c9', slot: 'wings', rarity: 'common', name: 'Delta Canards' },
     { id: 'wings_r1', slot: 'wings', rarity: 'rare', name: 'Raptor Sweep' },
     { id: 'wings_r2', slot: 'wings', rarity: 'rare', name: 'Stealth Twin-Intake' },
     { id: 'wings_r3', slot: 'wings', rarity: 'rare', name: 'Armored Gull' },
@@ -60,11 +62,11 @@
     { id: 'wings_e3', slot: 'wings', rarity: 'epic', name: 'Valkyrie Tri-Fins' },
     { id: 'wings_e4', slot: 'wings', rarity: 'epic', name: 'Twin-Boom Gunship' },
     { id: 'wings_e5', slot: 'wings', rarity: 'epic', name: 'Solar Flare Arcs' },
-    { id: 'wings_l1', slot: 'wings', rarity: 'legendary', name: 'Seraph Energy Wings' },
+    { id: 'wings_l1', slot: 'wings', rarity: 'legendary', name: 'Lightning Blade Wings' },
     { id: 'wings_l2', slot: 'wings', rarity: 'legendary', name: 'Prismatic Crown' },
-    { id: 'wings_l3', slot: 'wings', rarity: 'legendary', name: 'Astral Energy Scythes' },
+    { id: 'wings_l3', slot: 'wings', rarity: 'legendary', name: 'Solar Halo Wings' },
 
-    // ---- ENGINE (22: 8 Common, 6 Rare, 5 Epic, 3 Legendary) ----
+    // ---- ENGINE (23: 9 Common, 6 Rare, 5 Epic, 3 Legendary) ----
     { id: 'engine_c1', slot: 'engine', rarity: 'common', name: 'Single Jet' },
     { id: 'engine_c2', slot: 'engine', rarity: 'common', name: 'Twin Nozzles' },
     { id: 'engine_c3', slot: 'engine', rarity: 'common', name: 'Box Vent' },
@@ -73,6 +75,7 @@
     { id: 'engine_c6', slot: 'engine', rarity: 'common', name: 'Tri-Cowl Main' },
     { id: 'engine_c7', slot: 'engine', rarity: 'common', name: 'Side Thrusters' },
     { id: 'engine_c8', slot: 'engine', rarity: 'common', name: 'Stealth Vent Twin' },
+    { id: 'engine_c9', slot: 'engine', rarity: 'common', name: 'Dual Slit Drive' },
     { id: 'engine_r1', slot: 'engine', rarity: 'rare', name: 'Triple Ion' },
     { id: 'engine_r2', slot: 'engine', rarity: 'rare', name: 'Vector Pods' },
     { id: 'engine_r3', slot: 'engine', rarity: 'rare', name: 'Turbo Ring' },
@@ -88,7 +91,7 @@
     { id: 'engine_l2', slot: 'engine', rarity: 'legendary', name: 'Infinity Halo Drive' },
     { id: 'engine_l3', slot: 'engine', rarity: 'legendary', name: 'Supernova Throne' },
 
-    // ---- AURA / POD (22: 8 Common, 6 Rare, 5 Epic, 3 Legendary) ----
+    // ---- AURA / POD (23: 9 Common, 6 Rare, 5 Epic, 3 Legendary) ----
     { id: 'aura_c1', slot: 'aura', rarity: 'common', name: 'Nav Beacon' },
     { id: 'aura_c2', slot: 'aura', rarity: 'common', name: 'Twin Blasters' },
     { id: 'aura_c3', slot: 'aura', rarity: 'common', name: 'Fin Antenna' },
@@ -97,6 +100,7 @@
     { id: 'aura_c6', slot: 'aura', rarity: 'common', name: 'Micro Missiles' },
     { id: 'aura_c7', slot: 'aura', rarity: 'common', name: 'Dual Radar' },
     { id: 'aura_c8', slot: 'aura', rarity: 'common', name: 'Twin Spoilers' },
+    { id: 'aura_c9', slot: 'aura', rarity: 'common', name: 'Tail Stabilizer' },
     { id: 'aura_r1', slot: 'aura', rarity: 'rare', name: 'Energy Halo' },
     { id: 'aura_r2', slot: 'aura', rarity: 'rare', name: 'Dorsal Railgun' },
     { id: 'aura_r3', slot: 'aura', rarity: 'rare', name: 'Twin Orbitals' },
@@ -1195,6 +1199,29 @@
         addFramedCockpit(root, 0.36, -0.35, 0.88, 0.4, 1.6, glowMat, dMat);
         break;
       }
+      case 'hull_c9': { // Sky Interceptor (clean swept needle fighter w/ raised dorsal spine)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 3.05), pMat);
+        body.position.set(0, 0.0, 0.22);
+        root.add(body);
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.35, 6), sMat);
+        nose.rotation.x = -Math.PI / 2;
+        nose.scale.set(1.05, 0.62, 1.0);
+        nose.position.set(0, -0.02, -2.42);
+        root.add(nose);
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 2.65), sMat);
+        spine.position.set(0, 0.3, 0.42);
+        root.add(spine);
+        [-0.58, 0.58].forEach((ox) => {
+          const intake = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 1.48), dMat);
+          intake.position.set(ox, -0.04, -0.15);
+          root.add(intake);
+          const glow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.92), glowMat);
+          glow.position.set(ox, 0.14, 0.12);
+          root.add(glow);
+        });
+        addFramedCockpit(root, 0.4, -0.45, 0.86, 0.42, 1.5, glowMat, dMat);
+        break;
+      }
       case 'hull_r5': { // Manta Strike (wide hydro-ray fighter!)
         const body = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.86, 3.35, 8), pMat);
         body.rotation.x = Math.PI / 2;
@@ -1571,57 +1598,92 @@
           addRailCannon(root, s * 2.75, -0.96, 0.55, 0.1, 2.0, dMat, goldMat, 0xe879f9, 2);
         });
         break;
-      case 'wings_l1': // Seraph Energy Wings (sleek emitter wing binders + grand curved plasma Energy Wings!)
+      case 'wings_l1': // Lightning Blade Wings (inspired by left ship in image_2.png: jagged electric crystal plasma blades fanning out!)
         addSide((s) => {
-          // Compact sculpted armored root hinge tucked cleanly against hull
-          const rootPod = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 1.56), dMat);
-          rootPod.position.set(s * 0.9, 0.14, 0.28);
-          root.add(rootPod);
-          const rootCap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 1.28), sMat);
-          rootCap.position.set(s * 0.92, 0.44, 0.24);
-          root.add(rootCap);
+          // Heavy swept armored wing pylon & outboard emitter nacelle
+          const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.24, 1.48), pMat);
+          pylon.position.set(s * 1.45, 0.04, 0.22);
+          pylon.rotation.y = s * -0.18;
+          root.add(pylon);
+          const leadingEdge = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.12, 0.28), sMat);
+          leadingEdge.position.set(s * 1.48, 0.08, -0.42);
+          leadingEdge.rotation.y = s * -0.22;
+          root.add(leadingEdge);
+          const nacelle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 1.62), dMat);
+          nacelle.position.set(s * 2.18, 0.06, 0.28);
+          root.add(nacelle);
+          const nacCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 1.38), sMat);
+          nacCap.position.set(s * 2.18, 0.3, 0.24);
+          root.add(nacCap);
+          // Forward twin plasma guns tucked along nacelle
+          addRailCannon(root, s * 1.62, -0.12, -0.68, 0.08, 1.56, dMat, sMat, glowMat.color.getHex(), 2);
 
-          // Single sleek swept armored wing binder (no cluttered stacked slabs!)
-          const binder = new THREE.Shape();
-          binder.moveTo(0.8 * s, -0.32);
-          binder.quadraticCurveTo(1.75 * s, -0.45, 2.75 * s, -0.02);
-          binder.lineTo(2.42 * s, 0.34);
-          binder.quadraticCurveTo(1.58 * s, 0.26, 0.8 * s, 0.62);
-          binder.closePath();
-          const bPts = s > 0 ? binder.getPoints(10) : binder.getPoints(10).reverse();
-          const bShape = new THREE.Shape(bPts);
-          const bGeo = new THREE.ExtrudeGeometry(bShape, {
-            depth: 0.11,
-            bevelEnabled: true,
-            bevelThickness: 0.035,
-            bevelSize: 0.035,
-            bevelSegments: 2,
+          // 6 Razor-sharp fanned jagged lightning-crystal plasma blades projecting outward & aft!
+          const shardSpecs = [
+            // [ox, oy, oz, len, w, yaw, pitch, roll]
+            [2.32, 0.24, 0.42, 2.75, 0.24, 0.42, 0.14, 0.48],
+            [2.42, 0.12, 0.62, 3.25, 0.28, 0.62, 0.06, 0.22],
+            [2.44, -0.02, 0.84, 2.95, 0.26, 0.84, -0.06, 0.0],
+            [2.32, -0.16, 0.98, 2.45, 0.22, 1.04, -0.14, -0.24],
+            [2.12, 0.36, 0.54, 1.95, 0.18, 0.32, 0.24, 0.72],
+            [1.92, -0.26, 1.12, 1.72, 0.16, 1.18, -0.22, -0.45],
+          ];
+          shardSpecs.forEach(([ox, oy, oz, len, w, yaw, pitch, roll], i) => {
+            const bladeGroup = new THREE.Group();
+            bladeGroup.position.set(s * ox, oy, oz);
+            bladeGroup.rotation.set(pitch, s * yaw, s * roll);
+
+            // Outer sharp crystalline plasma spear
+            const sGeo = new THREE.ConeGeometry(w, len, 4);
+            sGeo.translate(0, len * 0.5, 0);
+            sGeo.scale(1.0, 1.0, 0.34);
+            sGeo.rotateZ(s * -Math.PI / 2);
+            const outerShard = new THREE.Mesh(
+              sGeo,
+              i % 2 === 0 ? mHolo(pMat.color.getHex(), 0.78) : glowMat
+            );
+            bladeGroup.add(outerShard);
+
+            // Incandescent white-hot inner lightning core spine
+            const cGeo = new THREE.ConeGeometry(w * 0.42, len * 0.82, 4);
+            cGeo.translate(0, len * 0.41, 0);
+            cGeo.scale(1.0, 1.0, 0.26);
+            cGeo.rotateZ(s * -Math.PI / 2);
+            const coreMat = new THREE.MeshBasicMaterial({
+              color: 0xffffff,
+              transparent: true,
+              opacity: 0.92,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            });
+            coreMat.userData = { keepWhite: true };
+            bladeGroup.add(new THREE.Mesh(cGeo, coreMat));
+
+            root.add(bladeGroup);
           });
-          bGeo.rotateX(Math.PI / 2);
-          const bMesh = new THREE.Mesh(bGeo, pMat);
-          bMesh.position.set(0, 0.24, 0.08);
-          bMesh.rotation.z = s * 0.18;
-          root.add(bMesh);
 
-          // Graceful curved upper energy-projector arc sweeping outward like a falcon wing bone
-          const arcCurve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(0.88 * s, 0.36, -0.08),
-            new THREE.Vector3(1.62 * s, 0.82, 0.12),
-            new THREE.Vector3(2.58 * s, 1.02, 0.42),
-            new THREE.Vector3(3.18 * s, 0.86, 0.78),
-          ]);
-          const arcArmor = new THREE.Mesh(new THREE.TubeGeometry(arcCurve, 14, 0.085, 8, false), sMat);
-          root.add(arcArmor);
-          const arcGlow = new THREE.Mesh(new THREE.TubeGeometry(arcCurve, 14, 0.042, 6, false), glowMat);
-          arcGlow.position.y = -0.07;
-          root.add(arcGlow);
-
-          // Grand curved Plasma Energy Wing sails (upper main sweep + lower tucked sub-plume!)
-          addEnergyWingSail(root, s, 0.98, 0.42, 0.18, 3.05, 1.72, 0.86, 0.52, -0.14, 0.24, 0x22d3ee, 0.92);
-          addEnergyWingSail(root, s, 1.06, 0.08, 0.44, 2.35, 1.18, 0.72, 0.14, -0.26, -0.08, 0x22d3ee, 0.62);
-
-          // Sleek integrated wing-root lance cannon
-          addRailCannon(root, s * 1.48, -0.06, -0.52, 0.085, 1.68, dMat, sMat, 0x22d3ee, 2);
+          // Crisp zigzag lightning energy arc ribbons spanning across the crystal tips!
+          const arcPts = [
+            new THREE.Vector3(s * 2.38, 0.18, 0.52),
+            new THREE.Vector3(s * 3.15, 0.48, 0.95),
+            new THREE.Vector3(s * 3.65, 0.18, 1.48),
+            new THREE.Vector3(s * 4.25, 0.42, 1.92),
+          ];
+          const bolt = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPts), 14, 0.042, 5, false),
+            mGlow(glowMat.color.getHex())
+          );
+          root.add(bolt);
+          const arcPts2 = [
+            new THREE.Vector3(s * 2.36, -0.06, 0.68),
+            new THREE.Vector3(s * 3.08, -0.24, 1.32),
+            new THREE.Vector3(s * 3.82, -0.08, 1.95),
+          ];
+          const bolt2 = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPts2), 12, 0.036, 5, false),
+            sMat
+          );
+          root.add(bolt2);
         });
         break;
       case 'wings_l2': // Prismatic Crown (GOD-TIER colossal Sovereign Quad X-Wings w/ Energy Membranes!)
@@ -1686,6 +1748,22 @@
           [-0.12, 0.12].forEach((bx) => {
             addRailCannon(root, s * (1.92 + bx), -0.18, -1.02, 0.065, 1.05, dMat, sMat, 0x38bdf8, 1);
           });
+        });
+        break;
+      case 'wings_c9': // Delta Canards (sleek forward canards + clean clipped delta wings)
+        addSide((s) => {
+          const canard = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.09, 0.56), sMat);
+          canard.position.set(s * 1.15, 0.08, -1.08);
+          canard.rotation.y = s * -0.34;
+          root.add(canard);
+          addWingBlade(root, s, 1.62, -0.02, 0.36, 2.08, 0.12, 1.38, 0.06, -0.36, pMat, sMat, glowMat, dMat);
+          const tipPod = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.15, 8), dMat);
+          tipPod.rotation.x = Math.PI / 2;
+          tipPod.position.set(s * 2.55, 0.0, 0.52);
+          root.add(tipPod);
+          const tipGlow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.92), glowMat);
+          tipGlow.position.set(s * 2.55, 0.08, 0.52);
+          root.add(tipGlow);
         });
         break;
       case 'wings_r5': // SpaceShipTwo Booms (inspired by reference image_5.png: sweeping chrome delta + tall upturned twin tail booms!)
@@ -1794,71 +1872,114 @@
           root.add(web);
         });
         break;
-      case 'wings_l3': // Astral Energy Scythes (sleek swept scythe armor + upturned stabilizer + glowing Energy Wing sail!)
+      case 'wings_l3': // Solar Halo Wings (inspired by right ship in image_2.png: twin armored halo-ring emitters + blazing curved solar energy plumes!)
         addSide((s) => {
-          // Sculpted wing-root shoulder fairing
-          const rootFairing = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 1.85), dMat);
-          rootFairing.position.set(s * 0.94, 0.04, 0.28);
-          root.add(rootFairing);
-          const shoulderCap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 1.52), sMat);
-          shoulderCap.position.set(s * 0.96, 0.26, 0.24);
-          root.add(shoulderCap);
+          // Sculpted curved wing boom carrying the giant outboard halo ring emitter
+          const boom = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.34, 1.38), pMat);
+          boom.position.set(s * 1.48, 0.04, 0.16);
+          boom.rotation.y = s * -0.14;
+          root.add(boom);
+          const boomTop = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.14, 0.88), sMat);
+          boomTop.position.set(s * 1.48, 0.26, 0.14);
+          root.add(boomTop);
 
-          // Single sleek beveled crescent-scythe main armor wing (no stacked slabs!)
-          const scythe = new THREE.Shape();
-          scythe.moveTo(0.82 * s, -0.55);
-          scythe.quadraticCurveTo(1.95 * s, -0.35, 3.05 * s, 0.55);
-          scythe.quadraticCurveTo(2.48 * s, 0.85, 1.85 * s, 0.56);
-          scythe.lineTo(0.82 * s, 1.05);
-          scythe.closePath();
-          const scythePts = s > 0 ? scythe.getPoints(10) : scythe.getPoints(10).reverse();
-          const scytheShape = new THREE.Shape(scythePts);
-          const scytheGeo = new THREE.ExtrudeGeometry(scytheShape, {
-            depth: 0.12,
-            bevelEnabled: true,
-            bevelThickness: 0.04,
-            bevelSize: 0.04,
-            bevelSegments: 2,
+          // Twin colossal vertical armored Halo-Ring Emitter frames (signature silhouette!)
+          const haloGroup = new THREE.Group();
+          haloGroup.position.set(s * 2.28, 0.08, 0.22);
+          haloGroup.rotation.y = s * 0.22;
+
+          const outerFrame = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.14, 10, 28), sMat);
+          haloGroup.add(outerFrame);
+          const midRim = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.06, 8, 28), dMat);
+          haloGroup.add(midRim);
+          const plasmaRing = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.075, 8, 28), glowMat);
+          haloGroup.add(plasmaRing);
+
+          // Glowing central solar emitter orb inside each halo ring
+          const coreMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.94,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
           });
-          scytheGeo.rotateX(Math.PI / 2);
-          const scytheMesh = new THREE.Mesh(scytheGeo, pMat);
-          scytheMesh.position.set(0, 0.08, 0.02);
-          root.add(scytheMesh);
+          coreMat.userData = { keepWhite: true };
+          const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), coreMat);
+          haloGroup.add(coreOrb);
+          const coreHalo = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 12), mHolo(glowMat.color.getHex(), 0.45));
+          haloGroup.add(coreHalo);
 
-          // Leading-edge glowing vein hugging the swept scythe arm
-          const leadCurve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(0.86 * s, 0.08, -0.56),
-            new THREE.Vector3(1.96 * s, 0.12, -0.26),
-            new THREE.Vector3(3.04 * s, 0.18, 0.54),
-          ]);
-          const leadVein = new THREE.Mesh(new THREE.TubeGeometry(leadCurve, 12, 0.055, 6, false), glowMat);
-          root.add(leadVein);
+          // Upper & lower armored crescent horn fins framing the halo ring
+          const hornUp = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.02, 5), pMat);
+          hornUp.position.set(s * 0.18, 1.18, 0.14);
+          hornUp.rotation.z = s * -0.42;
+          hornUp.rotation.x = 0.28;
+          haloGroup.add(hornUp);
+          const hornDn = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.78, 5), pMat);
+          hornDn.position.set(s * 0.12, -1.08, 0.16);
+          hornDn.rotation.z = s * 0.48;
+          hornDn.rotation.x = -0.22;
+          haloGroup.add(hornDn);
 
-          // Crisp upturned SpaceShipTwo-style wingtip stabilizer blade
-          const tipFin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.08, 0.88), sMat);
-          tipFin.position.set(s * 2.96, 0.52, 0.66);
-          tipFin.rotation.z = s * -0.24;
-          tipFin.rotation.x = -0.22;
-          root.add(tipFin);
-          const tipGlow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.98, 0.1), glowMat);
-          tipGlow.position.set(s * 2.96, 0.54, 0.22);
-          tipGlow.rotation.z = s * -0.24;
-          tipGlow.rotation.x = -0.22;
-          root.add(tipGlow);
+          root.add(haloGroup);
 
-          // Dramatic curved crescent Plasma Energy Wing sails fanning gracefully aft!
-          addEnergyWingSail(root, s, 1.08, 0.06, 0.36, 2.75, 1.62, 0.92, 0.32, -0.18, 0.14, 0x22d3ee, 0.86);
-          addEnergyWingSail(root, s, 1.18, -0.12, 0.78, 2.05, 1.05, 0.68, -0.12, -0.34, -0.1, 0x22d3ee, 0.56);
+          // Sweeping upper & lower curved solar-plasma crescent plumes erupting aft from the halo emitter!
+          const plumeCurves = [
+            // [curve points, radius, opacity]
+            [
+              [
+                new THREE.Vector3(s * 2.28, 0.48, 0.36),
+                new THREE.Vector3(s * 3.12, 1.24, 0.88),
+                new THREE.Vector3(s * 3.85, 1.72, 1.65),
+                new THREE.Vector3(s * 3.92, 1.98, 2.55),
+              ],
+              0.24,
+              0.84,
+            ],
+            [
+              [
+                new THREE.Vector3(s * 2.38, 0.18, 0.42),
+                new THREE.Vector3(s * 3.22, 0.56, 1.08),
+                new THREE.Vector3(s * 4.02, 0.78, 1.88),
+                new THREE.Vector3(s * 4.25, 0.92, 2.75),
+              ],
+              0.18,
+              0.68,
+            ],
+            [
+              [
+                new THREE.Vector3(s * 2.3, -0.38, 0.38),
+                new THREE.Vector3(s * 3.02, -0.92, 0.96),
+                new THREE.Vector3(s * 3.55, -1.24, 1.72),
+                new THREE.Vector3(s * 3.68, -1.32, 2.38),
+              ],
+              0.17,
+              0.72,
+            ],
+          ];
+          plumeCurves.forEach(([pts, rad, op]) => {
+            const curve = new THREE.CatmullRomCurve3(pts);
+            const outerTube = new THREE.Mesh(
+              new THREE.TubeGeometry(curve, 18, rad, 8, false),
+              mHolo(glowMat.color.getHex(), op * 0.62)
+            );
+            outerTube.scale.set(1.0, 0.56, 1.0);
+            root.add(outerTube);
 
-          // Slender tilted astral energy emitter halo ring framing the wing root
-          const wingHalo = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.042, 8, 28), mHolo(0x22d3ee, 0.78));
-          wingHalo.position.set(s * 1.48, 0.18, 0.42);
-          wingHalo.rotation.y = s * -0.58;
-          wingHalo.rotation.x = 0.22;
-          root.add(wingHalo);
+            const innerTube = new THREE.Mesh(
+              new THREE.TubeGeometry(curve, 16, rad * 0.44, 6, false),
+              coreMat
+            );
+            innerTube.scale.set(1.0, 0.48, 1.0);
+            root.add(innerTube);
+          });
 
-          // Clean integrated forward micro-lance tip
-          addRailCannon(root, s * 1.54, -0.08, -0.62, 0.085, 1.62, dMat, sMat, 0x22d3ee, 2);
+          // Secondary translucent plasma energy ribbons connecting the curved arcs
+          addEnergyWingSail(root, s, 2.28, 0.42, 0.38, 2.25, 1.68, 1.05, 0.56, -0.22, 0.24, glowMat.color.getHex(), 0.74);
+          addEnergyWingSail(root, s, 2.28, -0.32, 0.42, 1.78, 1.15, 0.85, -0.42, -0.28, -0.18, pMat.color.getHex(), 0.52);
+
+          // Integrated forward plasma lance under boom
+          addRailCannon(root, s * 1.56, -0.18, -0.58, 0.085, 1.62, dMat, sMat, glowMat.color.getHex(), 2);
         });
         break;
       default: // wings_c1 Straight Fins (upgraded starter wings!)
@@ -2069,6 +2190,15 @@
           });
         });
         addBox(1.52, 0.18, 0.64, 0, -0.18, 1.56, arm);
+        break;
+      case 'engine_c9': // Dual Slit Drive (compact twin rectangular vector nozzles w/ clean center fin)
+        addBox(1.68, 0.42, 0.92, 0, 0.0, 1.58, body);
+        [-0.46, 0.46].forEach((ox) => {
+          addThrusterUnit(root, flames, ox, 0.0, 2.02, 0.24, 1.64, glowHex, body, trim);
+        });
+        const slitFin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.68, 0.82), arm);
+        slitFin.position.set(0, 0.48, 1.66);
+        root.add(slitFin);
         break;
       case 'engine_r5': { // Tri-Ring Array
         addThrusterUnit(root, flames, 0, 0.18, 1.82, 0.28, 2.02, 0xc084fc, arm, trim);
@@ -2398,6 +2528,22 @@
         const edge = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.06, 0.1), mGlow(glowHex));
         edge.position.set(0, 0.96, 0.78);
         root.add(edge);
+        break;
+      case 'aura_c9': // Tail Stabilizer (twin angled dorsal fins w/ crisp glowing spine beacon)
+        [-0.56, 0.56].forEach((ox, idx) => {
+          const s = idx === 0 ? -1 : 1;
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.86, 0.78), arm);
+          fin.position.set(ox, 0.72, 1.12);
+          fin.rotation.z = s * -0.22;
+          root.add(fin);
+          const trimEdge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.09), mGlow(glowHex));
+          trimEdge.position.set(ox, 0.74, 0.72);
+          trimEdge.rotation.z = s * -0.22;
+          root.add(trimEdge);
+        });
+        const spineCap = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.86), steel);
+        spineCap.position.set(0, 0.52, 1.02);
+        root.add(spineCap);
         break;
       case 'aura_r5': { // Tri-Shield Orbs
         const grp = new THREE.Group();

@@ -489,9 +489,10 @@
     const ribA = new THREE.Mesh(rGeo, rMat);
     ribA.rotation.x = Math.PI / 2;
     ribbonGroup.add(ribA);
-    const ribB = new THREE.Mesh(rGeo, rMat);
+    const rGeoB = rGeo.clone();
+    rGeoB.rotateY(Math.PI / 2);
+    const ribB = new THREE.Mesh(rGeoB, rMat);
     ribB.rotation.x = Math.PI / 2;
-    ribB.rotation.z = Math.PI / 2;
     ribbonGroup.add(ribB);
     parent.add(ribbonGroup);
 
