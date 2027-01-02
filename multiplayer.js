@@ -147,7 +147,7 @@
     };
   }
 
-  function computeSharedDangerLanes(roomPin, stage, waveNum, laneCount, hpRatio) {
+  function computeSharedDangerLanes(roomPin, stage, waveNum, laneCount, hpRatio, mustIncludeLane) {
     const st = Number(stage) || 1;
     // Always enforce canonical Boss lane count (C1/C2 = 6, C3 = 7) so C3 never clips to 6!
     const lanes = Math.max(4, st >= 3 ? 7 : Number(laneCount) || 6);
@@ -169,10 +169,17 @@
       idxs[i] = idxs[j];
       idxs[j] = tmp;
     }
-    return idxs.slice(0, dangerTarget).sort((a, b) => a - b);
+    const chosen = idxs.slice(0, dangerTarget);
+    // v40.0 hidden crowd-targeting rule: ensure the most crowded student lane is targeted!
+    if (Number.isInteger(mustIncludeLane) && mustIncludeLane >= 0 && mustIncludeLane < lanes) {
+      if (!chosen.includes(mustIncludeLane)) {
+        chosen[chosen.length - 1] = mustIncludeLane;
+      }
+    }
+    return chosen.sort((a, b) => a - b);
   }
 
-  function generateBossWave(stage, laneCount, hpRatio, fixedDangerLanes, roomPin, waveNum) {
+  function generateBossWave(stage, laneCount, hpRatio, fixedDangerLanes, roomPin, waveNum, mustIncludeLane) {
     const def = BOSS_DEFS[stage] || BOSS_DEFS[1];
     const st = Number(stage) || 1;
     const lanes = Math.max(4, st >= 3 ? 7 : Number(laneCount) || 6);
@@ -203,7 +210,7 @@
       ).sort((a, b) => a - b);
       if (dangerLanes.length > lanes - 2) dangerLanes = dangerLanes.slice(0, Math.max(2, lanes - 2));
     } else {
-      dangerLanes = computeSharedDangerLanes(roomPin, st, waveNum || 1, lanes, ratio);
+      dangerLanes = computeSharedDangerLanes(roomPin, st, waveNum || 1, lanes, ratio, mustIncludeLane);
     }
     const dangerSet = new Set(dangerLanes);
 

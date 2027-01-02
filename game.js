@@ -3567,8 +3567,9 @@
       this._clearMeteors();
       this._clearLasers();
       this._clearWave();
+      this.waveDelay = Math.max(this.waveDelay || 0, 99);
       this.bossBeamDim = 0;
-      this.invulnTimer = Math.max(this.invulnTimer || 0, 2.5);
+      this.invulnTimer = Math.max(this.invulnTimer || 0, 3.0);
     }
 
     getActiveWaveInfo() {
@@ -5173,7 +5174,7 @@
     }
 
     _handleShieldLoss(reasonText, damageAmount = 1) {
-      if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated)) {
+      if (this.mpActive && (this.mpRole === 'teacher' || this.mpEliminated || this.mpPaused || (this.mpBoss && this.mpBoss.defeating))) {
         return false;
       }
       if (this.invulnTimer > 0) {
@@ -7965,7 +7966,7 @@
 
     _spawnBossBarrageMeteor() {
       const b = this.mpBoss;
-      if (!b || !b.active || b.defeating) return;
+      if (!b || !b.active || b.defeating || this.mpPaused) return;
       const xs = this._getLaneXs();
       if (!xs.length) return;
       const mpApi = window.STARWARP_MP;
@@ -8231,6 +8232,7 @@
       const b = this.mpBoss;
       b.defeating = true;
       b.active = false;
+      this.mpPaused = true;
       const stage = b.stage;
       const z0 = b.enterZ || -27.5;
 
@@ -8308,6 +8310,7 @@
       if (this.cb.onMpBossUi) this.cb.onMpBossUi(null);
 
       setTimeout(() => {
+        if (!this.mpActive) return;
         this._clearMpBoss();
         if (stage < 3 && audio.startChallengeBgm) audio.startChallengeBgm();
         if (this.mpRole === 'teacher' && this.cb.onMpHostBossEnd) {
@@ -8315,6 +8318,33 @@
         }
         if (this.cb.onMpBossDefeated) this.cb.onMpBossDefeated(stage);
       }, 1750);
+    }
+
+    _pickMostCrowdedLane(laneCount) {
+      const lanes = Math.max(1, Number(laneCount) || 6);
+      const counts = new Array(lanes).fill(0);
+      let total = 0;
+      if (this.mpPeers) {
+        Object.values(this.mpPeers).forEach((p) => {
+          if (!p || p.eliminated) return;
+          const ln = Math.max(0, Math.min(lanes - 1, Number(p.lane) || 0));
+          counts[ln] += p.alive ? 1 : 0.5;
+          total += 1;
+        });
+      }
+      if (total === 0 && this.mpRole !== 'teacher' && !this.mpEliminated) {
+        return Math.max(0, Math.min(lanes - 1, Number(this.lane) || 0));
+      }
+      let maxC = 0;
+      for (let i = 0; i < lanes; i++) {
+        if (counts[i] > maxC) maxC = counts[i];
+      }
+      if (maxC <= 0) return null;
+      const tied = [];
+      for (let i = 0; i < lanes; i++) {
+        if (counts[i] === maxC) tied.push(i);
+      }
+      return tied[Math.floor(Math.random() * tied.length)];
     }
 
     _updateMpBoss(dt) {
@@ -8593,9 +8623,11 @@
         const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1;
         const lanes = b.stage >= 3 ? 7 : 6;
         const roomPin = String(this.mpRoomPin || (mpApi && mpApi.client && mpApi.client.pin) || '').trim();
+        // v40.0 hidden crowd-targeting rule: find the lane where most players dodged & target it!
+        const crowdedLane = this._pickMostCrowdedLane ? this._pickMostCrowdedLane(lanes) : null;
         b.waveNum = (Number(b.waveNum) || 1) + 1;
         b.wave = mpApi
-          ? mpApi.generateBossWave(b.stage, lanes, ratio, null, roomPin, b.waveNum)
+          ? mpApi.generateBossWave(b.stage, lanes, ratio, null, roomPin, b.waveNum, crowdedLane)
           : b.wave;
         b.phase = 'preview';
         b.phaseTimer = b.wave.previewSec;

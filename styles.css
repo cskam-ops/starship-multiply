@@ -5003,6 +5003,22 @@ body {
   background: var(--house-btn-hover, linear-gradient(135deg, #1d4ed8, #0ea5e9));
 }
 
+/* v40.0: Hide all Hangar UI during CMS Nova welcome tour so students focus purely on the 3D hangar & Commander! */
+#hangarScreen.tut-welcome-intro .top-bar,
+#hangarScreen.tut-welcome-intro #homeBoardPanel,
+#hangarScreen.tut-welcome-intro .hangar-bottom {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(10px);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+#hangarScreen .top-bar,
+#hangarScreen #homeBoardPanel,
+#hangarScreen .hangar-bottom {
+  transition: opacity 0.34s ease, transform 0.34s ease;
+}
+
 /* Classic Spotlight Tutorial Backdrop (4-bar dark frame keeps target hole 100% full color & clickable!) */
 .tut-spotlight-layer {
   position: fixed;

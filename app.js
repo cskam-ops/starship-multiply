@@ -941,6 +941,8 @@
 
   function handleMpStageComplete(stageNum) {
     if (!mp || !mp.client.room) return;
+    engine.mpPaused = true;
+    if (engine.clearHazardsForIntermission) engine.clearHazardsForIntermission();
     if (mp.client.role === 'teacher') {
       mp.client.hostSetIntermission(stageNum);
     }
@@ -951,6 +953,8 @@
     if (!mp || !mp.client.room) return;
     if (mpMatchFinished) return;
     mpMatchFinished = true;
+    engine.mpPaused = true;
+    if (engine.clearHazardsForIntermission) engine.clearHazardsForIntermission();
     const finalReason = reason === 'all_drones' ? 'all_drones' : 'victory';
     if (mp.client.role === 'teacher') {
       mp.client.hostFinishMatch(finalReason);
@@ -1954,6 +1958,7 @@
         audio.unlock();
         audio.playTap();
         clearSpotlight();
+        if (el.hangarScreen) el.hangarScreen.classList.remove('tut-welcome-intro');
         saveStep('done');
         hideCommanderLine();
       });
@@ -2175,26 +2180,87 @@
       }, 100);
     }
 
+    function setWelcomeUiHidden(hidden) {
+      if (el.hangarScreen) {
+        el.hangarScreen.classList.toggle('tut-welcome-intro', Boolean(hidden));
+      }
+    }
+
     function pilotDisplayName() {
-      const n = String(verifiedStudentName || '').trim();
-      if (n) return n;
+      const raw = String(verifiedStudentName || '').trim();
+      if (raw) {
+        // Convert ALL-CAPS sheet names (e.g. "SUNG LUCIEN KAI LOK") into warm Title Case
+        if (raw === raw.toUpperCase() && /[A-Z]{2}/.test(raw)) {
+          return raw
+            .toLowerCase()
+            .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+        }
+        return raw;
+      }
       const id = String(verifiedStudentId || '').trim();
       return id || 'Pilot';
     }
 
     function showPick2Step() {
+      setWelcomeUiHidden(false);
       saveStep('pick2');
       const who = pilotDisplayName();
-      showStepSpotlight(
-        () => {
-          const card = document.querySelector('.ship-chip[data-ship="2"]');
-          return card ? card.getBoundingClientRect() : null;
-        },
-        8,
-        `First, ${who}, tap MULTIPLE 2 to choose your starter starship!`,
-        '★ STEP 1 · PICK SHIP ★',
-        'hangar'
-      );
+      setTimeout(() => {
+        if (step !== 'pick2' || isAnyDropBlocking()) return;
+        showStepSpotlight(
+          () => {
+            const card = document.querySelector('.ship-chip[data-ship="2"]');
+            return card ? card.getBoundingClientRect() : null;
+          },
+          8,
+          `Ready for takeoff, ${who}? Tap MULTIPLE 2 to pick your first starship!`,
+          '★ STEP 1 · PICK SHIP ★',
+          'hangar'
+        );
+      }, 280);
+    }
+
+    function showWelcomeSlide(slideIdx) {
+      const who = pilotDisplayName();
+      const cmdTitle = getCommanderName()
+        .toLowerCase()
+        .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+      setWelcomeUiHidden(true);
+
+      if (slideIdx === 0) {
+        saveStep('welcome');
+        showCommanderLine({
+          eyebrow: '★ CMS NOVA · TRANSMISSION ★',
+          message: `Welcome aboard the CMS Nova, ${who}! I'm ${cmdTitle} — great to have you on the crew.`,
+          sticky: true,
+          showSkip: true,
+          nextLabel: 'NEXT ▶',
+          onNext: () => showWelcomeSlide(1),
+          pos: 'hangar',
+        });
+      } else if (slideIdx === 1) {
+        saveStep('welcome');
+        showCommanderLine({
+          eyebrow: '★ CMS NOVA · HANGAR BAY ★',
+          message: 'This is our main hangar — where you report for duty, pick your starship, upgrade your gear, and launch into deep space.',
+          sticky: true,
+          showSkip: true,
+          nextLabel: 'NEXT ▶',
+          onNext: () => showWelcomeSlide(2),
+          pos: 'hangar',
+        });
+      } else {
+        saveStep('welcome');
+        showCommanderLine({
+          eyebrow: '★ MISSION BRIEFING ★',
+          message: 'Your mission: explore uncharted galaxies, fly through the right multiple wormholes, and stop the alien threats ahead!',
+          sticky: true,
+          showSkip: true,
+          nextLabel: "LET'S GO! ▶",
+          onNext: () => showPick2Step(),
+          pos: 'hangar',
+        });
+      }
     }
 
     function isAnyDropBlocking() {
@@ -2206,16 +2272,19 @@
     function enterHangarCheck(forceDemo) {
       forcedDemo = Boolean(forceDemo);
       if (verifiedIsTeacher && !forcedDemo) {
+        setWelcomeUiHidden(false);
         step = 'done';
         return false;
       }
       const saved = forcedDemo ? '' : readStep();
       if (saved === 'done') {
+        setWelcomeUiHidden(false);
         step = 'done';
         return false;
       }
       // Never pop the tutorial spotlight on top of an unopened Rainbow Wormhole drop crate!
       if (isAnyDropBlocking()) {
+        setWelcomeUiHidden(false);
         step = saved || 'wait_skin';
         return false;
       }
@@ -2226,21 +2295,17 @@
 
       if (!saved || saved === 'welcome') {
         saveStep('welcome');
-        const who = pilotDisplayName();
+        setWelcomeUiHidden(true);
         setTimeout(() => {
-          if (step !== 'welcome' || isAnyDropBlocking()) return;
-          showCommanderLine({
-            eyebrow: '★ WELCOME ABOARD · MISSION BRIEFING ★',
-            message: `Welcome, ${who}! Your mission is to explore uncharted galaxies, fly through the right multiple wormholes, and stop alien threats. Ready for your first flight?`,
-            sticky: true,
-            showSkip: true,
-            nextLabel: "LET'S GO! ▶",
-            onNext: () => showPick2Step(),
-            pos: 'hangar',
-          });
+          if (step !== 'welcome' || isAnyDropBlocking()) {
+            setWelcomeUiHidden(false);
+            return;
+          }
+          showWelcomeSlide(0);
         }, 420);
         return true;
       }
+      setWelcomeUiHidden(false);
       if (saved === 'pick2') {
         setTimeout(() => {
           if (step !== 'pick2' || isAnyDropBlocking()) return;
