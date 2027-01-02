@@ -220,9 +220,17 @@
     return String(id || '').trim().toLowerCase().includes('teacher');
   }
 
+  function isCadetId(id) {
+    return String(id || '').trim().toLowerCase().includes('cadet');
+  }
+
+  function isUnrankedId(id) {
+    return isTeacherId(id) || isCadetId(id);
+  }
+
   /**
    * Accumulate house totals counting ONLY EACH student's BEST score per ship (#2–#9 + Challenge #10).
-   * Teacher accounts are always excluded.
+   * Teacher and Cadet test accounts are always excluded.
    */
   function computeHouseTotals(scores) {
     const totals = { blue: 0, green: 0, red: 0, yellow: 0 };
@@ -230,7 +238,7 @@
     const bestPerStudentShip = {};
     for (const r of scores) {
       const sidKey = String(r.studentId || '').trim().toLowerCase();
-      if (!sidKey || isTeacherId(sidKey)) continue;
+      if (!sidKey || isUnrankedId(sidKey)) continue;
       const ship = Number(r.ship || 0);
       const sc = Number(r.score || 0);
       const validShip = (ship >= 2 && ship <= 9) || ship === CHALLENGE_SHIP_ID;
@@ -378,6 +386,13 @@
         message: 'Teacher Mode · Score not recorded on leaderboard.',
       };
     }
+    if (isCadetId(normalized.studentId)) {
+      return {
+        ok: true,
+        source: 'cadet',
+        message: 'Cadet Test Mode · Score not recorded on leaderboard.',
+      };
+    }
     writeLocalScore(normalized);
 
     const url = getEndpointUrl();
@@ -423,11 +438,12 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         const rows = Array.isArray(data) ? data : data.scores || [];
-        const normalized = rows.map(normalizeRow).filter((r) => !isTeacherId(r.studentId));
+        const hadUnranked = rows.some((r) => isUnrankedId(r.studentId || r.StudentID || r.student_id));
+        const normalized = rows.map(normalizeRow).filter((r) => !isUnrankedId(r.studentId));
         normalized.sort((a, b) => b.score - a.score);
-        // Always compute best-per-(student, multiplicand) houseTotals!
+        // Always compute best-per-(student, multiplicand) houseTotals and exclude Teacher/Cadet accounts!
         const houseTotals =
-          data && data.houseTotals && typeof data.houseTotals === 'object'
+          !hadUnranked && data && data.houseTotals && typeof data.houseTotals === 'object'
             ? data.houseTotals
             : computeHouseTotals(normalized);
         return {
@@ -441,7 +457,9 @@
               : {},
         };
       } catch (err) {
-        const fallback = readLocalScores().map(normalizeRow);
+        const fallback = readLocalScores()
+          .map(normalizeRow)
+          .filter((r) => !isUnrankedId(r.studentId));
         fallback.sort((a, b) => b.score - a.score);
         return {
           ok: false,
@@ -454,7 +472,9 @@
       }
     }
 
-    const local = readLocalScores().map(normalizeRow);
+    const local = readLocalScores()
+      .map(normalizeRow)
+      .filter((r) => !isUnrankedId(r.studentId));
     local.sort((a, b) => b.score - a.score);
     return {
       ok: true,
@@ -554,6 +574,8 @@
   window.STARWARP_SHEET = {
     CHALLENGE_SHIP_ID,
     isTeacherId,
+    isCadetId,
+    isUnrankedId,
     TEACHER_THEME,
     SHIP_TIER_MAP,
     computeStarUnlockState,

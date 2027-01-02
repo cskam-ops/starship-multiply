@@ -14,6 +14,76 @@
   const audio = window.STARWARP_AUDIO;
   const sheet = window.STARWARP_SHEET;
 
+  // v42.0: One-time pre-launch localStorage reset for all student devices (preserves Teacher keys, audio mute & endpoint overrides)
+  (function runLaunchResetIfNeeded() {
+    const epoch = cfg && cfg.LAUNCH_RESET_EPOCH;
+    if (!epoch) return;
+    try {
+      if (localStorage.getItem('starship_launch_epoch') === epoch) return;
+      const toRemove = [
+        KEYS.SCORES,
+        KEYS.STUDENT_ID,
+        KEYS.SELECTED_SHIP,
+        KEYS.GRADE_MODE,
+      ];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (k.toLowerCase().includes('teacher')) continue;
+        if (
+          k.startsWith('starship_tut_v1_') ||
+          k.startsWith('starship_seen_unlocks_v1_') ||
+          k.startsWith('starship_inv_v1_') ||
+          k.startsWith('starship_cadet_prog_v1_')
+        ) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach((k) => {
+        if (!k) return;
+        try {
+          localStorage.removeItem(k);
+        } catch (e) {}
+      });
+      localStorage.setItem('starship_launch_epoch', epoch);
+    } catch (e) {}
+  })();
+
+  function _cadetProgKey(id) {
+    return `starship_cadet_prog_v1_${String(id || 'cadet').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`;
+  }
+  function _readCadetProg(id) {
+    if (!id || !sheet.isCadetId || !sheet.isCadetId(id)) return { passedShips: {}, byShip: {}, challengeBest: null };
+    try {
+      const raw = localStorage.getItem(_cadetProgKey(id));
+      const d = raw ? JSON.parse(raw) : null;
+      if (d && typeof d === 'object') {
+        return {
+          passedShips: d.passedShips && typeof d.passedShips === 'object' ? d.passedShips : {},
+          byShip: d.byShip && typeof d.byShip === 'object' ? d.byShip : {},
+          challengeBest: d.challengeBest || null,
+        };
+      }
+    } catch (e) {}
+    return { passedShips: {}, byShip: {}, challengeBest: null };
+  }
+  function _recordCadetProg(id, summary, isChallenge) {
+    if (!id || !sheet.isCadetId || !sheet.isCadetId(id)) return;
+    const prog = _readCadetProg(id);
+    const sNum = Number(summary.ship);
+    const sc = Number(summary.score) || 0;
+    const rec = { ship: sNum, score: sc, correctCount: Number(summary.correctCount) || 0 };
+    if (isChallenge) {
+      if (!prog.challengeBest || sc > Number(prog.challengeBest.score || 0)) prog.challengeBest = rec;
+    } else if (sNum >= 2 && sNum <= 9) {
+      if (rec.correctCount >= 10) prog.passedShips[sNum] = true;
+      if (!prog.byShip[sNum] || sc > Number(prog.byShip[sNum].score || 0)) prog.byShip[sNum] = rec;
+    }
+    try {
+      localStorage.setItem(_cadetProgKey(id), JSON.stringify(prog));
+    } catch (e) {}
+  }
+
   const el = {
     splashScreen: document.getElementById('splashScreen'),
     posterScreen: document.getElementById('posterScreen'),
@@ -1316,9 +1386,32 @@
   function renderPilotProfile() {
     pilotRecords = sheet.getPersonalRecordsByShip(cachedScores, verifiedStudentId);
     const sidKey = String(verifiedStudentId || '').trim().toLowerCase();
+    const isCadet = Boolean(sheet.isCadetId && sheet.isCadetId(verifiedStudentId));
+    const cadetProg = isCadet ? _readCadetProg(verifiedStudentId) : null;
+    if (isCadet && cadetProg) {
+      let played = 0;
+      let total = 0;
+      for (let s = 2; s <= 9; s++) {
+        if (cadetProg.byShip[s]) {
+          if (!pilotRecords.byShip[s] || Number(cadetProg.byShip[s].score || 0) > Number(pilotRecords.byShip[s].score || 0)) {
+            pilotRecords.byShip[s] = cadetProg.byShip[s];
+          }
+        }
+        if (pilotRecords.byShip[s]) {
+          played += 1;
+          total += Number(pilotRecords.byShip[s].score || 0);
+        }
+      }
+      if (cadetProg.challengeBest && (!pilotRecords.challengeBest || Number(cadetProg.challengeBest.score || 0) > Number(pilotRecords.challengeBest.score || 0))) {
+        pilotRecords.challengeBest = cadetProg.challengeBest;
+      }
+      pilotRecords.playedCount = played;
+      pilotRecords.totalBestScore = total;
+    }
     const mergedServerPassed = Object.assign(
       {},
       passedByStudentMap && sidKey ? passedByStudentMap[sidKey] : {},
+      cadetProg ? cadetProg.passedShips : {},
       serverPassedShips || {}
     );
     passedState = sheet.computePassedShips(cachedScores, verifiedStudentId, mergedServerPassed);
@@ -3271,6 +3364,7 @@
       return;
     }
 
+    const isCadet = Boolean(sheet.isCadetId && sheet.isCadetId(studentId));
     const prevShipBest =
       !isChallenge && pilotRecords && pilotRecords.byShip && pilotRecords.byShip[Number(summary.ship)]
         ? Number(pilotRecords.byShip[Number(summary.ship)].score) || 0
@@ -3288,7 +3382,15 @@
       el.syncStatusPill.className = 'sync-pill warn';
       el.syncStatusPill.textContent = result.message;
     }
-    refreshScoresCache();
+    if (isCadet) {
+      _recordCadetProg(studentId, summary, isChallenge);
+      if (!isChallenge && Number(summary.correctCount) >= 10 && Number(summary.ship) >= 2 && Number(summary.ship) <= 9) {
+        serverPassedShips[Number(summary.ship)] = true;
+      }
+      renderPilotProfile();
+    } else {
+      refreshScoresCache();
+    }
 
     // v19.0: Award Supply Crate on Challenge Mode (daily/PB/first clear) OR first-time pass on any ship #2-#9 (correctCount >= 10)!
     if (customApi && customApi.inventory) {
